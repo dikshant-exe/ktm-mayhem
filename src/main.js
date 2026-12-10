@@ -598,6 +598,13 @@ function step() {
       }
     }
     headlightLight.intensity = dayNight.nightFactor * 2.2;
+    // Neon fades in at night; loadshedding browns it out
+    {
+      const glow = dayNight.nightFactor * (dayNight.loadshedding ? 0.15 : 1);
+      for (const m of city.neonMats) {
+        m.color.setHex(m.userData.base).multiplyScalar(0.35 + glow * 0.65);
+      }
+    }
 
     // Damaged vehicle smoke trail
     boomCd = Math.max(0, boomCd - dt);

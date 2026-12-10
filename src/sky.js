@@ -117,6 +117,8 @@ export class Sky {
     // Horizon warmer & paler; sunset warmth comes through daynight's tint
     this.domeUniforms.horizonColor.value.copy(skyColor).lerp(new THREE.Color(0xffe6c4), 0.35 * (1 - nightFactor)).lerp(new THREE.Color(0x2a3560), nightFactor * 0.4);
     this.dome.position.set(camera.position.x, 0, camera.position.z);
-    // Sun disc follows the light direction from daynight (read off camera-relative sun pos)
+    // Ridges sink into darkness at night
+    const ridgeK = 1 - nightFactor * 0.78;
+    for (const r of this.ridges) r.mesh.material.color.setScalar(ridgeK);
   }
 }

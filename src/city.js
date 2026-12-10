@@ -200,6 +200,8 @@ function buildingMaterial(facade) {
 
 // Track materials so day/night can dial window glow.
 const buildingMats = [];
+// Emissive neon materials — dialed up at night, dimmed by loadshedding.
+const neonMats = [];
 
 export function buildCity(scene) {
   const obstacles = []; // {x, z, hw, hz}
@@ -410,6 +412,89 @@ export function buildCity(scene) {
   cityGroup.add(flags);
   obstacles.push({ x: plaza, z: plaza, hw: stupaBase, hz: stupaBase });
 
+  // --- Neon accents on some facades (night glow) ---
+  {
+    const NEON = [0x40c4ff, 0xe040fb, 0xff9e80, 0x69f0ae];
+    for (const mesh of cityGroup.children) {
+      if (!mesh.isMesh || mesh.geometry !== boxGeo || Math.random() > 0.3) continue;
+      const color = NEON[Math.floor(Math.random() * NEON.length)];
+      const stripMat = new THREE.MeshBasicMaterial({ color });
+      stripMat.userData.base = color;
+      neonMats.push(stripMat);
+      const w = mesh.scale.x, d = mesh.scale.z, h = mesh.scale.y;
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.22, 0.1), stripMat);
+      strip.position.copy(mesh.position);
+      strip.position.y = h * (0.6 + Math.random() * 0.3) + 0.1;
+      strip.position.z += d / 2 + 0.06;
+      cityGroup.add(strip);
+      const strip2 = strip.clone();
+      strip2.position.z -= d + 0.12;
+      cityGroup.add(strip2);
+    }
+  }
+
+  // --- Street lamps at intersection corners ---
+  {
+    const lampPoleGeo = new THREE.CylinderGeometry(0.08, 0.11, 5.4, 6);
+    const lampPoleMat = new THREE.MeshToonMaterial({ color: 0x3a4148 });
+    const lampHeadGeo = new THREE.BoxGeometry(0.7, 0.2, 0.35);
+    const lampPts = [];
+    for (const rx of roads) {
+      for (const rz of roads) {
+        lampPts.push([rx + ROAD_HALF + 0.3, rz + ROAD_HALF + 0.3]);
+      }
+    }
+    const lampPoles = new THREE.InstancedMesh(lampPoleGeo, lampPoleMat, lampPts.length);
+    const lampHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff2c4 });
+    lampHeadMat.userData.base = 0xfff2c4;
+    neonMats.push(lampHeadMat);
+    const lampHeads = new THREE.InstancedMesh(lampHeadGeo, lampHeadMat, lampPts.length);
+    const q0 = new THREE.Quaternion();
+    lampPts.forEach(([lx, lz], k) => {
+      m4.compose(new THREE.Vector3(lx, 2.7, lz), q0, new THREE.Vector3(1, 1, 1));
+      lampPoles.setMatrixAt(k, m4);
+      m4.compose(new THREE.Vector3(lx - 0.5, 5.3, lz), q0, new THREE.Vector3(1, 1, 1));
+      lampHeads.setMatrixAt(k, m4);
+    });
+    lampPoles.castShadow = true;
+    cityGroup.add(lampPoles, lampHeads);
+  }
+
+  // --- Small shrines scattered around the blocks ---
+  {
+    const shrineSpots = [
+      [roads[1] + 14, roads[1] + 14],
+      [roads[3] - 14, roads[2] + 14],
+      [roads[2] + 14, roads[3] - 14],
+    ];
+    const stoneMat = new THREE.MeshToonMaterial({ color: 0xd8d2c4 });
+    const goldMat = new THREE.MeshToonMaterial({ color: 0xd4a017 });
+    const shrineGlow = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+    shrineGlow.userData.base = 0xffb347;
+    neonMats.push(shrineGlow);
+    for (const [sx, sz] of shrineSpots) {
+      const g = new THREE.Group();
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1, 2.6), stoneMat);
+      plinth.position.y = 0.5;
+      plinth.castShadow = true;
+      g.add(plinth);
+      const miniDome = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), stoneMat);
+      miniDome.position.y = 1;
+      miniDome.castShadow = true;
+      g.add(miniDome);
+      const miniSpire = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.9, 8), goldMat);
+      miniSpire.position.y = 2.2;
+      g.add(miniSpire);
+      // Ever-burning oil lamp
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), shrineGlow);
+      flame.position.set(1.6, 1.3, 1.6);
+      g.add(flame);
+      g.position.set(sx, 0, sz);
+      cityGroup.add(g);
+      obstacles.push({ x: sx, z: sz, hw: 1.4, hz: 1.4 });
+    }
+  }
+
   // --- Landmark: pagoda temple in one corner block ---
   const tx = roads[1] + SPACING / 2;
   const tz = roads[roads.length - 2] - SPACING / 2;
@@ -537,7 +622,7 @@ export function buildCity(scene) {
   cityGroup.add(trunks, leaves);
   trunks.castShadow = leaves.castShadow = true;
 
-  return { obstacles, buildingMats, plazaCenter: new THREE.Vector3(plaza, 0, plaza) };
+  return { obstacles, buildingMats, neonMats, plazaCenter: new THREE.Vector3(plaza, 0, plaza) };
 }
 
 // Circle vs AABB push-out. Mutates pos. Returns collision normal or null.
