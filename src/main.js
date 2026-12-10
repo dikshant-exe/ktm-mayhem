@@ -7,6 +7,7 @@ import { Cows } from './cows.js';
 import { Missions } from './missions.js';
 import { Fireworks } from './fireworks.js';
 import { DayNight } from './daynight.js';
+import { Monsoon } from './monsoon.js';
 
 // ---------- Renderer / scene ----------
 const app = document.getElementById('app');
@@ -88,6 +89,11 @@ const dayNight = new DayNight({
 const urlTime = new URLSearchParams(location.search).get('time');
 if (urlTime) dayNight.time = parseFloat(urlTime) || 0;
 
+// ---------- Monsoon ----------
+const monsoon = new Monsoon(scene);
+const urlRain = new URLSearchParams(location.search).get('rain');
+if (urlRain === '1') { monsoon.state = 'rain'; monsoon.timer = 9999; monsoon.rain = 0.9; }
+
 // ---------- Score ----------
 const state = { score: 0, cash: 0, started: false };
 const el = {
@@ -145,6 +151,7 @@ if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
 // ---------- Main loop ----------
 const clock = new THREE.Clock();
 const _tmp = new THREE.Vector3();
+const _rainSky = new THREE.Color(0x5d6e80);
 
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -176,8 +183,24 @@ function tick() {
 
   missions.update(dt, scooter.pos, clock.elapsedTime);
 
+  monsoon.update(dt, scooter.pos);
+  scooter.grip = monsoon.gripFactor;
   dayNight.update(dt);
-  document.getElementById('weather').textContent = dayNight.label;
+  {
+    const wEl = document.getElementById('weather');
+    const mLabel = monsoon.label;
+    wEl.textContent = mLabel ? `${mLabel} · ${dayNight.label}` : dayNight.label;
+    // Rain dims the sky and thickens the fog
+    if (monsoon.rain > 0.02) {
+      scene.background.lerp(_rainSky, monsoon.rain * 0.75);
+      scene.fog.color.lerp(_rainSky, monsoon.rain * 0.75);
+      scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 18, monsoon.rain * 0.9);
+      scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 110, monsoon.rain * 0.9);
+    } else {
+      scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 60, 1 - Math.pow(0.3, dt));
+      scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 220, 1 - Math.pow(0.3, dt));
+    }
+  }
   scooter.headlight.material.emissiveIntensity = 0.4 + dayNight.nightFactor * 1.6;
 
   chaosCooldown = Math.max(0, chaosCooldown - dt);
