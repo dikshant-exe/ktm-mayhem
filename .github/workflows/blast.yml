@@ -2,7 +2,7 @@ name: BLAST
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 */2 * * *"
 concurrency: blast
 permissions:
   contents: write
@@ -25,13 +25,22 @@ jobs:
           git config user.name "blast-bot"
           git config user.email "blast-bot@users.noreply.github.com"
       - name: Z.ai cooks
-        timeout-minutes: 300
+        timeout-minutes: 100
         continue-on-error: true
         env:
           ANTHROPIC_BASE_URL: https://api.z.ai/api/anthropic
           ANTHROPIC_AUTH_TOKEN: ${{ secrets.ZAI_API_KEY }}
+          PROMPT: |
+            KTM Mayhem is a basic prototype. Turn it into a polished open-world crime-comedy action game set in Kathmandu, with original characters, names and art only.
+            Graphics: shadows, great lighting, sky, mountains, textured roads with footpaths and potholes, detailed brick houses, shop signs, tangled wires, temples and stupas, night neon, weather.
+            Life: animated people, cows, dogs, realistic scooters, cars and microbuses, busy traffic.
+            Gameplay: get off and walk, hop into any vehicle, police chases with wanted stars, story missions, money, shops, garage, vehicle damage and explosions, street races, stunts.
+            Feel and UI: better physics and camera, particles, engine and street sounds, radio stations, start menu, pause, settings, controls help, minimap, clean HUD, touch controls.
+            You may use free CC0 assets; list them in CREDITS.md. Take Playwright screenshots to check your work if you can view images. Keep a checklist in PLAN.md, mix visual upgrades with new gameplay, and always improve the weakest part next. Keep it smooth on phones, keep 'npm run build' passing, commit after each improvement. Don't edit .github or commit secrets.
         run: |
-          claude -p "Build KTM Mayhem, a 3D cartoon Kathmandu scooter game in Three.js and Vite (base './'), for desktop and phone. Keep a checklist in PLAN.md: driving and drifting, city with traffic and cows, delivery missions, firework chaos mode, day/night and monsoon, then your own ideas. Continue from where PLAN.md stops. Commit after each working feature. Always leave 'npm run build' passing. Don't edit .github or commit secrets." --allowedTools "Bash,Read,Write,Edit,Glob,Grep"
+          while claude -p "$PROMPT" --allowedTools "Bash,Read,Write,Edit,Glob,Grep"; do
+            echo "Next round"
+          done
       - name: Save work
         env:
           TOKEN: ${{ github.token }}
