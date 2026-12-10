@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Input } from './input.js';
 import { VehicleSystem, SmokePool, Vehicle, setCameraBillboard } from './vehicles.js';
+// (Vehicle re-exported for shop garage spawns)
 import { Player } from './player.js';
 import { buildCity, collideCircle, WORLD_HALF, roads, ROAD_HALF } from './city.js';
 import { Cows } from './cows.js';
@@ -19,6 +20,7 @@ import { Peds } from './peds.js';
 import { ExplosionPool } from './explosions.js';
 import { Story } from './story.js';
 import { Radio } from './radio.js';
+import { Shops } from './shops.js';
 
 // ---------- Renderer / scene ----------
 const isCoarse = matchMedia('(pointer: coarse)').matches;
@@ -193,6 +195,36 @@ function emojiFor(kind) {
 
 // ---------- Baa's chai stop ----------
 const chaiStop = new ChaiStop(scene, city.obstacles, city.plazaCenter.clone().add(new THREE.Vector3(-14, 0, 14)));
+const shops = new Shops(scene, city.obstacles);
+shops.onAction = (def, vehicle, ctx) => {
+  if (def.kind === 'paint') {
+    if (state.cash < def.price) { toast('💸 Need ₨120 for paint!'); return; }
+    addCash(-def.price);
+    const hue = Math.random();
+    vehicle.mesh.userData.paint.color.setHSL(hue, 0.75, 0.55);
+    police.wanted = 0;
+    police.onWantedChange(0);
+    toast(`🎨 Resprayed! The police lost you.`, 1600);
+    audio.pickupDing();
+  } else if (def.kind === 'repair') {
+    const missing = 100 - vehicle.health;
+    const cost = Math.max(60, Math.round(missing * 3));
+    if (state.cash < cost) { toast(`💸 Repair costs ₨${cost}!`); return; }
+    addCash(-cost);
+    vehicle.health = 100;
+    toast(`🔧 Repaired! -₨${cost}`, 1500);
+    audio.pickupDing();
+  } else if (def.kind === 'garage') {
+    if (state.cash < def.price) { toast('💸 A new ride costs ₨900!'); return; }
+    addCash(-def.price);
+    const kind = ['car', 'micro', 'tempo'][Math.floor(Math.random() * 3)];
+    const v = new Vehicle(kind, 'parked');
+    v.parkAt(shops.shops[2].world.clone().add(new THREE.Vector3(2.5, 0, 2)), Math.PI / 2);
+    vehicles.add(v);
+    toast(`🚗 Your ${v.spec.label} is ready!`, 1800);
+    audio.deliverFanfare();
+  }
+};
 chaiStop.onChai = () => {
   addCash(60);
   addScore(80);
@@ -497,6 +529,7 @@ function step() {
     }
 
     chaiStop.update(dt, f.pos, f, clock.elapsedTime);
+    shops.update(dt, f.pos, { driving: state.driving, vehicle: state.vehicle });
     missions.update(dt, f.pos, clock.elapsedTime);
 
     monsoon.update(dt, f.pos);
@@ -598,7 +631,7 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story };
+window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio };
 
 // Cheat: spawn a rideable vehicle for tests
 window.__giveCar = () => {

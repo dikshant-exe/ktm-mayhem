@@ -73,6 +73,7 @@ function buildScooterModel() {
   add(new THREE.BoxGeometry(0.5, 0.14, 0.85), seatMat, 0, 1.08, -0.35);
   add(new THREE.BoxGeometry(0.7, 0.6, 0.6), mat(0xffd94d), 0, 1.35, -0.55); // delivery box
   add(new THREE.BoxGeometry(0.72, 0.12, 0.62), dark, 0, 1.62, -0.55);
+  group.userData.paint = paint;
 
   const headlight = add(
     new THREE.SphereGeometry(0.16, 10, 8),
@@ -129,6 +130,7 @@ function buildCarModel() {
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.7, 3.4), mat(c));
   body.position.y = 0.75;
   g.add(body);
+  g.userData.paint = body.material;
   const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.6, 1.6), mat(0x35404f));
   cabin.position.set(0, 1.35, -0.2);
   g.add(cabin);
@@ -150,6 +152,7 @@ function buildMicroModel() {
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.0, 6.5), mat(0x2f6f3e));
   body.position.y = 1.35;
   g.add(body);
+  g.userData.paint = body.material;
   const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.4, 6.5), mat(0xf1faee));
   stripe.position.y = 1.7;
   g.add(stripe);
@@ -178,6 +181,7 @@ function buildTempoModel() {
   const nose = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.8, 0.7), mat(c));
   nose.position.set(0, 0.7, 1.6);
   g.add(nose);
+  g.userData.paint = body.material;
   const win = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.5, 1.4), mat(0x35404f));
   win.position.set(0, 1.45, 0.3);
   g.add(win);

@@ -15,37 +15,37 @@ and try not to anger the sacred cows.
 
 - [x] Prototype base: scooter driving, city grid, traffic, cows, delivery missions,
       fireworks, day/night, monsoon, minimap, synth audio, touch controls
-- [ ] On foot: animated player character, walk/run, enter & exit any vehicle (jack it)
-- [ ] Unified vehicle system: scooter / hatchback / microbus / tempo / police with
+- [x] On foot: animated player character, walk/run, enter & exit any vehicle (jack it)
+- [x] Unified vehicle system: scooter / hatchback / microbus / tempo / police with
       per-type physics, AI lane driving when unmanned, parked vehicles to steal
-- [ ] Wanted system: wanted stars, police chases that ram you, evade or get busted
-- [ ] Vehicle damage + explosions: health, smoke, fire, wrecked husks
-- [ ] Story missions: original cast, dialogue beats, escalating jobs, cash payouts
+- [x] Wanted system: wanted stars, police chases that ram you, evade or get busted
+- [x] Vehicle damage + explosions: health, smoke, fire, wrecked husks
+- [x] Story missions: original cast, dialogue beats, escalating jobs, cash payouts
 
 ## Checklist — world & visuals
 
-- [ ] Real shadows + lighting pass (sun shadows, nicer night, neon)
-- [ ] Sky dome + Himalayan backdrop range beyond the city
-- [ ] Textured roads: asphalt with cracks, potholes, lane paint; raised footpaths
-- [ ] Brick houses with shutters, balconies; shop signs with original names
-- [ ] Tangled overhead wires between poles, street lamps
+- [x] Real shadows + lighting pass (sun shadows, nicer night, neon)
+- [x] Sky dome + Himalayan backdrop range beyond the city
+- [x] Textured roads: asphalt with cracks, potholes, lane paint; raised footpaths
+- [x] Brick houses with shutters, balconies; shop signs with original names
+- [x] Tangled overhead wires between poles, street lamps
 - [ ] More temples / stupas / shrines spread across town
 - [ ] Night neon: glowing signs, light halos, loadshedding interplay
 - [ ] Weather: monsoon rain, puddle sheen, fog banks (polish existing)
-- [ ] Animated pedestrians + street dogs on the footpaths
+- [x] Animated pedestrians + street dogs on the footpaths
 
 ## Checklist — gameplay systems
 
-- [ ] Money economy: cash for missions, fines, repairs, purchases
-- [ ] Shops: chai/momo stops (heal), paint shop (respray → lose wanted), garage
+- [x] Money economy: cash for missions, fines, repairs, purchases
+- [x] Shops: chai/momo stops (heal), paint shop (respray → lose wanted), garage
 - [ ] Street races: checkpoint circuits vs AI rivals, prize money
 - [ ] Stunts: ramps, air-time/flip scoring, combo popups
-- [ ] Radio stations: a few synth music loops you can flip through
+- [x] Radio stations: a few synth music loops you can flip through
 
 ## Checklist — feel & UI
 
 - [ ] Camera overhaul: smooth chase cam, on-foot cam, reverse view
-- [ ] Particles: exhaust, dust, sparks, explosions, rain splash
+- [x] Particles: exhaust, dust, sparks, explosions, rain splash
 - [ ] Engine/street/audio polish; pausable audio
 - [ ] Start menu (new game / controls / settings), pause menu, settings
       (quality, volume, camera shake), controls help

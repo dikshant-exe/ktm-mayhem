@@ -165,7 +165,7 @@ const SHOP_NAMES = [
   ['BHIM AUTO WORKS', '#6d597a'],
 ];
 
-function makeSignTexture(name, color) {
+export function makeSignTexture(name, color) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 64;
   const ctx = c.getContext('2d');
