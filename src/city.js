@@ -622,7 +622,7 @@ export function buildCity(scene) {
   cityGroup.add(trunks, leaves);
   trunks.castShadow = leaves.castShadow = true;
 
-  return { obstacles, buildingMats, neonMats, plazaCenter: new THREE.Vector3(plaza, 0, plaza) };
+  return { obstacles, buildingMats, neonMats, roadMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza) };
 }
 
 // Circle vs AABB push-out. Mutates pos. Returns collision normal or null.

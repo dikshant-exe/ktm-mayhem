@@ -9,6 +9,7 @@ import { Missions } from './missions.js';
 import { Fireworks } from './fireworks.js';
 import { DayNight } from './daynight.js';
 import { Monsoon } from './monsoon.js';
+import { WeatherFX } from './weatherfx.js';
 import { Minimap } from './minimap.js';
 import { GameAudio } from './audio.js';
 import { ChaiStop } from './chai.js';
@@ -325,8 +326,9 @@ const dayNight = new DayNight({
 const urlTime = new URLSearchParams(location.search).get('time');
 if (urlTime) dayNight.time = parseFloat(urlTime) || 0;
 
-// ---------- Monsoon ----------
+// ---------- Monsoon + weather polish ----------
 const monsoon = new Monsoon(scene);
+const weatherFX = new WeatherFX(scene, { roadMat: city.roadMat, roads, roadHalf: ROAD_HALF });
 const urlRain = new URLSearchParams(location.search).get('rain');
 if (urlRain === '1') { monsoon.state = 'rain'; monsoon.timer = 9999; monsoon.rain = 0.9; }
 
@@ -601,6 +603,7 @@ function step() {
     monsoon.update(dt, f.pos);
     if (state.driving) state.vehicle.grip = monsoon.gripFactor;
     dayNight.update(dt);
+    weatherFX.update(dt, f.pos, monsoon.rain, dayNight.sunHeight);
     {
       const wEl = document.getElementById('weather');
       const mLabel = monsoon.label;
