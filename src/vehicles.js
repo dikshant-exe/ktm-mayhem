@@ -31,35 +31,43 @@ function addTailLights(g, x, y, z, w = 0.26, h = 0.14) {
 }
 
 // Small cartoon human figure used for riders/drivers/pedestrians.
+// Arms hang from shoulder pivots, legs from hip pivots, so rotation.x on
+// the pivot swings the limb naturally. Total height ≈ 1.35 × scale.
 export function buildFigure({ shirt = 0x4dabf7, pants = 0x2a2a35, skin = 0xd99a6c, helmet = null, scale = 1 } = {}) {
   const g = new THREE.Group();
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.4, 4, 8), mat(shirt));
-  torso.position.y = 0.42;
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.42, 4, 8), mat(shirt));
+  torso.position.y = 0.62;
   g.add(torso);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), mat(skin));
-  head.position.set(0, 0.95, 0.06);
+  head.position.set(0, 1.28, 0.06);
   g.add(head);
   if (helmet !== null) {
     const h = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), mat(helmet));
-    h.position.set(0, 0.98, 0.06);
+    h.position.set(0, 1.31, 0.06);
     g.add(h);
   }
   const arms = [];
-  for (const sx of [-0.24, 0.24]) {
+  for (const sx of [-0.33, 0.33]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(sx, 1.0, 0);
     const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.4, 4, 6), mat(shirt));
-    arm.position.set(sx, 0.55, 0.1);
-    g.add(arm);
-    arms.push(arm);
+    arm.position.y = -0.28;
+    pivot.add(arm);
+    g.add(pivot);
+    arms.push(pivot);
   }
   const legs = [];
-  for (const sx of [-0.14, 0.14]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.42, 4, 6), mat(pants));
-    leg.position.set(sx, 0.0, 0);
-    g.add(leg);
-    legs.push(leg);
+  for (const sx of [-0.15, 0.15]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(sx, 0.5, 0);
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), mat(pants));
+    leg.position.y = -0.26;
+    pivot.add(leg);
+    g.add(pivot);
+    legs.push(pivot);
   }
   g.scale.setScalar(scale);
-  return { group: g, torso, head, arms, legs };
+  return { group: g, torso, head, arms, legs, torsoBaseY: 0.62 };
 }
 
 // ---------- Vehicle models ----------

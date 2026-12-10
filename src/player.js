@@ -23,6 +23,7 @@ export class Player {
     this.legs = fig.legs;
     this.torso = fig.torso;
     this.head = fig.head;
+    this.torsoBaseY = fig.torsoBaseY;
     scene.add(this.model);
 
     this.pos = pos.clone();
@@ -79,7 +80,7 @@ export class Player {
     this.legs[1].rotation.x = -sw;
     this.arms[0].rotation.x = -sw * 0.8;
     this.arms[1].rotation.x = sw * 0.8;
-    this.torso.position.y = 0.42 + Math.abs(Math.sin(this.phase * 4)) * 0.03 * Math.min(1, stride / 4);
+    this.torso.position.y = this.torsoBaseY + Math.abs(Math.sin(this.phase * 4)) * 0.04 * Math.min(1, stride / 4);
 
     this.model.position.copy(this.pos);
     this.model.rotation.y = this.heading;
