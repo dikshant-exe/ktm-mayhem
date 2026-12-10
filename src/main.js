@@ -70,7 +70,25 @@ missions.onExpire = () => {
 
 // ---------- Player ----------
 const scooter = new Scooter(scene, new THREE.Vector3(0, 0, roads[0] + ROAD_HALF + 1));
-scooter.onDriftScore = (dt) => addScore(Math.round(60 * dt));
+// Drift scoring with combo: points accrue while sliding, banked when the drift ends
+let driftChain = 0;
+let driftPending = 0;
+scooter.onDriftScore = (dt) => {
+  const pts = 60 * dt * (1 + Math.min(driftChain, 5) * 0.25);
+  driftPending += pts;
+  addScore(pts);
+};
+// Bank the drift when it ends (scooter.onDriftScore stops being called)
+setInterval(() => {
+  if (driftPending > 8 && !scooter.drifting && !scooter.spinTimer) {
+    driftChain += 1;
+    toast(`🏎️ Drift +${Math.round(driftPending)}${driftChain > 1 ? ` (x${driftChain})` : ''}`, 900);
+    driftPending = 0;
+  } else if (!scooter.drifting) {
+    driftPending = Math.max(0, driftPending - 1);
+    if (driftPending <= 0) driftChain = 0;
+  }
+}, 250);
 
 // ---------- Fireworks ----------
 const fireworks = new Fireworks(scene);

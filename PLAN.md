@@ -16,8 +16,8 @@ A 3D cartoon Kathmandu scooter delivery game. Three.js + Vite, works on desktop 
 - [x] Minimap: 2D canvas overlay with roads, player, mission target
 - [x] Sound: WebAudio engine hum, horn, bell, explosion, pickup ding
 - [x] Game over / restart flow + high score persistence
-- [ ] Mobile polish: big touch buttons, device-safe HUD scaling, portrait support
-- [ ] Juice: drift score combo popups, crash screenshake, cow "MOO" popup
+- [x] Mobile polish: big touch buttons, device-safe HUD scaling, portrait support
+- [x] Juice: drift score combo popups, crash screenshake, cow "MOO" popup
 
 ## Own ideas (post-checklist backlog)
 
