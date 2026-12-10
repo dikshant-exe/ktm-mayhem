@@ -102,6 +102,7 @@
     <div id="stats" class="panel">
       <div class="cash">₨ <span id="cash">0</span></div>
       <div class="score">Score <span id="score">0</span></div>
+      <div style="opacity:.8">Shift <span id="shiftTime">4:00</span></div>
     </div>
     <div id="weather" class="panel">☀️ Day</div>
     <div id="mission" class="panel" style="display:none">
@@ -126,12 +127,13 @@
     <div id="toast"></div>
   </div>
   <div id="center">
-    <h1>KTM MAYHEM</h1>
-    <h2>Scooter deliveries in the heart of Kathmandu</h2>
-    <div class="keys">
+    <h1 id="titleMain">KTM MAYHEM</h1>
+    <h2 id="titleSub">Scooter deliveries in the heart of Kathmandu</h2>
+    <div class="keys" id="titleKeys">
       ⬆/W gas · ⬇/S brake · ⬅➡/A D steer · SPACE drift · H horn · F fireworks<br/>
       On phone: use the on-screen buttons. Dodge traffic &amp; cows, beat the clock!
     </div>
+    <div class="panel" id="resultLine" style="display:none; margin-bottom:16px; font-size:18px;"></div>
     <button id="startBtn">RIDE</button>
     <div class="hs" id="hsLine"></div>
   </div>

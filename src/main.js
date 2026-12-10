@@ -107,6 +107,7 @@ const el = {
   cash: document.getElementById('cash'),
   speedNum: document.getElementById('speedNum'),
   toast: document.getElementById('toast'),
+  shift: document.getElementById('shiftTime'),
 };
 let toastTimer = null;
 function toast(msg, ms = 1200) {
@@ -166,6 +167,17 @@ let minimapTick = 0;
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const actions = input.update();
+
+  if (state.started) {
+    state.shiftTime -= dt;
+    if (state.shiftTime <= 0) {
+      state.shiftTime = 0;
+      endShift();
+    }
+    const m = Math.floor(state.shiftTime / 60);
+    const s = Math.floor(state.shiftTime % 60);
+    el.shift.textContent = `${m}:${String(s).padStart(2, '0')}`;
+  }
 
   scooter.update(dt, input, { x: WORLD.half, z: WORLD.half });
   const hit = collideCircle(scooter.pos, 0.8, city.obstacles);
@@ -263,3 +275,33 @@ startBtn.addEventListener('click', () => {
   state.started = true;
   audio.start();
 });
+
+// ---------- Shift timer / game over ----------
+const SHIFT_SECONDS = 240;
+const urlShift = new URLSearchParams(location.search).get('shift');
+state.shiftTime = urlShift ? Number(urlShift) : SHIFT_SECONDS;
+const BEST_KEY = 'ktm-mayhem-best';
+const bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
+if (bestScore > 0) {
+  document.getElementById('hsLine').textContent = `Best score: ${bestScore}`;
+}
+
+function endShift() {
+  state.started = false;
+  const score = Math.round(state.score);
+  const isBest = score > bestScore;
+  if (isBest) localStorage.setItem(BEST_KEY, String(score));
+  document.getElementById('titleMain').textContent = 'SHIFT OVER!';
+  document.getElementById('titleSub').textContent = isBest ? '🏆 New personal best!' : 'Baa says: chai break time.';
+  document.getElementById('titleKeys').style.display = 'none';
+  const rl = document.getElementById('resultLine');
+  rl.style.display = 'block';
+  rl.innerHTML = `₨${state.cash} earned · Score ${score}` + (isBest ? ' 🏆' : '');
+  startBtn.textContent = 'RIDE AGAIN';
+  // Swap the button for a clone to drop the old click handler, then reload on click
+  const fresh = startBtn.cloneNode(true);
+  startBtn.replaceWith(fresh);
+  fresh.addEventListener('click', () => location.reload());
+  document.getElementById('center').classList.remove('hidden');
+  audio.deliverFanfare();
+}
