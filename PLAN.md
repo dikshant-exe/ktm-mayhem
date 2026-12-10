@@ -6,7 +6,7 @@ A 3D cartoon Kathmandu scooter delivery game. Three.js + Vite, works on desktop 
 
 - [x] Scaffold: Vite + Three.js project, `base: './'`, renders a cartoon scooter scene, desktop + touch input plumbing
 - [x] Driving & drifting: arcade scooter physics, steering, throttle/brake, handbrake drifts, skid smoke, speed HUD
-- [ ] City: road grid, colorful cartoon buildings, temples/stupa landmark, props, sidewalks
+- [x] City: road grid, colorful cartoon buildings, temples/stupa landmark, props, sidewalks
 - [ ] Traffic: AI cars/buses/tempo vans driving lanes, basic collision
 - [ ] Cows: wandering cows, bell sound, cow-avoidance score penalty
 - [ ] Delivery missions: pickup/dropoff markers, guide arrow, timer, cash rewards

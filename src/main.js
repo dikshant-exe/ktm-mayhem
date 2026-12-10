@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Input } from './input.js';
 import { Scooter, setCameraBillboard } from './scooter.js';
+import { buildCity, collideCircle, WORLD_HALF, roads, ROAD_HALF } from './city.js';
 
 // ---------- Renderer / scene ----------
 const app = document.getElementById('app');
@@ -22,17 +23,18 @@ const sun = new THREE.DirectionalLight(0xfff2cc, 1.4);
 sun.position.set(40, 60, 20);
 scene.add(sun);
 
-// ---------- Ground placeholder (city comes later) ----------
-const WORLD = { half: 150 };
+// ---------- Ground + city ----------
+const WORLD = { half: WORLD_HALF };
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(WORLD.half * 2 + 40, WORLD.half * 2 + 40),
   new THREE.MeshToonMaterial({ color: 0x9fb286 })
 );
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
+const city = buildCity(scene);
 
 // ---------- Player ----------
-const scooter = new Scooter(scene, new THREE.Vector3(0, 0, 0));
+const scooter = new Scooter(scene, new THREE.Vector3(0, 0, roads[0] + ROAD_HALF + 1));
 scooter.onDriftScore = (dt) => addScore(Math.round(60 * dt));
 
 // ---------- Score ----------
@@ -68,7 +70,7 @@ scooter.onCrash = (strength) => {
 
 function updateCamera(dt) {
   const g = scooter.model;
-  const back = new THREE.Vector3(0, 4.2, -7.5).applyQuaternion(g.quaternion).add(scooter.pos);
+  const back = new THREE.Vector3(0, 5.2, -9.5).applyQuaternion(g.quaternion).add(scooter.pos);
   camPos.lerp(back, 1 - Math.pow(0.0008, dt));
   const look = new THREE.Vector3(0, 1.4, 3).applyQuaternion(g.quaternion).add(scooter.pos);
   camTarget.lerp(look, 1 - Math.pow(0.0001, dt));
@@ -97,6 +99,12 @@ function tick() {
   const actions = input.update();
 
   scooter.update(dt, input, { x: WORLD.half, z: WORLD.half });
+  const hit = collideCircle(scooter.pos, 0.8, city.obstacles);
+  if (hit) {
+    const vn = scooter.vel.dot(hit);
+    if (vn < 0) scooter.vel.addScaledVector(hit, -vn);
+    if (scooter.crashCd <= 0) scooter.applyImpact(hit.clone().multiplyScalar(2.5), 0.4);
+  }
   updateCamera(dt);
 
   el.speedNum.textContent = String(Math.round(scooter.speed * 3.6));
