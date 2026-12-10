@@ -81,7 +81,7 @@ function buildTempo() {
 }
 
 // One AI vehicle.
-class Vehicle {
+export class Vehicle {
   constructor(kind) {
     this.kind = kind;
     this.mesh = kind === 'bus' ? buildBus() : kind === 'tempo' ? buildTempo() : buildCar();
@@ -105,6 +105,15 @@ class Vehicle {
     this.pos = roads[0] + Math.random() * (roads[roads.length - 1] - roads[0]);
     this._pickNext(true);
     if (first) this.speed = this.maxSpeed * 0.6;
+  }
+
+  // Force the vehicle onto a specific road line, position, direction.
+  placeOn(axis, dir, line, pos) {
+    this.axis = axis;
+    this.dir = dir;
+    this.fixed = line + LANE * dir * (axis === 'z' ? -1 : 1);
+    this.pos = pos;
+    this._pickNext();
   }
 
   _pickNext(inclusive = false) {

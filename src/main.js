@@ -11,6 +11,7 @@ import { Monsoon } from './monsoon.js';
 import { Minimap } from './minimap.js';
 import { GameAudio } from './audio.js';
 import { ChaiStop } from './chai.js';
+import { TempoSwarm } from './swarm.js';
 
 // ---------- Renderer / scene ----------
 const app = document.getElementById('app');
@@ -54,6 +55,13 @@ chaiStop.onChai = () => {
   driftPending = 0;
   toast('☕ Chai break! +₨60');
   audio.pickupDing();
+};
+
+// ---------- Tempo parades ----------
+const swarm = new TempoSwarm(scene);
+swarm.onSwarm = (count) => {
+  toast('🛺 TEMPO PARADE!', 1500);
+  audio.chaosSting();
 };
 
 // ---------- Missions ----------
@@ -219,6 +227,7 @@ function tick() {
   }
 
   traffic.update(dt, scooter.pos);
+  swarm.update(dt, scooter.pos, traffic.vehicles);
   cows.update(dt, clock.elapsedTime);
 
   const tv = traffic.collidePlayer(scooter.pos, 0.8);
@@ -234,6 +243,12 @@ function tick() {
     toast('🐄 MOOO! -150');
     audio.moo();
     audio.bell();
+  }
+  const sv = swarm.collidePlayer(scooter.pos, 0.8);
+  if (sv && scooter.crashCd <= 0) {
+    scooter.applyImpact(sv.normal.clone().multiplyScalar(7), 0.6);
+    addScore(-150);
+    toast('🛺 Tempo hit! -150');
   }
 
   chaiStop.update(dt, scooter.pos, scooter, clock.elapsedTime);
@@ -310,7 +325,7 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { scooter, state, missions, traffic, cows, city, chaiStop };
+window.__game = { scooter, state, missions, traffic, cows, city, chaiStop, swarm };
 
 // ---------- Shift timer / game over ----------
 const SHIFT_SECONDS = 240;
