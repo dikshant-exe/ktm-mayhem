@@ -228,6 +228,58 @@ function buildPoliceModel() {
   return { group: g, wheels, lightbar: [barR, barB] };
 }
 
+// Shared AI driving: steer a Vehicle toward a point with arcade inputs.
+export function steerVehicle(v, dt, aimX, aimZ, opts = {}) {
+  const dx = aimX - v.pos.x;
+  const dz = aimZ - v.pos.z;
+  const dist = Math.hypot(dx, dz);
+  const desired = Math.atan2(dx, dz);
+  let diff = desired - v.heading;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  const wantSpeed = opts.wantSpeed !== undefined
+    ? (dist < 16 ? Math.min(opts.wantSpeed, 6) : opts.wantSpeed)
+    : (dist < 16 ? 6 : v.spec.maxSpeed);
+  const sharpTurn = Math.abs(diff) > 1.5;
+  const steer = THREE.MathUtils.clamp(diff * 2.2, -1, 1);
+  const throttle = dist > (opts.stopAt || 4) && v.speed < wantSpeed ? 1 : 0;
+  const brake = v.speed > wantSpeed + 2 || (sharpTurn && v.speed > 8) ? 1 : 0;
+  v.updatePlayer(dt, { steer, throttle, brake, drift: sharpTurn && v.speed > 11, sprint: false }, null);
+  if (opts.obstacles) {
+    const hit = collideCircleLocal(v.pos, v.mesh.userData.radius * 0.75, opts.obstacles);
+    if (hit) {
+      const vn = v.vel.dot(hit);
+      if (vn < 0) v.vel.addScaledVector(hit, -vn);
+      v.heading += (Math.random() - 0.5) * 0.6;
+    }
+  }
+  v.pos.x = THREE.MathUtils.clamp(v.pos.x, -150, 150);
+  v.pos.z = THREE.MathUtils.clamp(v.pos.z, -150, 150);
+  return dist;
+}
+
+// Local import shim (city.js is imported at the bottom of this module's users;
+// we duplicate the tiny function to avoid a circular import).
+function collideCircleLocal(pos, radius, obstacles) {
+  let hit = null;
+  for (const o of obstacles) {
+    const dx = pos.x - o.x;
+    const dz = pos.z - o.z;
+    const px = Math.abs(dx) - (o.hw + radius);
+    const pz = Math.abs(dz) - (o.hz + radius);
+    if (px < 0 && pz < 0) {
+      if (px > pz) {
+        pos.x = o.x + Math.sign(dx || 1) * (o.hw + radius);
+        hit = new THREE.Vector3(Math.sign(dx || 1), 0, 0);
+      } else {
+        pos.z = o.z + Math.sign(dz || 1) * (o.hz + radius);
+        hit = new THREE.Vector3(0, 0, Math.sign(dz || 1));
+      }
+    }
+  }
+  return hit;
+}
+
 // Per-kind physics/handling specs. All values original tuning.
 export const SPECS = {
   scooter: {

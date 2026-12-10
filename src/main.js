@@ -21,6 +21,8 @@ import { ExplosionPool } from './explosions.js';
 import { Story } from './story.js';
 import { Radio } from './radio.js';
 import { Shops } from './shops.js';
+import { Races } from './races.js';
+import { Stunts } from './stunts.js';
 
 // ---------- Renderer / scene ----------
 const isCoarse = matchMedia('(pointer: coarse)').matches;
@@ -72,6 +74,28 @@ const vehicles = new VehicleSystem(scene, { count: 22, parked: 12, lights: traff
 const explosions = new ExplosionPool(scene);
 const cows = new Cows(scene, city.obstacles, 9);
 const peds = new Peds(scene, city.obstacles, 16, 6);
+const stunts = new Stunts(scene);
+const races = new Races(scene, vehicles, city.obstacles);
+
+stunts.onStunt = (airTime, dist, score) => {
+  addScore(score);
+  addCash(Math.round(score / 3));
+  toast(`🛫 AIR TIME ${airTime.toFixed(1)}s — +${score}`, 1400);
+  audio.chaosSting();
+};
+races.onFinish = (won, position, time) => {
+  if (won) {
+    addCash(500);
+    addScore(400);
+    toast(`🥇 WON THE RACE! +₨500 (${time.toFixed(1)}s)`, 2600);
+    audio.deliverFanfare();
+    fireworks.celebrate(focus().pos);
+  } else {
+    toast(`🏁 Finished ${position}${position === 2 ? 'nd' : 'rd'} — ${time.toFixed(1)}s. Rematch?`, 2200);
+    audio.bell();
+  }
+};
+const elRace = document.getElementById('raceLine');
 
 // ---------- Destruction ----------
 let boomCd = 0;
@@ -530,6 +554,8 @@ function step() {
 
     chaiStop.update(dt, f.pos, f, clock.elapsedTime);
     shops.update(dt, f.pos, { driving: state.driving, vehicle: state.vehicle });
+    races.update(dt, f.pos, state.driving);
+    if (state.driving) stunts.update(dt, state.vehicle);
     missions.update(dt, f.pos, clock.elapsedTime);
 
     monsoon.update(dt, f.pos);
@@ -596,6 +622,8 @@ function step() {
     updateCamera(dt);
 
     if (state.driving) el.speedNum.textContent = String(Math.round(state.vehicle.speed * 3.6));
+    elRace.textContent = races.hud;
+    elRace.style.display = (races.state !== 'idle' || races.cooldown <= 0) ? 'block' : 'none';
     if (actions.horn) {
       toast('📢 BEEEP!');
       audio.horn();
@@ -631,7 +659,7 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio };
+window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts };
 
 // Cheat: spawn a rideable vehicle for tests
 window.__giveCar = () => {
