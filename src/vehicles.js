@@ -414,6 +414,25 @@ export class Vehicle {
     this._syncFromLane();
   }
 
+  // Teleport an out-of-range AI vehicle onto a lane near `near` (never within
+  // 85 units, so it never pops in front of the camera).
+  relocateNear(near) {
+    const span = GRID_N * SPACING;
+    for (let tries = 0; tries < 14; tries++) {
+      this.axis = Math.random() < 0.5 ? 'x' : 'z';
+      this.dir = Math.random() < 0.5 ? 1 : -1;
+      const line = roads[Math.floor(Math.random() * roads.length)];
+      this.fixed = line + LANE * this.dir * (this.axis === 'z' ? -1 : 1);
+      const c = this.axis === 'z' ? near.z : near.x;
+      this.along = THREE.MathUtils.clamp(c + (Math.random() - 0.5) * 230, -span, span);
+      this._pickNext(true);
+      this._syncFromLane();
+      const dx = this.pos.x - near.x, dz = this.pos.z - near.z;
+      if (dx * dx + dz * dz > 85 * 85) return true;
+    }
+    return false;
+  }
+
   _syncFromLane() {
     if (this.axis === 'z') this.pos.set(this.fixed, 0, this.along);
     else this.pos.set(this.along, 0, this.fixed);
@@ -745,9 +764,16 @@ export class VehicleSystem {
 
   update(dt, playerPos) {
     // Player-driven vehicles are updated by main.js (which owns input);
-    // the system only drives the AI traffic.
+    // the system only drives the AI traffic. Distant AI recycles near the
+    // player so streets stay busy anywhere in the city.
     for (const v of this.vehicles) {
-      if (v.mode === 'ai') v.updateAI(dt, playerPos, this.vehicles, this.lights);
+      if (v.mode !== 'ai') continue;
+      const dx = v.pos.x - playerPos.x, dz = v.pos.z - playerPos.z;
+      if (dx * dx + dz * dz > 165 * 165) {
+        v.relocateNear(playerPos);
+        continue;
+      }
+      v.updateAI(dt, playerPos, this.vehicles, this.lights);
     }
   }
 
