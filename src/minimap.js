@@ -17,7 +17,7 @@ export class Minimap {
     ];
   }
 
-  draw(player, traffic, cows, missions) {
+  draw(player, traffic, cows, missions, police = null) {
     const ctx = this.ctx;
     const s = this.size;
     ctx.clearRect(0, 0, s, s);
@@ -52,6 +52,15 @@ export class Minimap {
     for (const c of cows.cows) {
       const [x, y] = this._toMap(c.pos.x, c.pos.z);
       ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+    }
+
+    // Police cruisers (when wanted)
+    if (police && police.stars > 0) {
+      ctx.fillStyle = '#ff4444';
+      for (const c of police.cruisers) {
+        const [x, y] = this._toMap(c.pos.x, c.pos.z);
+        ctx.fillRect(x - 2, y - 2, 4, 4);
+      }
     }
 
     // Mission target

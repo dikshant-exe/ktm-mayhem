@@ -13,6 +13,7 @@ import { GameAudio } from './audio.js';
 import { ChaiStop } from './chai.js';
 import { TempoSwarm } from './swarm.js';
 import { TrafficLights } from './lights.js';
+import { PoliceSystem } from './police.js';
 
 // ---------- Renderer / scene ----------
 const app = document.getElementById('app');
@@ -251,6 +252,23 @@ if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
 const minimap = new Minimap(document.getElementById('minimap'));
 const audio = new GameAudio();
 
+// ---------- Police / wanted ----------
+const police = new PoliceSystem(scene, vehicles, city.obstacles, audio);
+const elStars = document.getElementById('stars');
+function starsLabel(n) { return '★'.repeat(n) + '☆'.repeat(5 - n); }
+police.onWantedChange = (n) => {
+  elStars.textContent = starsLabel(n);
+  elStars.classList.toggle('hot', n > 0);
+  if (n > 0) toast(`🚨 WANTED! ${starsLabel(n)}`, 1400);
+};
+police.onBusted = (fine) => {
+  addCash(-fine);
+  toast(`🚔 BUSTED! Fine ₨${fine}`, 2200);
+  audio.crash();
+  audio.setSiren(false);
+};
+police.getCash = () => state.cash;
+
 // ---------- Main loop ----------
 const clock = new THREE.Clock();
 const _tmp = new THREE.Vector3();
@@ -307,14 +325,17 @@ function step() {
     // Vehicle collisions with the focus
     const tv = vehicles.collidePlayer(f.pos, state.driving ? state.vehicle.mesh.userData.radius * 0.75 : 0.5, state.vehicle);
     if (tv && f.crashCd <= 0) {
+      const isCop = tv.vehicle.kind === 'police';
       if (state.driving) {
         state.vehicle.applyImpact(tv.normal.clone().multiplyScalar(6), 0.5);
         addScore(-120);
-        toast('🚗 Crash! -120');
+        toast(isCop ? '🚓 Rammed the police!' : '🚗 Crash! -120');
+        police.addCrime(isCop ? 1.2 : 0.6);
       } else {
         player.applyImpact(tv.normal.clone().multiplyScalar(3));
         addScore(-30);
-        toast('🚗 Hey! Watch it! -30');
+        toast(isCop ? '🚓 Out of my way!' : '🚗 Hey! Watch it! -30');
+        police.addCrime(isCop ? 0.8 : 0.3);
       }
     }
     const cow = cows.collidePlayer(f.pos, state.driving ? state.vehicle.mesh.userData.radius * 0.75 : 0.5);
@@ -326,9 +347,10 @@ function step() {
         player.applyImpact(new THREE.Vector3(player.vel.x, 0, player.vel.z).multiplyScalar(-0.8));
         addScore(-50);
       }
-      toast('🐄 MOOO!');
+      toast('🐄 MOOO! The police DID notice!');
       audio.moo();
       audio.bell();
+      police.addCrime(0.5);
     }
     const sv = swarm.collidePlayer(f.pos, state.driving ? state.vehicle.mesh.userData.radius * 0.75 : 0.5);
     if (sv && f.crashCd <= 0) {
@@ -336,12 +358,16 @@ function step() {
         state.vehicle.applyImpact(sv.normal.clone().multiplyScalar(7), 0.6);
         addScore(-150);
         toast('🛺 Tempo hit! -150');
+        police.addCrime(0.4);
       } else {
         player.applyImpact(sv.normal.clone().multiplyScalar(3));
         addScore(-30);
         toast('🛺 Tempo hit! -30');
+        police.addCrime(0.3);
       }
     }
+
+    const pd = police.update(dt, f.pos, state.driving ? state.vehicle : null);
 
     chaiStop.update(dt, f.pos, f, clock.elapsedTime);
     missions.update(dt, f.pos, clock.elapsedTime);
@@ -372,6 +398,7 @@ function step() {
       chaosCooldown = 16;
       toast('🎆 FIREWORKS CHAOS!');
       audio.chaosSting();
+      police.addCrime(1.2);
     }
     fireworks.update(dt, f.pos, (pos, radius) => {
       for (const v of vehicles.vehicles) {
@@ -398,7 +425,7 @@ function step() {
     audio.setRain(monsoon.rain);
 
     minimapTick = (minimapTick + 1) % 3;
-    if (minimapTick === 0) minimap.draw(f, vehicles, cows, missions);
+    if (minimapTick === 0) minimap.draw(f, vehicles, cows, missions, police);
   }
 }
 tick();
@@ -417,7 +444,7 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus };
+window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input };
 
 // Cheat: spawn a rideable vehicle for tests
 window.__giveCar = () => {

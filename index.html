@@ -42,6 +42,7 @@
     #speedo .num { font-size: 30px; font-weight: bold; color: #ffd94d; }
     #speedo .unit { font-size: 11px; opacity: .8; }
     #weather { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); font-size: 14px; }
+    #stars.hot { color: #ffd94d; text-shadow: 0 0 8px rgba(255,80,80,.9); }
     #touch {
       position: absolute; inset: 0; pointer-events: none; display: none;
     }
@@ -106,6 +107,7 @@
       <div style="opacity:.8" id="vehicleName">On foot</div>
     </div>
     <div id="weather" class="panel">☀️ Day</div>
+    <div id="stars" class="panel" style="position:absolute;top:10px;left:50%;transform:translateX(-50%);margin-top:44px;font-size:18px;color:#8a93a8;letter-spacing:2px;">☆☆☆☆☆</div>
     <div id="mission" class="panel" style="display:none">
       <div id="missionText"></div>
       <div class="timer">⏱ <span id="missionTimer"></span>s</div>

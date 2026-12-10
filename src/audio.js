@@ -48,6 +48,7 @@ export class GameAudio {
     this.rainGain.gain.value = 0;
     this.rainNode.connect(rainFilter).connect(this.rainGain).connect(this.master);
     this.rainNode.start();
+    if (this._sirenWanted) this.setSiren(true);
   }
 
   setEngine(speed01, moving) {
@@ -144,5 +145,35 @@ export class GameAudio {
   chaosSting() {
     const notes = [520, 660, 520, 780];
     notes.forEach((n, i) => setTimeout(() => this._blip(n, 0.15, 'square', 0.12), i * 90));
+  }
+
+  // Police siren: two alternating tones while active.
+  setSiren(on) {
+    if (!this.enabled) { this._sirenWanted = on; return; }
+    if (on === this._sirenOn) return;
+    this._sirenOn = on;
+    if (on) {
+      const ctx = this.ctx;
+      this.sirenOsc = ctx.createOscillator();
+      this.sirenGain = ctx.createGain();
+      this.sirenOsc.type = 'square';
+      this.sirenGain.gain.value = 0.0;
+      this.sirenOsc.connect(this.sirenGain).connect(this.master);
+      this.sirenOsc.start();
+      this._sirenTimer = setInterval(() => {
+        if (!this.sirenOsc) return;
+        const hi = this.sirenOsc.frequency.value < 700;
+        this.sirenOsc.frequency.setTargetAtTime(hi ? 880 : 620, ctx.currentTime, 0.05);
+        this.sirenGain.gain.setTargetAtTime(0.045, ctx.currentTime, 0.1);
+      }, 380);
+    } else {
+      clearInterval(this._sirenTimer);
+      if (this.sirenOsc) {
+        this.sirenGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+        const osc = this.sirenOsc;
+        setTimeout(() => osc.stop(), 300);
+        this.sirenOsc = null;
+      }
+    }
   }
 }

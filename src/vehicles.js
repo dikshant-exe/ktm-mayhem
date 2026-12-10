@@ -624,7 +624,7 @@ export class VehicleSystem {
     let best = null;
     let bestD = maxDist * maxDist;
     for (const v of this.vehicles) {
-      if (v.mode === 'player') continue;
+      if (v.mode === 'player' || v.mode === 'police') continue;
       const d2 = (v.pos.x - pos.x) ** 2 + (v.pos.z - pos.z) ** 2;
       if (d2 < bestD) { bestD = d2; best = v; }
     }
