@@ -164,9 +164,16 @@ function addCash(n) {
 function focus() { return state.driving ? state.vehicle : player; }
 
 // ---------- Enter / exit vehicles ----------
-const headlightLight = new THREE.PointLight(0xffe9a8, 0, 14, 1.5);
-headlightLight.position.set(0, 1.2, 1.4);
-scene.add(headlightLight);
+// Real headlight: a forward spotlight cone that paints the road at night,
+// plus a soft point glow for close-range bounce.
+const headlightLight = new THREE.SpotLight(0xffe9a8, 0, 42, 0.55, 0.45, 1.4);
+headlightLight.position.set(0, 1.3, 1.2);
+headlightLight.target.position.set(0, 0, 14);
+headlightLight.castShadow = false;
+scene.add(headlightLight, headlightLight.target);
+const headGlow = new THREE.PointLight(0xffe9a8, 0, 12, 1.6);
+headGlow.position.set(0, 1.1, 1.6);
+scene.add(headGlow);
 
 function enterVehicle(v) {
   v.mode = 'player';
@@ -185,7 +192,7 @@ function enterVehicle(v) {
     toast('💥 Ouch!');
     audio.crash();
   };
-  v.mesh.add(headlightLight);
+  v.mesh.add(headlightLight, headlightLight.target, headGlow);
   el.vehicleName.textContent = v.spec.label;
   el.speedo.style.display = 'block';
   v.onForcedExit = () => {
@@ -207,8 +214,10 @@ function exitVehicle() {
   const right = new THREE.Vector3(Math.cos(v.heading), 0, -Math.sin(v.heading));
   player.placeAt(v.pos.clone().addScaledVector(right, -(v.mesh.userData.radius + 1.2)), v.heading);
   player.setVisible(true);
-  scene.add(headlightLight);
-  headlightLight.position.set(0, 1.2, 1.4);
+  scene.add(headlightLight, headlightLight.target, headGlow);
+  headlightLight.position.set(0, 1.3, 1.2);
+  headlightLight.target.position.set(0, 0, 14);
+  headGlow.position.set(0, 1.1, 1.6);
   state.driving = false;
   state.vehicle = null;
   el.speedo.style.display = 'none';
@@ -619,13 +628,16 @@ function step() {
         scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 220, 1 - Math.pow(0.3, dt));
       }
     }
-    headlightLight.intensity = dayNight.nightFactor * 2.2;
+    headlightLight.intensity = dayNight.nightFactor * 60;
+    headGlow.intensity = dayNight.nightFactor * 5;
     // Neon fades in at night; loadshedding browns it out
     {
       const glow = dayNight.nightFactor * (dayNight.loadshedding ? 0.15 : 1);
       for (const m of city.neonMats) {
         m.color.setHex(m.userData.base).multiplyScalar(0.35 + glow * 0.65);
       }
+      // Street-lamp light pools glow with the night, die in power cuts
+      if (city.lampPoolMat) city.lampPoolMat.opacity = glow * 0.75;
     }
 
     // Damaged vehicle smoke trail

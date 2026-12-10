@@ -16,11 +16,17 @@ export class TrafficLights {
 
     const poleGeo = new THREE.CylinderGeometry(0.09, 0.12, 3.2, 6);
     const lampGeo = new THREE.SphereGeometry(0.26, 10, 8);
+    // Signal-head housing behind both lenses (visible day & night)
+    const boxMat = new THREE.MeshToonMaterial({ color: 0x1f242b });
+    const boxGeo = new THREE.BoxGeometry(0.55, 1.7, 0.3);
     for (const rx of roads) {
       for (const rz of roads) {
         const pole = new THREE.Mesh(poleGeo, poleMat);
         pole.position.set(rx + 6.2, 1.6, rz + 6.2);
         scene.add(pole);
+        const head = new THREE.Mesh(boxGeo, boxMat);
+        head.position.set(rx + 6.2, 2.95, rz + 6.2);
+        scene.add(head);
         const nsLamp = new THREE.Mesh(lampGeo, this.nsMat);
         nsLamp.position.set(rx + 6.2, 3.3, rz + 6.2);
         scene.add(nsLamp);

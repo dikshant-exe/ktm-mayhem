@@ -133,6 +133,20 @@ function makeAsphaltTexture() {
   return t;
 }
 
+// Soft radial glow (used for lamp light pools + halo sprites).
+export function makeGlowTexture(inner = 'rgba(255,236,190,0.9)', outer = 'rgba(255,236,190,0)') {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+  g.addColorStop(0, inner);
+  g.addColorStop(0.5, inner.replace(/[\d.]+\)$/, '0.28)'));
+  g.addColorStop(1, outer);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
 // Pothole decal texture.
 function makePotholeTexture() {
   const c = document.createElement('canvas');
@@ -208,6 +222,15 @@ export function buildCity(scene) {
   const cityGroup = new THREE.Group();
   scene.add(cityGroup);
   const m4 = new THREE.Matrix4();
+  // Shared lamp light-pool material (filled in by the street-lamp block below,
+  // faded in/out by the main loop as night falls).
+  const lampPoolMat = new THREE.MeshBasicMaterial({
+    map: makeGlowTexture('rgba(255,226,170,0.85)'),
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    opacity: 0,
+  });
 
   // --- Roads (asphalt textured) ---
   const asphaltTex = makeAsphaltTexture();
@@ -601,15 +624,23 @@ export function buildCity(scene) {
     lampHeadMat.userData.base = 0xfff2c4;
     neonMats.push(lampHeadMat);
     const lampHeads = new THREE.InstancedMesh(lampHeadGeo, lampHeadMat, lampPts.length);
+    // Warm light pool under each lamp — the thing that actually makes night
+    // streets read as "lit". One shared additive material, faded in main loop.
+    const poolGeo = new THREE.PlaneGeometry(15, 15);
+    const lampPools = new THREE.InstancedMesh(poolGeo, lampPoolMat, lampPts.length);
     const q0 = new THREE.Quaternion();
+    const qFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
     lampPts.forEach(([lx, lz], k) => {
       m4.compose(new THREE.Vector3(lx, 2.7, lz), q0, new THREE.Vector3(1, 1, 1));
       lampPoles.setMatrixAt(k, m4);
       m4.compose(new THREE.Vector3(lx - 0.5, 5.3, lz), q0, new THREE.Vector3(1, 1, 1));
       lampHeads.setMatrixAt(k, m4);
+      m4.compose(new THREE.Vector3(lx - 0.5, 0.07, lz), qFlat, new THREE.Vector3(1, 1, 1));
+      lampPools.setMatrixAt(k, m4);
     });
     lampPoles.castShadow = true;
-    cityGroup.add(lampPoles, lampHeads);
+    lampPools.renderOrder = 2;
+    cityGroup.add(lampPoles, lampHeads, lampPools);
   }
 
   // --- Small shrines scattered around the blocks ---
@@ -774,7 +805,7 @@ export function buildCity(scene) {
   cityGroup.add(trunks, leaves);
   trunks.castShadow = leaves.castShadow = true;
 
-  return { obstacles, buildingMats, neonMats, roadMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza) };
+  return { obstacles, buildingMats, neonMats, roadMat, lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza) };
 }
 
 // Circle vs AABB push-out. Mutates pos. Returns collision normal or null.

@@ -32,7 +32,8 @@ and try not to anger the sacred cows.
 - [x] More temples / stupas / shrines spread across town (street shrines, tiered
       pagoda temple + whitewashed eyes-stupa with prayer wheels)
 - [x] Night neon: glowing signs, light halos, loadshedding interplay
-- [ ] Weather: monsoon rain, puddle sheen, fog banks (polish existing)
+- [x] Weather: monsoon rain, puddle sheen, wet-road darkening, fog banks,
+      splash rings
 - [x] Animated pedestrians + street dogs on the footpaths
 
 ## Checklist — gameplay systems

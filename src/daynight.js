@@ -56,7 +56,7 @@ export class DayNight {
     this.sunOffset = new THREE.Vector3(Math.cos(ang) * 60, Math.max(this.sunHeight, 0.05) * 70 + 8, 24);
     this.sun.position.copy(this.sunOffset);
     this.sun.intensity = 0.15 + daylight * 1.35;
-    this.hemi.intensity = 0.3 + daylight * 0.85;
+    this.hemi.intensity = 0.42 + daylight * 0.8;
     this.hemi.color.setHex(0xbfe3ff).lerp(new THREE.Color(0x2a3560), this._night);
     if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color);
 
@@ -70,8 +70,8 @@ export class DayNight {
     // Windows glow at night — unless the power is out
     const glow = this._night * (this.powerOn ? 1.0 : 0.05);
     for (const m of this.buildingMats) m.emissiveIntensity = glow;
-    // Headlights at night
-    if (this.headlight) this.headlight.intensity = this._night * 2.2;
+    // Headlights at night (spotlight, physical falloff)
+    if (this.headlight) this.headlight.intensity = this._night * 60;
     if (this.groundMat) this.groundMat.color.lerpColors(GROUND_NIGHT, this.dayGround, daylight);
   }
 }
