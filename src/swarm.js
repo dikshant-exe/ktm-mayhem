@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Vehicle } from './traffic.js';
+import { Vehicle } from './vehicles.js';
 import { roads, GRID_N, SPACING } from './city.js';
 
 // Periodic tempo parade: a convoy of auto-rickshaws barrels down a road.
@@ -17,8 +17,9 @@ export class TempoSwarm {
     if (this.convoy.length > 0) {
       let remaining = [];
       for (const v of this.convoy) {
-        v.update(dt, playerPos, otherVehicles);
-        if (Math.abs(v.pos) < GRID_N * SPACING + 40) remaining.push(v);
+        v.updateAI(dt, playerPos, otherVehicles, null);
+        v.getPos(_v);
+        if (Math.abs(_v.x) < GRID_N * SPACING + 40 && Math.abs(_v.z) < GRID_N * SPACING + 40) remaining.push(v);
         else this.scene.remove(v.mesh);
       }
       this.convoy = remaining;

@@ -103,7 +103,7 @@
     <div id="stats" class="panel">
       <div class="cash">₨ <span id="cash">0</span></div>
       <div class="score">Score <span id="score">0</span></div>
-      <div style="opacity:.8">Shift <span id="shiftTime">4:00</span></div>
+      <div style="opacity:.8" id="vehicleName">On foot</div>
     </div>
     <div id="weather" class="panel">☀️ Day</div>
     <div id="mission" class="panel" style="display:none">
@@ -123,18 +123,19 @@
       <div class="tbtn" id="btnHorn">📢</div>
       <div class="tbtn" id="btnDrift">💨</div>
       <div class="tbtn" id="btnBoom" style="left: calc(20px + env(safe-area-inset-left)); bottom: calc(120px + env(safe-area-inset-bottom)); width:56px;height:56px;font-size:24px;">🎆</div>
+      <div class="tbtn" id="btnEnter" style="left: calc(96px + env(safe-area-inset-left)); bottom: calc(126px + env(safe-area-inset-bottom)); width:56px;height:56px;font-size:24px;">🚪</div>
     </div>
     <div id="toast"></div>
   </div>
   <div id="center">
     <h1 id="titleMain">KTM MAYHEM</h1>
-    <h2 id="titleSub">Scooter deliveries in the heart of Kathmandu</h2>
+    <h2 id="titleSub">Open-world chaos in the heart of Kathmandu</h2>
     <div class="keys" id="titleKeys">
-      ⬆/W gas · ⬇/S brake · ⬅➡/A D steer · SPACE drift · H horn · F fireworks<br/>
-      On phone: use the on-screen buttons. Dodge traffic &amp; cows, beat the clock!
+      ⬆/W gas · ⬇/S brake · ⬅➡/A D steer · SPACE drift · E enter/exit · SHIFT run (on foot) · H horn · F fireworks<br/>
+      On phone: use the on-screen buttons. Jack any ride, dodge traffic &amp; cows, make cash!
     </div>
     <div class="panel" id="resultLine" style="display:none; margin-bottom:16px; font-size:18px;"></div>
-    <button id="startBtn">RIDE</button>
+    <button id="startBtn">PLAY</button>
     <div class="hs" id="hsLine"></div>
   </div>
   <script type="module" src="/src/main.js"></script>

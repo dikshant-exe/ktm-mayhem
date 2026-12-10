@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { Input } from './input.js';
-import { Scooter, setCameraBillboard } from './scooter.js';
+import { VehicleSystem, SmokePool, Vehicle, setCameraBillboard } from './vehicles.js';
+import { Player } from './player.js';
 import { buildCity, collideCircle, WORLD_HALF, roads, ROAD_HALF } from './city.js';
-import { Traffic } from './traffic.js';
 import { Cows } from './cows.js';
 import { Missions } from './missions.js';
 import { Fireworks } from './fireworks.js';
@@ -44,14 +44,101 @@ ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 const city = buildCity(scene);
 const trafficLights = new TrafficLights(scene);
-const traffic = new Traffic(scene, 22, trafficLights);
+const smoke = new SmokePool(scene);
+const vehicles = new VehicleSystem(scene, { count: 22, parked: 12, lights: trafficLights, smoke });
 const cows = new Cows(scene, city.obstacles, 9);
+
+// ---------- Player (Kaju) + his scooter ----------
+const startScooter = new Vehicle('scooter', 'parked');
+const playerStart = new THREE.Vector3(roads[0] + ROAD_HALF + 2.5, 0, 4);
+startScooter.parkAt(playerStart.clone().add(new THREE.Vector3(-1.6, 0, 0)), Math.PI / 2);
+scene.add(startScooter.mesh);
+vehicles.vehicles.push(startScooter);
+
+const player = new Player(scene, playerStart);
+
+// ---------- Game state ----------
+const state = { cash: 0, score: 0, started: false, driving: false, vehicle: null };
+const el = {
+  score: document.getElementById('score'),
+  cash: document.getElementById('cash'),
+  speedNum: document.getElementById('speedNum'),
+  speedo: document.getElementById('speedo'),
+  toast: document.getElementById('toast'),
+  vehicleName: document.getElementById('vehicleName'),
+};
+let toastTimer = null;
+function toast(msg, ms = 1200) {
+  el.toast.textContent = msg;
+  el.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.toast.classList.remove('show'), ms);
+}
+function addScore(n) {
+  state.score += n;
+  el.score.textContent = String(Math.round(state.score));
+}
+function addCash(n) {
+  state.cash = Math.max(0, state.cash + n);
+  el.cash.textContent = String(state.cash);
+}
+
+// The "focus" is what the camera, missions, collisions track:
+// the player on foot, or the vehicle they're driving.
+function focus() { return state.driving ? state.vehicle : player; }
+
+// ---------- Enter / exit vehicles ----------
+const headlightLight = new THREE.PointLight(0xffe9a8, 0, 14, 1.5);
+headlightLight.position.set(0, 1.2, 1.4);
+scene.add(headlightLight);
+
+function enterVehicle(v) {
+  v.mode = 'player';
+  state.driving = true;
+  state.vehicle = v;
+  player.setVisible(false);
+  v.onDriftScore = (dt) => {
+    const pts = 60 * dt * (1 + Math.min(driftChain, 5) * 0.25);
+    driftPending += pts;
+    addScore(pts);
+  };
+  v.onCrash = (strength) => {
+    shake = Math.max(shake, 0.3 + strength * 0.9);
+    addScore(-Math.round(20 + strength * 80));
+    toast('💥 Ouch!');
+    audio.crash();
+  };
+  v.mesh.add(headlightLight);
+  el.vehicleName.textContent = v.spec.label;
+  el.speedo.style.display = 'block';
+  toast(`${emojiFor(v.kind)} ${v.spec.label}`);
+}
+
+function exitVehicle() {
+  const v = state.vehicle;
+  v.mode = 'parked';
+  v.onDriftScore = null;
+  v.onCrash = null;
+  // Hop out on the left side (right-hand drive country!)
+  const right = new THREE.Vector3(Math.cos(v.heading), 0, -Math.sin(v.heading));
+  player.placeAt(v.pos.clone().addScaledVector(right, -(v.mesh.userData.radius + 1.2)), v.heading);
+  player.setVisible(true);
+  scene.add(headlightLight);
+  headlightLight.position.set(0, 1.2, 1.4);
+  state.driving = false;
+  state.vehicle = null;
+  el.speedo.style.display = 'none';
+  el.vehicleName.textContent = 'On foot';
+}
+
+function emojiFor(kind) {
+  return { scooter: '🛵', car: '🚗', micro: '🚐', tempo: '🛺', police: '🚓' }[kind] || '🚗';
+}
 
 // ---------- Baa's chai stop ----------
 const chaiStop = new ChaiStop(scene, city.obstacles, city.plazaCenter.clone().add(new THREE.Vector3(-14, 0, 14)));
 chaiStop.onChai = () => {
-  state.cash += 60;
-  el.cash.textContent = String(state.cash);
+  addCash(60);
   addScore(80);
   driftChain = 0;
   driftPending = 0;
@@ -79,11 +166,10 @@ missions.onPickup = () => {
   audio.pickupDing();
 };
 missions.onDeliver = (reward) => {
-  state.cash += reward;
-  el.cash.textContent = String(state.cash);
+  addCash(reward);
   addScore(200);
   toast(`✅ Delivered! +₨${reward}`);
-  fireworks.celebrate(scooter.pos);
+  fireworks.celebrate(focus().pos);
   audio.deliverFanfare();
 };
 missions.onExpire = () => {
@@ -91,23 +177,16 @@ missions.onExpire = () => {
   audio.bell();
 };
 
-// ---------- Player ----------
-const scooter = new Scooter(scene, new THREE.Vector3(0, 0, roads[0] + ROAD_HALF + 1));
-// Drift scoring with combo: points accrue while sliding, banked when the drift ends
+// ---------- Drift combo banking ----------
 let driftChain = 0;
 let driftPending = 0;
-scooter.onDriftScore = (dt) => {
-  const pts = 60 * dt * (1 + Math.min(driftChain, 5) * 0.25);
-  driftPending += pts;
-  addScore(pts);
-};
-// Bank the drift when it ends (scooter.onDriftScore stops being called)
 setInterval(() => {
-  if (driftPending > 8 && !scooter.drifting && !scooter.spinTimer) {
+  const v = state.vehicle;
+  if (driftPending > 8 && v && !v.drifting && !v.spinTimer) {
     driftChain += 1;
     toast(`🏎️ Drift +${Math.round(driftPending)}${driftChain > 1 ? ` (x${driftChain})` : ''}`, 900);
     driftPending = 0;
-  } else if (!scooter.drifting) {
+  } else if (v && !v.drifting) {
     driftPending = Math.max(0, driftPending - 1);
     if (driftPending <= 0) driftChain = 0;
   }
@@ -126,12 +205,9 @@ fireworks.onExplode = (pos, isChaos) => {
 };
 
 // ---------- Day/night ----------
-const headlight = new THREE.PointLight(0xffe9a8, 0, 14, 1.5);
-headlight.position.set(0, 1.2, 1.4);
-scooter.model.add(headlight);
 const dayNight = new DayNight({
   scene, sky: scene.background, fog: scene.fog, hemi, sun,
-  buildingMats: city.buildingMats, headlight, groundMat: ground.material,
+  buildingMats: city.buildingMats, headlight: headlightLight, groundMat: ground.material,
 });
 const urlTime = new URLSearchParams(location.search).get('time');
 if (urlTime) dayNight.time = parseFloat(urlTime) || 0;
@@ -141,44 +217,18 @@ const monsoon = new Monsoon(scene);
 const urlRain = new URLSearchParams(location.search).get('rain');
 if (urlRain === '1') { monsoon.state = 'rain'; monsoon.timer = 9999; monsoon.rain = 0.9; }
 
-// ---------- Score ----------
-const state = { score: 0, cash: 0, started: false };
-const el = {
-  score: document.getElementById('score'),
-  cash: document.getElementById('cash'),
-  speedNum: document.getElementById('speedNum'),
-  toast: document.getElementById('toast'),
-  shift: document.getElementById('shiftTime'),
-};
-let toastTimer = null;
-function toast(msg, ms = 1200) {
-  el.toast.textContent = msg;
-  el.toast.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.toast.classList.remove('show'), ms);
-}
-function addScore(n) {
-  state.score += n;
-  el.score.textContent = String(Math.round(state.score));
-}
-
 // ---------- Camera follow ----------
 const camPos = new THREE.Vector3(0, 6, -10);
 const camTarget = new THREE.Vector3(0, 1.2, 0);
 let shake = 0;
 
-scooter.onCrash = (strength) => {
-  shake = Math.max(shake, 0.3 + strength * 0.9);
-  addScore(-Math.round(20 + strength * 80));
-  toast('💥 Ouch!');
-  audio.crash();
-};
-
 function updateCamera(dt) {
-  const g = scooter.model;
-  const back = new THREE.Vector3(0, 5.2, -9.5).applyQuaternion(g.quaternion).add(scooter.pos);
-  camPos.lerp(back, 1 - Math.pow(0.0008, dt));
-  const look = new THREE.Vector3(0, 1.4, 3).applyQuaternion(g.quaternion).add(scooter.pos);
+  const f = focus();
+  let up = 3.4, back = 6;
+  if (state.driving) { up = state.vehicle.spec.camUp; back = state.vehicle.spec.camBack; }
+  const offset = new THREE.Vector3(0, up, -back).applyQuaternion(f.model.quaternion).add(f.pos);
+  camPos.lerp(offset, 1 - Math.pow(0.0008, dt));
+  const look = new THREE.Vector3(0, 1.4, 3).applyQuaternion(f.model.quaternion).add(f.pos);
   camTarget.lerp(look, 1 - Math.pow(0.0001, dt));
   camera.position.copy(camPos);
   if (shake > 0) {
@@ -197,120 +247,159 @@ if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
   input.bindTouchButtons();
 }
 
+// ---------- Minimap / audio ----------
+const minimap = new Minimap(document.getElementById('minimap'));
+const audio = new GameAudio();
+
 // ---------- Main loop ----------
 const clock = new THREE.Clock();
 const _tmp = new THREE.Vector3();
 const _rainSky = new THREE.Color(0x5d6e80);
-const minimap = new Minimap(document.getElementById('minimap'));
-const audio = new GameAudio();
 
 let minimapTick = 0;
+let loopErrLogged = 0;
 function tick() {
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const actions = input.update();
-
-  if (state.started) {
-    state.shiftTime -= dt;
-    if (state.shiftTime <= 0) {
-      state.shiftTime = 0;
-      endShift();
-    }
-    const m = Math.floor(state.shiftTime / 60);
-    const s = Math.floor(state.shiftTime % 60);
-    el.shift.textContent = `${m}:${String(s).padStart(2, '0')}`;
+  try {
+    step();
+  } catch (err) {
+    if (loopErrLogged < 3) { console.error('tick error:', err); loopErrLogged++; }
   }
-
-  scooter.update(dt, input, { x: WORLD.half, z: WORLD.half });
-  const hit = collideCircle(scooter.pos, 0.8, city.obstacles);
-  if (hit) {
-    const vn = scooter.vel.dot(hit);
-    if (vn < 0) scooter.vel.addScaledVector(hit, -vn);
-    if (scooter.crashCd <= 0) scooter.applyImpact(hit.clone().multiplyScalar(2.5), 0.4);
-  }
-
-  trafficLights.update(dt);
-  traffic.update(dt, scooter.pos);
-  swarm.update(dt, scooter.pos, traffic.vehicles);
-  cows.update(dt, clock.elapsedTime);
-
-  const tv = traffic.collidePlayer(scooter.pos, 0.8);
-  if (tv && scooter.crashCd <= 0) {
-    scooter.applyImpact(tv.normal.clone().multiplyScalar(6), 0.5);
-    addScore(-120);
-    toast('🚗 Crash! -120');
-  }
-  const cow = cows.collidePlayer(scooter.pos, 0.8);
-  if (cow && scooter.crashCd <= 0) {
-    scooter.applyImpact(new THREE.Vector3(scooter.vel.x, 0, scooter.vel.z).multiplyScalar(-0.8), 0.9);
-    addScore(-150);
-    toast('🐄 MOOO! -150');
-    audio.moo();
-    audio.bell();
-  }
-  const sv = swarm.collidePlayer(scooter.pos, 0.8);
-  if (sv && scooter.crashCd <= 0) {
-    scooter.applyImpact(sv.normal.clone().multiplyScalar(7), 0.6);
-    addScore(-150);
-    toast('🛺 Tempo hit! -150');
-  }
-
-  chaiStop.update(dt, scooter.pos, scooter, clock.elapsedTime);
-  missions.update(dt, scooter.pos, clock.elapsedTime);
-
-  monsoon.update(dt, scooter.pos);
-  scooter.grip = monsoon.gripFactor;
-  dayNight.update(dt);
-  {
-    const wEl = document.getElementById('weather');
-    const mLabel = monsoon.label;
-    const base = mLabel ? `${mLabel} · ${dayNight.label}` : dayNight.label;
-    wEl.textContent = dayNight.loadshedding ? `🕯️ Loadshedding · ${base}` : base;
-    // Rain dims the sky and thickens the fog
-    if (monsoon.rain > 0.02) {
-      scene.background.lerp(_rainSky, monsoon.rain * 0.75);
-      scene.fog.color.lerp(_rainSky, monsoon.rain * 0.75);
-      scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 18, monsoon.rain * 0.9);
-      scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 110, monsoon.rain * 0.9);
-    } else {
-      scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 60, 1 - Math.pow(0.3, dt));
-      scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 220, 1 - Math.pow(0.3, dt));
-    }
-  }
-  scooter.headlight.material.emissiveIntensity = 0.4 + dayNight.nightFactor * 1.6;
-
-  chaosCooldown = Math.max(0, chaosCooldown - dt);
-  if (actions.firework && !fireworks.chaosActive && chaosCooldown <= 0) {
-    fireworks.startChaos(12);
-    chaosCooldown = 16;
-    toast('🎆 FIREWORKS CHAOS!');
-    audio.chaosSting();
-  }
-  fireworks.update(dt, scooter.pos, (pos, radius) => {
-    for (const v of traffic.vehicles) {
-      if (v.getPos(_tmp).distanceTo(pos) < radius) v.stopTimer = Math.max(v.stopTimer, 1.5);
-    }
-    for (const c of cows.cows) {
-      if (c.pos.distanceTo(pos) < radius * 0.6) c.startle();
-    }
-  });
-  elMission.panel.style.display = missions.state === 'idle' ? 'none' : 'block';
-  if (missions.state !== 'idle') {
-    elMission.text.textContent = missions.label;
-    elMission.timer.textContent = missions.timer.toFixed(1);
-    elMission.panel.classList.toggle('urgent', missions.timer < 8);
-  }
-  updateCamera(dt);
-
-  el.speedNum.textContent = String(Math.round(scooter.speed * 3.6));
-  if (actions.horn) { toast('📢 BEEEP!'); audio.horn(); }
-  audio.setEngine(Math.min(1, scooter.speed / 26), input.throttle > 0);
-  audio.setRain(monsoon.rain);
-
-  minimapTick = (minimapTick + 1) % 3;
-  if (minimapTick === 0) minimap.draw(scooter, traffic, cows, missions);
-
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
+}
+
+function step() {
+  {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const actions = input.update();
+    // Enter / exit vehicles
+    if (actions.enter) {
+      if (state.driving) exitVehicle();
+      else {
+        const near = vehicles.nearest(player.pos, 3.2);
+        if (near) enterVehicle(near);
+        else toast('🚶 No vehicle nearby');
+      }
+    }
+
+    const f = focus();
+    if (state.driving) {
+      const v = state.vehicle;
+      v.updatePlayer(dt, input, smoke);
+      const hit = collideCircle(v.pos, v.mesh.userData.radius * 0.75, city.obstacles);
+      if (hit) {
+        const vn = v.vel.dot(hit);
+        if (vn < 0) v.vel.addScaledVector(hit, -vn);
+        if (v.crashCd <= 0) v.applyImpact(hit.clone().multiplyScalar(2.5), 0.4);
+      }
+      v.pos.x = THREE.MathUtils.clamp(v.pos.x, -WORLD.half, WORLD.half);
+      v.pos.z = THREE.MathUtils.clamp(v.pos.z, -WORLD.half, WORLD.half);
+    } else {
+      player.update(dt, input, { x: WORLD.half, z: WORLD.half });
+      collideCircle(player.pos, 0.5, city.obstacles);
+    }
+
+    trafficLights.update(dt);
+    vehicles.update(dt, f.pos, state.vehicle);
+    swarm.update(dt, f.pos, vehicles.vehicles);
+    cows.update(dt, clock.elapsedTime);
+
+    // Vehicle collisions with the focus
+    const tv = vehicles.collidePlayer(f.pos, state.driving ? state.vehicle.mesh.userData.radius * 0.75 : 0.5, state.vehicle);
+    if (tv && f.crashCd <= 0) {
+      if (state.driving) {
+        state.vehicle.applyImpact(tv.normal.clone().multiplyScalar(6), 0.5);
+        addScore(-120);
+        toast('🚗 Crash! -120');
+      } else {
+        player.applyImpact(tv.normal.clone().multiplyScalar(3));
+        addScore(-30);
+        toast('🚗 Hey! Watch it! -30');
+      }
+    }
+    const cow = cows.collidePlayer(f.pos, state.driving ? state.vehicle.mesh.userData.radius * 0.75 : 0.5);
+    if (cow && f.crashCd <= 0) {
+      if (state.driving) {
+        state.vehicle.applyImpact(new THREE.Vector3(state.vehicle.vel.x, 0, state.vehicle.vel.z).multiplyScalar(-0.8), 0.9);
+        addScore(-150);
+      } else {
+        player.applyImpact(new THREE.Vector3(player.vel.x, 0, player.vel.z).multiplyScalar(-0.8));
+        addScore(-50);
+      }
+      toast('🐄 MOOO!');
+      audio.moo();
+      audio.bell();
+    }
+    const sv = swarm.collidePlayer(f.pos, state.driving ? state.vehicle.mesh.userData.radius * 0.75 : 0.5);
+    if (sv && f.crashCd <= 0) {
+      if (state.driving) {
+        state.vehicle.applyImpact(sv.normal.clone().multiplyScalar(7), 0.6);
+        addScore(-150);
+        toast('🛺 Tempo hit! -150');
+      } else {
+        player.applyImpact(sv.normal.clone().multiplyScalar(3));
+        addScore(-30);
+        toast('🛺 Tempo hit! -30');
+      }
+    }
+
+    chaiStop.update(dt, f.pos, f, clock.elapsedTime);
+    missions.update(dt, f.pos, clock.elapsedTime);
+
+    monsoon.update(dt, f.pos);
+    if (state.driving) state.vehicle.grip = monsoon.gripFactor;
+    dayNight.update(dt);
+    {
+      const wEl = document.getElementById('weather');
+      const mLabel = monsoon.label;
+      const base = mLabel ? `${mLabel} · ${dayNight.label}` : dayNight.label;
+      wEl.textContent = dayNight.loadshedding ? `🕯️ Loadshedding · ${base}` : base;
+      if (monsoon.rain > 0.02) {
+        scene.background.lerp(_rainSky, monsoon.rain * 0.75);
+        scene.fog.color.lerp(_rainSky, monsoon.rain * 0.75);
+        scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 18, monsoon.rain * 0.9);
+        scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 110, monsoon.rain * 0.9);
+      } else {
+        scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 60, 1 - Math.pow(0.3, dt));
+        scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 220, 1 - Math.pow(0.3, dt));
+      }
+    }
+    headlightLight.intensity = dayNight.nightFactor * 2.2;
+
+    chaosCooldown = Math.max(0, chaosCooldown - dt);
+    if (actions.firework && !fireworks.chaosActive && chaosCooldown <= 0) {
+      fireworks.startChaos(12);
+      chaosCooldown = 16;
+      toast('🎆 FIREWORKS CHAOS!');
+      audio.chaosSting();
+    }
+    fireworks.update(dt, f.pos, (pos, radius) => {
+      for (const v of vehicles.vehicles) {
+        if (v !== state.vehicle && v.getPos(_tmp).distanceTo(pos) < radius) v.stopTimer = Math.max(v.stopTimer, 1.5);
+      }
+      for (const c of cows.cows) {
+        if (c.pos.distanceTo(pos) < radius * 0.6) c.startle();
+      }
+    });
+    elMission.panel.style.display = missions.state === 'idle' ? 'none' : 'block';
+    if (missions.state !== 'idle') {
+      elMission.text.textContent = missions.label;
+      elMission.timer.textContent = missions.timer.toFixed(1);
+      elMission.panel.classList.toggle('urgent', missions.timer < 8);
+    }
+    updateCamera(dt);
+
+    if (state.driving) el.speedNum.textContent = String(Math.round(state.vehicle.speed * 3.6));
+    if (actions.horn) { toast('📢 BEEEP!'); audio.horn(); }
+    audio.setEngine(
+      state.driving ? Math.min(1, state.vehicle.speed / state.vehicle.spec.maxSpeed) : 0,
+      state.driving && input.throttle > 0
+    );
+    audio.setRain(monsoon.rain);
+
+    minimapTick = (minimapTick + 1) % 3;
+    if (minimapTick === 0) minimap.draw(f, vehicles, cows, missions);
+  }
 }
 tick();
 
@@ -328,34 +417,11 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { scooter, state, missions, traffic, cows, city, chaiStop, swarm };
+window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus };
 
-// ---------- Shift timer / game over ----------
-const SHIFT_SECONDS = 240;
-const urlShift = new URLSearchParams(location.search).get('shift');
-state.shiftTime = urlShift ? Number(urlShift) : SHIFT_SECONDS;
-const BEST_KEY = 'ktm-mayhem-best';
-const bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
-if (bestScore > 0) {
-  document.getElementById('hsLine').textContent = `Best score: ${bestScore}`;
-}
-
-function endShift() {
-  state.started = false;
-  const score = Math.round(state.score);
-  const isBest = score > bestScore;
-  if (isBest) localStorage.setItem(BEST_KEY, String(score));
-  document.getElementById('titleMain').textContent = 'SHIFT OVER!';
-  document.getElementById('titleSub').textContent = isBest ? '🏆 New personal best!' : 'Baa says: chai break time.';
-  document.getElementById('titleKeys').style.display = 'none';
-  const rl = document.getElementById('resultLine');
-  rl.style.display = 'block';
-  rl.innerHTML = `₨${state.cash} earned · Score ${score}` + (isBest ? ' 🏆' : '');
-  startBtn.textContent = 'RIDE AGAIN';
-  // Swap the button for a clone to drop the old click handler, then reload on click
-  const fresh = startBtn.cloneNode(true);
-  startBtn.replaceWith(fresh);
-  fresh.addEventListener('click', () => location.reload());
-  document.getElementById('center').classList.remove('hidden');
-  audio.deliverFanfare();
-}
+// Cheat: spawn a rideable vehicle for tests
+window.__giveCar = () => {
+  const v = vehicles.nearest(player.pos, 99999);
+  if (v && !state.driving) enterVehicle(v);
+  return state.vehicle ? state.vehicle.kind : null;
+};

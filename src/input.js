@@ -6,8 +6,10 @@ export class Input {
     this.brake = 0;      // 0..1
     this.steer = 0;      // -1..1
     this.drift = false;
+    this.sprint = false;
     this.hornPressed = false;  // edge-triggered, cleared each frame
     this.fireworkPressed = false; // edge-triggered
+    this.enterPressed = false;   // edge-triggered (enter/exit vehicle)
     this._keys = new Set();
     this._touch = { left: false, right: false, gas: false, brake: false, drift: false };
     this._touchEls = {};
@@ -20,6 +22,7 @@ export class Input {
     const defs = {
       btnLeft: 'left', btnRight: 'right', btnGas: 'gas',
       btnBrake: 'brake', btnDrift: 'drift', btnHorn: 'horn', btnBoom: 'boom',
+      btnEnter: 'enter',
     };
     for (const [id, name] of Object.entries(defs)) {
       const el = document.getElementById(id);
@@ -31,6 +34,7 @@ export class Input {
         el.classList.toggle('down', v);
         if (name === 'horn' && v) this.hornPressed = true;
         if (name === 'boom' && v) this.fireworkPressed = true;
+        if (name === 'enter' && v) this.enterPressed = true;
       };
       el.addEventListener('pointerdown', set(true));
       el.addEventListener('pointerup', set(false));
@@ -46,12 +50,14 @@ export class Input {
       if (this._keys.has(k) && !e.repeat) {
         if (k === 'KeyH') this.hornPressed = true;
         if (k === 'KeyF') this.fireworkPressed = true;
+        if (k === 'KeyE') this.enterPressed = true;
         return;
       }
       this._keys.add(k);
       if (!e.repeat) {
         if (k === 'KeyH') this.hornPressed = true;
         if (k === 'KeyF') this.fireworkPressed = true;
+        if (k === 'KeyE') this.enterPressed = true;
       }
     } else {
       this._keys.delete(k);
@@ -81,11 +87,14 @@ export class Input {
     this.brake = brake;
 
     this.drift = k.has('Space') || this._touch.drift;
+    this.sprint = k.has('ShiftLeft') || k.has('ShiftRight');
 
     const horn = this.hornPressed;
     const firework = this.fireworkPressed;
+    const enter = this.enterPressed;
     this.hornPressed = false;
     this.fireworkPressed = false;
-    return { horn, firework };
+    this.enterPressed = false;
+    return { horn, firework, enter };
   }
 }
