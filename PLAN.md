@@ -11,7 +11,7 @@ A 3D cartoon Kathmandu scooter delivery game. Three.js + Vite, works on desktop 
 - [x] Cows: wandering cows, bell sound, cow-avoidance score penalty
 - [x] Delivery missions: pickup/dropoff markers, guide arrow, timer, cash rewards
 - [x] Fireworks chaos mode: rocket launches, particle explosions, screen shake, chaos bonus
-- [ ] Day/night cycle: sky/sun color shift, headlights + window glow at night
+- [x] Day/night cycle: sky/sun color shift, headlights + window glow at night
 - [ ] Monsoon: rain bursts, wet-look grip reduction, fog, rain sound
 - [ ] Minimap: 2D canvas overlay with roads, player, mission target
 - [ ] Sound: WebAudio engine hum, horn, bell, explosion, pickup ding

@@ -1,0 +1,62 @@
+import * as THREE from 'three';
+
+const SKY_DAY = new THREE.Color(0x87c5eb);
+const SKY_NIGHT = new THREE.Color(0x111a38);
+const SKY_SUNSET = new THREE.Color(0xd97742);
+const FOG_NIGHT = new THREE.Color(0x131d3e);
+const GROUND_NIGHT = new THREE.Color(0x3a4457);
+
+// Cycles the world through day, dusk, night, dawn.
+export class DayNight {
+  constructor({ scene, sky, fog, hemi, sun, buildingMats, headlight, groundMat }) {
+    this.sky = sky;
+    this.fog = fog;
+    this.hemi = hemi;
+    this.sun = sun;
+    this.buildingMats = buildingMats;
+    this.headlight = headlight;
+    this.groundMat = groundMat;
+    this.dayGround = groundMat ? groundMat.color.clone() : new THREE.Color(0x9fb286);
+    this.cycle = 150; // seconds for a full day
+    // 0 = midnight, 0.5 = noon
+    this.time = 0.32;
+    this._c = new THREE.Color();
+  }
+
+  // 0 = full day, 1 = full night
+  get nightFactor() { return this._night; }
+
+  get label() {
+    if (this._night > 0.75) return '🌙 Night';
+    if (this._night > 0.3) return this.sunHeight > 0 ? '🌇 Evening' : '🌅 Dawn';
+    return '☀️ Day';
+  }
+
+  update(dt) {
+    this.time = (this.time + dt / this.cycle) % 1;
+    const ang = (this.time - 0.25) * Math.PI * 2;
+    this.sunHeight = Math.sin(ang); // -1 midnight .. 1 noon
+    const daylight = THREE.MathUtils.clamp(this.sunHeight * 1.6 + 0.25, 0, 1);
+    this._night = 1 - daylight;
+
+    // Sun light position + intensity
+    this.sun.position.set(Math.cos(ang) * 60, Math.max(this.sunHeight, 0.05) * 70 + 8, 24);
+    this.sun.intensity = 0.15 + daylight * 1.35;
+    this.hemi.intensity = 0.3 + daylight * 0.85;
+    this.hemi.color.setHex(0xbfe3ff).lerp(new THREE.Color(0x2a3560), this._night);
+    if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color);
+
+    // Sky: blend night -> sunset -> day
+    const c = this._c.copy(SKY_NIGHT).lerp(SKY_DAY, daylight);
+    const sunsetAmt = THREE.MathUtils.clamp(1 - Math.abs(this.sunHeight) * 4, 0, 1) * 0.6;
+    c.lerp(SKY_SUNSET, sunsetAmt * daylight);
+    this.sky.copy(c);
+    if (this.fog) this.fog.color.copy(c).lerp(FOG_NIGHT, this._night * 0.4);
+
+    // Windows glow at night
+    for (const m of this.buildingMats) m.emissiveIntensity = this._night * 1.0;
+    // Headlights at night
+    if (this.headlight) this.headlight.intensity = this._night * 2.2;
+    if (this.groundMat) this.groundMat.color.lerpColors(GROUND_NIGHT, this.dayGround, daylight);
+  }
+}

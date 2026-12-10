@@ -6,6 +6,7 @@ import { Traffic } from './traffic.js';
 import { Cows } from './cows.js';
 import { Missions } from './missions.js';
 import { Fireworks } from './fireworks.js';
+import { DayNight } from './daynight.js';
 
 // ---------- Renderer / scene ----------
 const app = document.getElementById('app');
@@ -75,6 +76,17 @@ fireworks.onExplode = (pos, isChaos) => {
     if (Math.random() < 0.3) toast('🎆 CHAOS! +30', 700);
   }
 };
+
+// ---------- Day/night ----------
+const headlight = new THREE.PointLight(0xffe9a8, 0, 14, 1.5);
+headlight.position.set(0, 1.2, 1.4);
+scooter.model.add(headlight);
+const dayNight = new DayNight({
+  scene, sky: scene.background, fog: scene.fog, hemi, sun,
+  buildingMats: city.buildingMats, headlight, groundMat: ground.material,
+});
+const urlTime = new URLSearchParams(location.search).get('time');
+if (urlTime) dayNight.time = parseFloat(urlTime) || 0;
 
 // ---------- Score ----------
 const state = { score: 0, cash: 0, started: false };
@@ -163,6 +175,10 @@ function tick() {
   }
 
   missions.update(dt, scooter.pos, clock.elapsedTime);
+
+  dayNight.update(dt);
+  document.getElementById('weather').textContent = dayNight.label;
+  scooter.headlight.material.emissiveIntensity = 0.4 + dayNight.nightFactor * 1.6;
 
   chaosCooldown = Math.max(0, chaosCooldown - dt);
   if (actions.firework && !fireworks.chaosActive && chaosCooldown <= 0) {
