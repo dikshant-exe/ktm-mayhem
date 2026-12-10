@@ -1,0 +1,46 @@
+name: BLAST
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+concurrency: blast
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install -g @anthropic-ai/claude-code
+          git config user.name "blast-bot"
+          git config user.email "blast-bot@users.noreply.github.com"
+      - name: Z.ai cooks
+        timeout-minutes: 300
+        continue-on-error: true
+        env:
+          ANTHROPIC_BASE_URL: https://api.z.ai/api/anthropic
+          ANTHROPIC_AUTH_TOKEN: ${{ secrets.ZAI_API_KEY }}
+        run: |
+          claude -p "Build KTM Mayhem, a 3D cartoon Kathmandu scooter game in Three.js and Vite (base './'), for desktop and phone. Keep a checklist in PLAN.md: driving and drifting, city with traffic and cows, delivery missions, firework chaos mode, day/night and monsoon, then your own ideas. Continue from where PLAN.md stops. Commit after each working feature. Always leave 'npm run build' passing. Don't edit .github or commit secrets." --allowedTools "Bash,Read,Write,Edit,Glob,Grep"
+      - name: Save work
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git add -A
+          git diff --cached --quiet || git commit -m "More blast"
+          git push "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" HEAD:main
+      - run: npm install && npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v4
