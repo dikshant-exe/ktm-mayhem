@@ -39,8 +39,8 @@ and try not to anger the sacred cows.
 
 - [x] Money economy: cash for missions, fines, repairs, purchases
 - [x] Shops: chai/momo stops (heal), paint shop (respray → lose wanted), garage
-- [ ] Street races: checkpoint circuits vs AI rivals, prize money
-- [ ] Stunts: ramps, air-time/flip scoring, combo popups
+- [x] Street races: checkpoint circuits vs AI rivals, prize money
+- [x] Stunts: ramps, air-time/flip scoring, combo popups
 - [x] Radio stations: a few synth music loops you can flip through
 
 ## Checklist — feel & UI
