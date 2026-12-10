@@ -26,3 +26,15 @@ A 3D cartoon Kathmandu scooter delivery game. Three.js + Vite, works on desktop 
 - [x] Auto-rickshaw (tempo) swarm event
 - [x] Loadshedding mode: rolling blackouts at night
 - [x] Baa's chai shop pit-stop: stop for +combo refresh
+
+## Next round ideas
+
+- [ ] Rickshaw/'micro' bus lane-blocking events at intersections during rush hour
+- [ ] Delivery variety: fragile parcel (no crashes allowed), oversized sack (slower accel), night-only "trunk baas"
+- [ ] Combo multiplier display ring around player during drift chains
+- [ ] Pedestrians on sidewalks that scatter when you honk
+- [ ] Banda (strike) event: roads blocked with protesters, must detour
+- [ ] Photo mode / free-ride mode after shift ends
+- [ ] Performance pass: merge static city geometry, cap pixel ratio on phones, measure frame time
+- [ ] Cops: crash too much and a traffic police (with white gloves) chases you
+
