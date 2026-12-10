@@ -645,6 +645,9 @@ function step() {
     sky.update(camera, scene.background, dayNight.nightFactor);
     sky.sunDisc.position.copy(camera.position).addScaledVector(dayNight.sunOffset.clone().normalize(), 395);
     sky.sunDisc.material.opacity = THREE.MathUtils.clamp(dayNight.sunHeight * 4 + 0.15, 0, 1) * (1 - monsoon.rain * 0.9);
+    // Moon rides opposite the sun, fading in as night falls
+    sky.moonDisc.position.copy(camera.position).addScaledVector(dayNight.sunOffset.clone().normalize(), -395);
+    sky.moonDisc.material.opacity = dayNight.nightFactor * (1 - monsoon.rain * 0.9);
 
     chaosCooldown = Math.max(0, chaosCooldown - dt);
     if (actions.firework && !fireworks.chaosActive && chaosCooldown <= 0) {

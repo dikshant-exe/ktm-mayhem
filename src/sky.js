@@ -41,6 +41,50 @@ export class Sky {
     this.dome = dome;
     scene.add(dome);
 
+    // Starfield: points scattered on the upper hemisphere, parented to the
+    // dome so they follow the camera. Fade in with nightFactor.
+    const starCount = 520;
+    const starPos = [];
+    for (let i = 0; i < starCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const e = Math.asin(Math.random() * 0.92 + 0.08); // keep above horizon
+      const r = 400;
+      starPos.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0xdfe8ff, size: 2.2, sizeAttenuation: false,
+      transparent: true, opacity: 0, depthWrite: false, fog: false,
+    });
+    this.stars = new THREE.Points(starGeo, starMat);
+    dome.add(this.stars);
+
+    // Moon: soft cratered disc opposite the sun
+    const moonTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 10, 64, 64, 62);
+      g.addColorStop(0, 'rgba(240,240,255,1)');
+      g.addColorStop(0.7, 'rgba(220,225,245,0.95)');
+      g.addColorStop(1, 'rgba(200,210,240,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = 'rgba(150,160,190,0.5)';
+      for (const [mx, my, mr] of [[48, 50, 9], [76, 66, 7], [62, 86, 6], [84, 42, 5]]) {
+        ctx.beginPath();
+        ctx.arc(mx, my, mr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return new THREE.CanvasTexture(c);
+    })();
+    this.moonDisc = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: moonTex, transparent: true, depthWrite: false, fog: false,
+    }));
+    this.moonDisc.scale.setScalar(34);
+    scene.add(this.moonDisc);
+
     // Sun disc, billboarded on the dome
     const sunTex = (() => {
       const c = document.createElement('canvas');
@@ -117,8 +161,9 @@ export class Sky {
     // Horizon warmer & paler; sunset warmth comes through daynight's tint
     this.domeUniforms.horizonColor.value.copy(skyColor).lerp(new THREE.Color(0xffe6c4), 0.35 * (1 - nightFactor)).lerp(new THREE.Color(0x2a3560), nightFactor * 0.4);
     this.dome.position.set(camera.position.x, 0, camera.position.z);
-    // Ridges sink into darkness at night
-    const ridgeK = 1 - nightFactor * 0.78;
+    // Stars fade in with night; ridges sink deep into darkness
+    this.stars.material.opacity = nightFactor * 0.9;
+    const ridgeK = 1 - nightFactor * 0.92;
     for (const r of this.ridges) r.mesh.material.color.setScalar(ridgeK);
   }
 }
