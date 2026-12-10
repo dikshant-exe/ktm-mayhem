@@ -19,7 +19,7 @@ export class Input {
   bindTouchButtons() {
     const defs = {
       btnLeft: 'left', btnRight: 'right', btnGas: 'gas',
-      btnBrake: 'brake', btnDrift: 'drift', btnHorn: 'horn',
+      btnBrake: 'brake', btnDrift: 'drift', btnHorn: 'horn', btnBoom: 'boom',
     };
     for (const [id, name] of Object.entries(defs)) {
       const el = document.getElementById(id);
@@ -30,6 +30,7 @@ export class Input {
         this._touch[name] = v;
         el.classList.toggle('down', v);
         if (name === 'horn' && v) this.hornPressed = true;
+        if (name === 'boom' && v) this.fireworkPressed = true;
       };
       el.addEventListener('pointerdown', set(true));
       el.addEventListener('pointerup', set(false));

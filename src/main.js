@@ -5,6 +5,7 @@ import { buildCity, collideCircle, WORLD_HALF, roads, ROAD_HALF } from './city.j
 import { Traffic } from './traffic.js';
 import { Cows } from './cows.js';
 import { Missions } from './missions.js';
+import { Fireworks } from './fireworks.js';
 
 // ---------- Renderer / scene ----------
 const app = document.getElementById('app');
@@ -54,6 +55,7 @@ missions.onDeliver = (reward) => {
   el.cash.textContent = String(state.cash);
   addScore(200);
   toast(`✅ Delivered! +₨${reward}`);
+  fireworks.celebrate(scooter.pos);
 };
 missions.onExpire = () => {
   toast('⏰ Too late! New job incoming…');
@@ -62,6 +64,17 @@ missions.onExpire = () => {
 // ---------- Player ----------
 const scooter = new Scooter(scene, new THREE.Vector3(0, 0, roads[0] + ROAD_HALF + 1));
 scooter.onDriftScore = (dt) => addScore(Math.round(60 * dt));
+
+// ---------- Fireworks ----------
+const fireworks = new Fireworks(scene);
+let chaosCooldown = 0;
+fireworks.onExplode = (pos, isChaos) => {
+  shake = Math.max(shake, 0.25);
+  if (isChaos) {
+    addScore(30);
+    if (Math.random() < 0.3) toast('🎆 CHAOS! +30', 700);
+  }
+};
 
 // ---------- Score ----------
 const state = { score: 0, cash: 0, started: false };
@@ -119,6 +132,7 @@ if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
 
 // ---------- Main loop ----------
 const clock = new THREE.Clock();
+const _tmp = new THREE.Vector3();
 
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -149,6 +163,21 @@ function tick() {
   }
 
   missions.update(dt, scooter.pos, clock.elapsedTime);
+
+  chaosCooldown = Math.max(0, chaosCooldown - dt);
+  if (actions.firework && !fireworks.chaosActive && chaosCooldown <= 0) {
+    fireworks.startChaos(12);
+    chaosCooldown = 16;
+    toast('🎆 FIREWORKS CHAOS!');
+  }
+  fireworks.update(dt, scooter.pos, (pos, radius) => {
+    for (const v of traffic.vehicles) {
+      if (v.getPos(_tmp).distanceTo(pos) < radius) v.stopTimer = Math.max(v.stopTimer, 1.5);
+    }
+    for (const c of cows.cows) {
+      if (c.pos.distanceTo(pos) < radius * 0.6) c.startle();
+    }
+  });
   elMission.panel.style.display = missions.state === 'idle' ? 'none' : 'block';
   if (missions.state !== 'idle') {
     elMission.text.textContent = missions.label;
