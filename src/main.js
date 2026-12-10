@@ -350,12 +350,31 @@ const camPos = new THREE.Vector3(0, 6, -10);
 const camTarget = new THREE.Vector3(0, 1.2, 0);
 let shake = 0;
 
+// Pull the camera boom in when a building blocks the line of sight.
+// Obstacles are AABBs ({x, z, hw, hz}); sampling the boom is plenty cheap
+// and avoids a raycaster against the whole city.
+function clipBoom(from, to) {
+  const steps = 12;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const x = from.x + (to.x - from.x) * t;
+    const z = from.z + (to.z - from.z) * t;
+    for (const o of city.obstacles) {
+      if (Math.abs(x - o.x) < o.hw + 0.5 && Math.abs(z - o.z) < o.hz + 0.5) {
+        return _boomTmp.lerpVectors(from, to, Math.max((i - 1) / steps, 0.15));
+      }
+    }
+  }
+  return to;
+}
+const _boomTmp = new THREE.Vector3();
+
 function updateCamera(dt) {
   const f = focus();
   let up = 3.4, back = 6;
   if (state.driving) { up = state.vehicle.spec.camUp; back = state.vehicle.spec.camBack; }
   const offset = new THREE.Vector3(0, up, -back).applyQuaternion(f.model.quaternion).add(f.pos);
-  camPos.lerp(offset, 1 - Math.pow(0.0008, dt));
+  camPos.lerp(clipBoom(f.pos, offset), 1 - Math.pow(0.0008, dt));
   const look = new THREE.Vector3(0, 1.4, 3).applyQuaternion(f.model.quaternion).add(f.pos);
   camTarget.lerp(look, 1 - Math.pow(0.0001, dt));
   camera.position.copy(camPos);
