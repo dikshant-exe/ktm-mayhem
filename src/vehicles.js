@@ -263,6 +263,7 @@ export class Vehicle {
     this.spec = SPECS[kind];
     const built = this.spec.build();
     this.mesh = built.group;
+    this.mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     this.mesh.userData.radius = this.spec.radius;
     this.mesh.userData.wheels = built.wheels;
     this.steer = built.steer || null;

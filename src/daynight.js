@@ -52,8 +52,9 @@ export class DayNight {
     const daylight = THREE.MathUtils.clamp(this.sunHeight * 1.6 + 0.25, 0, 1);
     this._night = 1 - daylight;
 
-    // Sun light position + intensity
-    this.sun.position.set(Math.cos(ang) * 60, Math.max(this.sunHeight, 0.05) * 70 + 8, 24);
+    // Sun light direction (offset applied from the player position by main)
+    this.sunOffset = new THREE.Vector3(Math.cos(ang) * 60, Math.max(this.sunHeight, 0.05) * 70 + 8, 24);
+    this.sun.position.copy(this.sunOffset);
     this.sun.intensity = 0.15 + daylight * 1.35;
     this.hemi.intensity = 0.3 + daylight * 0.85;
     this.hemi.color.setHex(0xbfe3ff).lerp(new THREE.Color(0x2a3560), this._night);

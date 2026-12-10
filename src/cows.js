@@ -42,6 +42,7 @@ function buildCow() {
 
   g.userData.legs = legs;
   g.userData.radius = 1.0;
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
 

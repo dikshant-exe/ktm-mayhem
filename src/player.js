@@ -18,6 +18,7 @@ export class Player {
       helmet: 0x1d3557,      // navy cap-ish helmet
     });
     this.model = fig.group;
+    this.model.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     this.arms = fig.arms;
     this.legs = fig.legs;
     this.torso = fig.torso;

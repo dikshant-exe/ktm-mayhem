@@ -14,26 +14,41 @@ import { ChaiStop } from './chai.js';
 import { TempoSwarm } from './swarm.js';
 import { TrafficLights } from './lights.js';
 import { PoliceSystem } from './police.js';
+import { Sky } from './sky.js';
 
 // ---------- Renderer / scene ----------
+const isCoarse = matchMedia('(pointer: coarse)').matches;
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarse ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = false;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87c5eb);
-scene.fog = new THREE.Fog(0x87c5eb, 60, 220);
+scene.fog = new THREE.Fog(0x87c5eb, 60, 320);
 
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 500);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 900);
 
 const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x8a7a5a, 1.0);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2cc, 1.4);
 sun.position.set(40, 60, 20);
+sun.castShadow = true;
+sun.shadow.mapSize.set(isCoarse ? 1024 : 2048, isCoarse ? 1024 : 2048);
+sun.shadow.camera.left = -95;
+sun.shadow.camera.right = 95;
+sun.shadow.camera.top = 95;
+sun.shadow.camera.bottom = -95;
+sun.shadow.camera.near = 10;
+sun.shadow.camera.far = 220;
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.6;
 scene.add(sun);
+scene.add(sun.target);
+const sky = new Sky(scene);
 
 // ---------- Ground + city ----------
 const WORLD = { half: WORLD_HALF };
@@ -42,6 +57,7 @@ const ground = new THREE.Mesh(
   new THREE.MeshToonMaterial({ color: 0x9fb286 })
 );
 ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
 scene.add(ground);
 const city = buildCity(scene);
 const trafficLights = new TrafficLights(scene);
@@ -391,6 +407,13 @@ function step() {
       }
     }
     headlightLight.intensity = dayNight.nightFactor * 2.2;
+
+    // Shadow camera + sky follow the focus
+    sun.position.set(f.pos.x + dayNight.sunOffset.x, dayNight.sunOffset.y, f.pos.z + dayNight.sunOffset.z);
+    sun.target.position.set(f.pos.x, 0, f.pos.z);
+    sky.update(camera, scene.background, dayNight.nightFactor);
+    sky.sunDisc.position.copy(camera.position).addScaledVector(dayNight.sunOffset.clone().normalize(), 395);
+    sky.sunDisc.material.opacity = THREE.MathUtils.clamp(dayNight.sunHeight * 4 + 0.15, 0, 1) * (1 - monsoon.rain * 0.9);
 
     chaosCooldown = Math.max(0, chaosCooldown - dt);
     if (actions.firework && !fireworks.chaosActive && chaosCooldown <= 0) {

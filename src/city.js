@@ -57,10 +57,12 @@ export function buildCity(scene) {
     const v = new THREE.Mesh(roadGeoV, roadMat);
     v.rotation.x = -Math.PI / 2;
     v.position.set(r, 0.02, 0);
+    v.receiveShadow = true;
     cityGroup.add(v);
     const h = new THREE.Mesh(roadGeoH, roadMat);
     h.rotation.x = -Math.PI / 2;
     h.position.set(0, 0.02, r);
+    h.receiveShadow = true;
     cityGroup.add(h);
   }
 
@@ -107,6 +109,7 @@ export function buildCity(scene) {
         const s = new THREE.Mesh(g, sideMat);
         s.rotation.x = -Math.PI / 2;
         s.position.set(gx, 0.03, gz);
+        s.receiveShadow = true;
         cityGroup.add(s);
       }
     }
@@ -138,6 +141,8 @@ export function buildCity(scene) {
         const mesh = new THREE.Mesh(boxGeo, mat);
         mesh.scale.set(w, h, d);
         mesh.position.set(x, h / 2, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
         cityGroup.add(mesh);
         obstacles.push({ x, z, hw: w / 2, hz: d / 2 });
       }
@@ -224,6 +229,7 @@ export function buildCity(scene) {
     leaves.setMatrixAt(k, m4);
   });
   cityGroup.add(trunks, leaves);
+  trunks.castShadow = leaves.castShadow = true;
 
   return { obstacles, buildingMats, plazaCenter: new THREE.Vector3(plaza, 0, plaza) };
 }
