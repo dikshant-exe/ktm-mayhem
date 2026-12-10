@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Input } from './input.js';
-import { buildScooter } from './scooter.js';
+import { Scooter, setCameraBillboard } from './scooter.js';
 
 // ---------- Renderer / scene ----------
 const app = document.getElementById('app');
@@ -23,37 +23,65 @@ sun.position.set(40, 60, 20);
 scene.add(sun);
 
 // ---------- Ground placeholder (city comes later) ----------
+const WORLD = { half: 150 };
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(400, 400),
+  new THREE.PlaneGeometry(WORLD.half * 2 + 40, WORLD.half * 2 + 40),
   new THREE.MeshToonMaterial({ color: 0x9fb286 })
 );
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 
-// ---------- Player scooter ----------
-const player = buildScooter();
-player.group.position.set(0, 0, 0);
-scene.add(player.group);
+// ---------- Player ----------
+const scooter = new Scooter(scene, new THREE.Vector3(0, 0, 0));
+scooter.onDriftScore = (dt) => addScore(Math.round(60 * dt));
+
+// ---------- Score ----------
+const state = { score: 0, cash: 0, started: false };
+const el = {
+  score: document.getElementById('score'),
+  cash: document.getElementById('cash'),
+  speedNum: document.getElementById('speedNum'),
+  toast: document.getElementById('toast'),
+};
+let toastTimer = null;
+function toast(msg, ms = 1200) {
+  el.toast.textContent = msg;
+  el.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.toast.classList.remove('show'), ms);
+}
+function addScore(n) {
+  state.score += n;
+  el.score.textContent = String(Math.round(state.score));
+}
 
 // ---------- Camera follow ----------
 const camPos = new THREE.Vector3(0, 6, -10);
 const camTarget = new THREE.Vector3(0, 1.2, 0);
+let shake = 0;
+
+scooter.onCrash = (strength) => {
+  shake = Math.max(shake, 0.3 + strength * 0.9);
+  addScore(-Math.round(20 + strength * 80));
+  toast('💥 Ouch!');
+};
 
 function updateCamera(dt) {
-  const g = player.group;
-  // Behind the scooter, relative to its heading
-  const back = new THREE.Vector3(0, 4.2, -7.5).applyQuaternion(g.quaternion).add(g.position);
+  const g = scooter.model;
+  const back = new THREE.Vector3(0, 4.2, -7.5).applyQuaternion(g.quaternion).add(scooter.pos);
   camPos.lerp(back, 1 - Math.pow(0.0008, dt));
-  const look = new THREE.Vector3(0, 1.4, 3).applyQuaternion(g.quaternion).add(g.position);
+  const look = new THREE.Vector3(0, 1.4, 3).applyQuaternion(g.quaternion).add(scooter.pos);
   camTarget.lerp(look, 1 - Math.pow(0.0001, dt));
   camera.position.copy(camPos);
+  if (shake > 0) {
+    shake = Math.max(0, shake - dt * 2.2);
+    camera.position.x += (Math.random() - 0.5) * shake;
+    camera.position.y += (Math.random() - 0.5) * shake * 0.6;
+    camera.position.z += (Math.random() - 0.5) * shake;
+  }
   camera.lookAt(camTarget);
+  setCameraBillboard(camera.quaternion);
 }
-
-// ---------- HUD ----------
-const hud = {
-  speedNum: document.getElementById('speedNum'),
-};
 
 // ---------- Input ----------
 const input = new Input();
@@ -63,26 +91,16 @@ if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
 
 // ---------- Main loop ----------
 const clock = new THREE.Clock();
-let started = false;
 
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
-  const t = clock.elapsedTime;
+  const actions = input.update();
 
-  // Gentle idle demo before start
-  player.group.position.y = 0;
-  player.group.rotation.y = Math.sin(t * 0.2) * 0.3;
-  const spin = started ? input.throttle * dt * 6 + dt : dt * 0.5;
-  player.wheelFront.rotation.x -= spin;
-  player.wheelRear.rotation.x -= spin;
-  player.steerCol.rotation.y = -input.steer * 0.4;
-
-  const { horn } = input.update();
-  if (horn) hud.speedNum.textContent = '📢';
-
+  scooter.update(dt, input, { x: WORLD.half, z: WORLD.half });
   updateCamera(dt);
-  const kmh = Math.round(input.throttle * 45);
-  if (!horn) hud.speedNum.textContent = String(kmh);
+
+  el.speedNum.textContent = String(Math.round(scooter.speed * 3.6));
+  if (actions.horn) toast('📢 BEEEP!');
 
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
@@ -98,5 +116,5 @@ window.addEventListener('resize', () => {
 const startBtn = document.getElementById('startBtn');
 startBtn.addEventListener('click', () => {
   document.getElementById('center').classList.add('hidden');
-  started = true;
+  state.started = true;
 });
