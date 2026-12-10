@@ -38,10 +38,13 @@ gone. Repairs at Bhim Auto Works, new rides at Lakpa's Garage.
 - Street races vs AI rivals, stunt ramps with air-time scoring
 - Money economy: rewards, fines, paint, repairs, a buy-a-ride garage
 - Living city: pedestrians and dogs, cows, tempo parades, traffic lights,
-  day/night with loadshedding, monsoon rain, night neon, street shrines
-- Himalayan backdrop, sky dome, real-time shadows, canvas-painted facades,
+  day/night with loadshedding, monsoon rain with puddle sheen, fog banks and
+  wet-road sheen, night neon, street shrines
+- Himalayan backdrop, sky dome with stars + moon, tiered pagoda temple and
+  whitewashed eyes-stupa landmarks, real-time shadows, canvas-painted facades,
   shop signs, potholes, tangled wires
-- Three synth radio stations, engine/siren/rain/street audio (all WebAudio)
+- Three synth radio stations, engine/siren/rain audio + street ambience
+  (distant horns, temple bells) — all WebAudio, fully pausable
 - Start menu, controls help, settings (shadows/volume/shake), pause, minimap
   with blips, adaptive resolution for phones
 
