@@ -1,0 +1,152 @@
+import * as THREE from 'three';
+import { roads } from './city.js';
+
+// Random point on a road (sidewalk edge), away from the player.
+function randomRoadPoint(playerPos) {
+  for (let tries = 0; tries < 20; tries++) {
+    const vertical = Math.random() < 0.5;
+    const line = roads[Math.floor(Math.random() * roads.length)];
+    const along = roads[0] + Math.random() * (roads[roads.length - 1] - roads[0]);
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const off = line + side * 6.5; // just off the road edge
+    const p = vertical ? new THREE.Vector3(off, 0, along) : new THREE.Vector3(along, 0, off);
+    if (!playerPos || p.distanceTo(playerPos) > 40) return p;
+  }
+  return new THREE.Vector3(0, 0, 0);
+}
+
+function buildMarker(color) {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(2.6, 0.3, 8, 28),
+    new THREE.MeshToonMaterial({ color })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.3;
+  g.add(ring);
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.2, 2.2, 7, 18, 1, true),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false })
+  );
+  beam.position.y = 3.8;
+  g.add(beam);
+  const icon = new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshToonMaterial({ color, emissive: color, emissiveIntensity: 0.35 })
+  );
+  icon.position.y = 3;
+  g.add(icon);
+  g.userData.icon = icon;
+  g.visible = false;
+  return g;
+}
+
+export class Missions {
+  constructor(scene) {
+    this.scene = scene;
+    this.state = 'idle'; // idle | toPickup | toDropoff
+    this.pickup = buildMarker(0xffc94d);
+    this.dropoff = buildMarker(0x4caf50);
+    scene.add(this.pickup, this.dropoff);
+
+    // Guide arrow above the scooter
+    this.arrow = new THREE.Group();
+    const arrowMat = new THREE.MeshToonMaterial({ color: 0xffd94d, emissive: 0xffd94d, emissiveIntensity: 0.4 });
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 1.1), arrowMat);
+    shaft.position.z = 0.25;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.8, 4), arrowMat);
+    head.rotation.x = Math.PI / 2;
+    head.position.z = 1.1;
+    this.arrow.add(shaft, head);
+    this.arrow.visible = false;
+    scene.add(this.arrow);
+
+    this.target = null;
+    this.timer = 0;
+    this.timeLimit = 1;
+    this.cooldown = 1.5;
+    this.onPickup = null;
+    this.onDeliver = null;   // (reward, inTime)
+    this.onExpire = null;
+    this._next();
+  }
+
+  _next() {
+    this.pickupPos = randomRoadPoint(null);
+    this.dropPos = null;
+    this.state = 'toPickup';
+    this.target = this.pickupPos;
+    const limit = 35;
+    this.timeLimit = limit;
+    this.timer = limit;
+    this.pickup.visible = true;
+    this.dropoff.visible = false;
+    this.arrow.visible = true;
+  }
+
+  get label() {
+    if (this.state === 'toPickup') return '📦 Grab the parcel!';
+    if (this.state === 'toDropoff') return '🏠 Deliver it!';
+    return '…';
+  }
+
+  update(dt, playerPos, time) {
+    // Marker + arrow animation
+    for (const m of [this.pickup, this.dropoff]) {
+      if (!m.visible) continue;
+      m.userData.icon.rotation.y = time * 2;
+      m.userData.icon.position.y = 3 + Math.sin(time * 3) * 0.3;
+    }
+    if (this.state === 'idle') {
+      this.cooldown -= dt;
+      if (this.cooldown <= 0) this._next();
+      return;
+    }
+
+    this.timer -= dt;
+    if (this.timer <= 0) {
+      // Failed — new job after a pause
+      this.state = 'idle';
+      this.cooldown = 2;
+      this.pickup.visible = false;
+      this.dropoff.visible = false;
+      this.arrow.visible = false;
+      if (this.onExpire) this.onExpire();
+      return;
+    }
+
+    const t = this.state === 'toPickup' ? this.pickupPos : this.dropPos;
+    // Arrow: hover above player, point at target
+    if (t) {
+      this.arrow.position.set(playerPos.x, 3.4 + Math.sin(time * 4) * 0.15, playerPos.z);
+      const ang = Math.atan2(t.x - playerPos.x, t.z - playerPos.z);
+      this.arrow.rotation.y = ang;
+    }
+
+    const reached = t && Math.hypot(t.x - playerPos.x, t.z - playerPos.z) < 3.2;
+    if (reached && this.state === 'toPickup') {
+      this.pickup.visible = false;
+      this.dropPos = randomRoadPoint(playerPos);
+      this.dropoff.position.copy(this.dropPos);
+      this.dropoff.visible = true;
+      this.state = 'toDropoff';
+      this.target = this.dropPos;
+      const dist = Math.hypot(this.dropPos.x - playerPos.x, this.dropPos.z - playerPos.z);
+      this.timeLimit = 20 + dist / 7;
+      this.timer = this.timeLimit;
+      if (this.onPickup) this.onPickup();
+    } else if (reached && this.state === 'toDropoff') {
+      const reward = Math.round(120 + this.timer * 8);
+      this.state = 'idle';
+      this.cooldown = 2.5;
+      this.dropoff.visible = false;
+      this.arrow.visible = false;
+      if (this.onDeliver) this.onDeliver(reward, this.timer / this.timeLimit);
+    }
+  }
+
+  get distanceLeft() {
+    if (!this.target) return 0;
+    return Math.hypot(this.target.x - this.arrow.position.x, this.target.z - this.arrow.position.z);
+  }
+}

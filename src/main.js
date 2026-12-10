@@ -4,6 +4,7 @@ import { Scooter, setCameraBillboard } from './scooter.js';
 import { buildCity, collideCircle, WORLD_HALF, roads, ROAD_HALF } from './city.js';
 import { Traffic } from './traffic.js';
 import { Cows } from './cows.js';
+import { Missions } from './missions.js';
 
 // ---------- Renderer / scene ----------
 const app = document.getElementById('app');
@@ -36,6 +37,27 @@ scene.add(ground);
 const city = buildCity(scene);
 const traffic = new Traffic(scene, 22);
 const cows = new Cows(scene, city.obstacles, 9);
+
+// ---------- Missions ----------
+const missions = new Missions(scene);
+const elMission = {
+  panel: document.getElementById('mission'),
+  text: document.getElementById('missionText'),
+  timer: document.getElementById('missionTimer'),
+};
+missions.onPickup = () => {
+  addScore(50);
+  toast('📦 Parcel picked up!');
+};
+missions.onDeliver = (reward) => {
+  state.cash += reward;
+  el.cash.textContent = String(state.cash);
+  addScore(200);
+  toast(`✅ Delivered! +₨${reward}`);
+};
+missions.onExpire = () => {
+  toast('⏰ Too late! New job incoming…');
+};
 
 // ---------- Player ----------
 const scooter = new Scooter(scene, new THREE.Vector3(0, 0, roads[0] + ROAD_HALF + 1));
@@ -124,6 +146,14 @@ function tick() {
     scooter.applyImpact(new THREE.Vector3(scooter.vel.x, 0, scooter.vel.z).multiplyScalar(-0.8), 0.9);
     addScore(-150);
     toast('🐄 MOOO! -150');
+  }
+
+  missions.update(dt, scooter.pos, clock.elapsedTime);
+  elMission.panel.style.display = missions.state === 'idle' ? 'none' : 'block';
+  if (missions.state !== 'idle') {
+    elMission.text.textContent = missions.label;
+    elMission.timer.textContent = missions.timer.toFixed(1);
+    elMission.panel.classList.toggle('urgent', missions.timer < 8);
   }
   updateCamera(dt);
 
