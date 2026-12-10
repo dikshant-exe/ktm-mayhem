@@ -23,6 +23,7 @@ import { Radio } from './radio.js';
 import { Shops } from './shops.js';
 import { Races } from './races.js';
 import { Stunts } from './stunts.js';
+import { Settings } from './settings.js';
 
 // ---------- Renderer / scene ----------
 const isCoarse = matchMedia('(pointer: coarse)').matches;
@@ -345,9 +346,9 @@ function updateCamera(dt) {
   camera.position.copy(camPos);
   if (shake > 0) {
     shake = Math.max(0, shake - dt * 2.2);
-    camera.position.x += (Math.random() - 0.5) * shake;
-    camera.position.y += (Math.random() - 0.5) * shake * 0.6;
-    camera.position.z += (Math.random() - 0.5) * shake;
+    camera.position.x += (Math.random() - 0.5) * shake * shakeMult;
+    camera.position.y += (Math.random() - 0.5) * shake * 0.6 * shakeMult;
+    camera.position.z += (Math.random() - 0.5) * shake * shakeMult;
   }
   camera.lookAt(camTarget);
   setCameraBillboard(camera.quaternion);
@@ -363,6 +364,26 @@ if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
 const minimap = new Minimap(document.getElementById('minimap'));
 const audio = new GameAudio();
 const radio = new Radio();
+const settings = new Settings();
+let shakeMult = settings.get('shake') ? 1 : 0;
+
+function applySettings() {
+  sun.castShadow = !!settings.get('shadows');
+  if (audio.master) audio.master.gain.value = settings.get('volume') * 0.5;
+  shakeMult = settings.get('shake') ? 1 : 0;
+  for (const id of ['setShadows', 'setShadows2']) {
+    const b = document.getElementById(id);
+    if (b) b.textContent = settings.get('shadows') ? 'HIGH' : 'OFF';
+  }
+  for (const id of ['setShake', 'setShake2']) {
+    const b = document.getElementById(id);
+    if (b) b.textContent = settings.get('shake') ? 'ON' : 'OFF';
+  }
+  for (const id of ['setVolume', 'setVolume2']) {
+    const s = document.getElementById(id);
+    if (s) s.value = Math.round(settings.get('volume') * 100);
+  }
+}
 const elRadio = document.getElementById('radioLine');
 function flipRadio() {
   const idx = radio.cycle();
@@ -437,7 +458,7 @@ let loopErrLogged = 0;
 let smokeCd = 0;
 function tick() {
   try {
-    step();
+    if (!paused) step();
   } catch (err) {
     if (loopErrLogged < 3) { console.error('tick error:', err); loopErrLogged++; }
   }
@@ -649,11 +670,69 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// ---------- Menus / pause ----------
+const centerEl = document.getElementById('center');
+const pauseEl = document.getElementById('pauseOverlay');
+let paused = false;
+
+function showPanel(which) {
+  document.getElementById('controlsPanel').style.display = which === 'controls' ? 'block' : 'none';
+  document.getElementById('settingsPanel').style.display = which === 'settings' ? 'block' : 'none';
+  for (const b of document.querySelectorAll('.menuBtns')) {
+    b.style.display = which ? 'none' : 'flex';
+  }
+  document.getElementById('titleKeys') && (document.getElementById('titleKeys').style.display = which ? 'none' : 'block');
+}
+document.getElementById('controlsBtn').addEventListener('click', () => showPanel('controls'));
+document.getElementById('settingsBtn').addEventListener('click', () => showPanel('settings'));
+for (const b of document.querySelectorAll('.backBtn')) {
+  b.addEventListener('click', () => showPanel(null));
+}
+
+function bindSetting(id, fn) {
+  document.getElementById(id).addEventListener('click', () => { fn(); applySettings(); });
+}
+bindSetting('setShadows', () => settings.set('shadows', !settings.get('shadows')));
+bindSetting('setShadows2', () => settings.set('shadows', !settings.get('shadows')));
+bindSetting('setShake', () => settings.set('shake', !settings.get('shake')));
+bindSetting('setShake2', () => settings.set('shake', !settings.get('shake')));
+for (const id of ['setVolume', 'setVolume2']) {
+  document.getElementById(id).addEventListener('input', (e) => {
+    settings.set('volume', e.target.value / 100);
+    applySettings();
+  });
+}
+applySettings();
+
+function pauseGame() {
+  if (!state.started || paused) return;
+  paused = true;
+  pauseEl.style.display = 'flex';
+  document.getElementById('pauseSettings').style.display = 'none';
+  audio.setEngine(0, false);
+}
+function resumeGame() {
+  paused = false;
+  pauseEl.style.display = 'none';
+}
+document.getElementById('pauseSettingsBtn').addEventListener('click', () => {
+  const p = document.getElementById('pauseSettings');
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+});
+document.getElementById('resumeBtn').addEventListener('click', resumeGame);
+document.getElementById('restartBtn').addEventListener('click', () => location.reload());
+const pauseBtn = document.getElementById('btnPause');
+if (pauseBtn) pauseBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); paused ? resumeGame() : pauseGame(); });
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') paused ? resumeGame() : pauseGame();
+});
+
 const startBtn = document.getElementById('startBtn');
 startBtn.addEventListener('click', () => {
-  document.getElementById('center').classList.add('hidden');
+  centerEl.classList.add('hidden');
   state.started = true;
   audio.start();
+  applySettings();
   radio.connect(audio.ctx, audio.master);
   radio.start();
 });
