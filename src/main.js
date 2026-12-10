@@ -24,6 +24,7 @@ import { Radio } from './radio.js';
 import { Shops } from './shops.js';
 import { Races } from './races.js';
 import { Stunts } from './stunts.js';
+import { StreetMarket } from './market.js';
 import { Settings } from './settings.js';
 
 // ---------- Renderer / scene ----------
@@ -227,6 +228,9 @@ function exitVehicle() {
 function emojiFor(kind) {
   return { scooter: '🛵', car: '🚗', micro: '🚐', tempo: '🛺', police: '🚓' }[kind] || '🚗';
 }
+
+// ---------- Street markets ----------
+const market = new StreetMarket(scene, city.obstacles);
 
 // ---------- Baa's chai stop ----------
 const chaiStop = new ChaiStop(scene, city.obstacles, city.plazaCenter.clone().add(new THREE.Vector3(-14, 0, 14)));
@@ -604,6 +608,7 @@ function step() {
     }
 
     chaiStop.update(dt, f.pos, f, clock.elapsedTime);
+    market.update(dt, f.pos, dayNight.nightFactor);
     shops.update(dt, f.pos, { driving: state.driving, vehicle: state.vehicle });
     races.update(dt, f.pos, state.driving);
     if (state.driving) stunts.update(dt, state.vehicle);

@@ -34,7 +34,10 @@ and try not to anger the sacred cows.
 - [x] Night neon: glowing signs, light halos, loadshedding interplay
 - [x] Weather: monsoon rain, puddle sheen, wet-road darkening, fog banks,
       splash rings
+- [x] Night pass 2: street-lamp light pools, real headlight spotlight,
+      traffic-signal housings, vehicle tail/brake lights, market bulbs
 - [x] Animated pedestrians + street dogs on the footpaths
+- [x] Street markets: striped-canopy stalls, produce, vendors, night bulb strings
 
 ## Checklist — gameplay systems
 
