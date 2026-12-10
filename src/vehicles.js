@@ -18,6 +18,18 @@ function mat(color, emissive = 0, emissiveIntensity = 0) {
   return new THREE.MeshToonMaterial({ color, emissive, emissiveIntensity });
 }
 
+// Pair of rear lights sharing one material — emissive intensity is driven
+// per-frame (running lights at night, bright when braking, dead when wrecked).
+function addTailLights(g, x, y, z, w = 0.26, h = 0.14) {
+  const tailMat = mat(0x5a1010, 0xff2a2a, 0.15);
+  for (const sx of [-x, x]) {
+    const t = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), tailMat);
+    t.position.set(sx, y, z);
+    g.add(t);
+  }
+  return tailMat;
+}
+
 // Small cartoon human figure used for riders/drivers/pedestrians.
 export function buildFigure({ shirt = 0x4dabf7, pants = 0x2a2a35, skin = 0xd99a6c, helmet = null, scale = 1 } = {}) {
   const g = new THREE.Group();
@@ -121,7 +133,8 @@ function buildScooterModel() {
   group.add(wheelRear);
   wheels.push(wr);
 
-  return { group, wheels, steer: wheelFront, headlight };
+  const tailMat = addTailLights(group, 0.2, 0.6, -0.85, 0.18, 0.1);
+  return { group, wheels, steer: wheelFront, headlight, tailMat };
 }
 
 function buildCarModel() {
@@ -144,7 +157,8 @@ function buildCarModel() {
     g.add(w);
     wheels.push(w);
   }
-  return { group: g, wheels };
+  const tailMat = addTailLights(g, 0.62, 0.8, -1.72);
+  return { group: g, wheels, tailMat };
 }
 
 function buildMicroModel() {
@@ -169,7 +183,8 @@ function buildMicroModel() {
     g.add(w);
     wheels.push(w);
   }
-  return { group: g, wheels };
+  const tailMat = addTailLights(g, 0.92, 1.1, -3.28);
+  return { group: g, wheels, tailMat };
 }
 
 function buildTempoModel() {
@@ -195,7 +210,8 @@ function buildTempoModel() {
     g.add(w);
     wheels.push(w);
   }
-  return { group: g, wheels };
+  const tailMat = addTailLights(g, 0.55, 1.0, -1.32);
+  return { group: g, wheels, tailMat };
 }
 
 function buildPoliceModel() {
@@ -225,7 +241,8 @@ function buildPoliceModel() {
     g.add(w);
     wheels.push(w);
   }
-  return { group: g, wheels, lightbar: [barR, barB] };
+  const tailMat = addTailLights(g, 0.66, 0.8, -1.77);
+  return { group: g, wheels, lightbar: [barR, barB], tailMat };
 }
 
 // Shared AI driving: steer a Vehicle toward a point with arcade inputs.
@@ -325,6 +342,8 @@ export class Vehicle {
     this.steer = built.steer || null;
     this.headlight = built.headlight || null;
     this.lightbar = built.lightbar || null;
+    this.tailMat = built.tailMat || null;
+    this.braking = false;
     this.mode = mode; // 'ai' | 'player' | 'parked'
 
     this.pos = new THREE.Vector3();   // world position (single source of truth)
@@ -444,6 +463,7 @@ export class Vehicle {
 
   updateAI(dt, playerPos, vehicles, lights) {
     if (this.stopTimer > 0) {
+      this.braking = true;
       this.stopTimer -= dt;
       this.speed = 0;
     } else {
@@ -466,6 +486,7 @@ export class Vehicle {
       }
       const target = brake ? 0 : this.maxSpeed;
       this.speed = THREE.MathUtils.lerp(this.speed, target, 1 - Math.pow(0.02, dt));
+      this.braking = brake;
     }
 
     this.along += this.dir * this.speed * dt;
@@ -488,6 +509,7 @@ export class Vehicle {
   updatePlayer(dt, input, smoke) {
     const fwd = this.forward;
     const spec = this.spec;
+    this.braking = this.wrecked ? false : input.brake > 0;
 
     if (this.spinTimer > 0) {
       this.spinTimer -= dt;

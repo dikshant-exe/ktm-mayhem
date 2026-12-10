@@ -630,6 +630,15 @@ function step() {
     }
     headlightLight.intensity = dayNight.nightFactor * 60;
     headGlow.intensity = dayNight.nightFactor * 5;
+    // Vehicle lights: running tails/headlamp glow at night, brake flare, dead
+    // when the vehicle is a wreck.
+    {
+      const night = dayNight.nightFactor;
+      for (const v of vehicles.vehicles) {
+        if (v.tailMat) v.tailMat.emissiveIntensity = v.wrecked ? 0 : (v.braking ? 2.4 : 0.2 + night * 1.3);
+        if (v.headlight) v.headlight.material.emissiveIntensity = v.wrecked ? 0 : 0.4 + night * 1.8;
+      }
+    }
     // Neon fades in at night; loadshedding browns it out
     {
       const glow = dayNight.nightFactor * (dayNight.loadshedding ? 0.15 : 1);
