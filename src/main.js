@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { Input } from './input.js';
 import { Scooter, setCameraBillboard } from './scooter.js';
 import { buildCity, collideCircle, WORLD_HALF, roads, ROAD_HALF } from './city.js';
+import { Traffic } from './traffic.js';
+import { Cows } from './cows.js';
 
 // ---------- Renderer / scene ----------
 const app = document.getElementById('app');
@@ -32,6 +34,8 @@ const ground = new THREE.Mesh(
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 const city = buildCity(scene);
+const traffic = new Traffic(scene, 22);
+const cows = new Cows(scene, city.obstacles, 9);
 
 // ---------- Player ----------
 const scooter = new Scooter(scene, new THREE.Vector3(0, 0, roads[0] + ROAD_HALF + 1));
@@ -104,6 +108,22 @@ function tick() {
     const vn = scooter.vel.dot(hit);
     if (vn < 0) scooter.vel.addScaledVector(hit, -vn);
     if (scooter.crashCd <= 0) scooter.applyImpact(hit.clone().multiplyScalar(2.5), 0.4);
+  }
+
+  traffic.update(dt, scooter.pos);
+  cows.update(dt, clock.elapsedTime);
+
+  const tv = traffic.collidePlayer(scooter.pos, 0.8);
+  if (tv && scooter.crashCd <= 0) {
+    scooter.applyImpact(tv.normal.clone().multiplyScalar(6), 0.5);
+    addScore(-120);
+    toast('🚗 Crash! -120');
+  }
+  const cow = cows.collidePlayer(scooter.pos, 0.8);
+  if (cow && scooter.crashCd <= 0) {
+    scooter.applyImpact(new THREE.Vector3(scooter.vel.x, 0, scooter.vel.z).multiplyScalar(-0.8), 0.9);
+    addScore(-150);
+    toast('🐄 MOOO! -150');
   }
   updateCamera(dt);
 
