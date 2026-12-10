@@ -17,6 +17,7 @@ import { PoliceSystem } from './police.js';
 import { Sky } from './sky.js';
 import { Peds } from './peds.js';
 import { ExplosionPool } from './explosions.js';
+import { Story } from './story.js';
 
 // ---------- Renderer / scene ----------
 const isCoarse = matchMedia('(pointer: coarse)').matches;
@@ -72,6 +73,7 @@ const peds = new Peds(scene, city.obstacles, 16, 6);
 // ---------- Destruction ----------
 let boomCd = 0;
 vehicles.onDestroy = (v) => {
+  story.notify('wreck', v.kind);
   explosions.explode(v.pos, v.kind === 'micro' ? 1.4 : 1);
   audio.explosion();
   shake = Math.max(shake, 0.6);
@@ -142,6 +144,7 @@ function enterVehicle(v) {
   state.driving = true;
   state.vehicle = v;
   player.setVisible(false);
+  story.notify('jack', v.kind);
   v.onDriftScore = (dt) => {
     const pts = 60 * dt * (1 + Math.min(driftChain, 5) * 0.25);
     driftPending += pts;
@@ -303,6 +306,45 @@ if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
 const minimap = new Minimap(document.getElementById('minimap'));
 const audio = new GameAudio();
 
+// ---------- Story campaign ----------
+const story = new Story(scene);
+const elStory = {
+  panel: document.getElementById('story'),
+  text: document.getElementById('storyText'),
+  dialog: document.getElementById('dialog'),
+  dialogName: document.getElementById('dialogName'),
+  dialogLine: document.getElementById('dialogLine'),
+};
+story.onDialog = (giver, line) => {
+  elStory.dialog.style.display = 'block';
+  elStory.dialogName.textContent = giver;
+  elStory.dialogLine.textContent = line;
+  audio.pickupDing();
+};
+story.onDialogEnd = () => {
+  elStory.dialog.style.display = 'none';
+};
+story.onObjective = (text) => {
+  elStory.panel.style.display = text ? 'block' : 'none';
+  elStory.text.textContent = text;
+};
+story.onReward = (amount, id) => {
+  if (id === 'ALL-DONE') {
+    toast('👑 KAJU: KATHMANDU KING! Campaign complete!', 3500);
+    audio.deliverFanfare();
+    fireworks.celebrate(focus().pos);
+    return;
+  }
+  addCash(amount);
+  addScore(300);
+  toast(`✅ Job done! +₨${amount}`, 1600);
+  fireworks.celebrate(focus().pos);
+  audio.deliverFanfare();
+};
+story.onEvent = (type, info) => {
+  if (type === 'fail') toast(`😬 ${info} is not impressed. Try again!`, 1800);
+};
+
 // ---------- Police / wanted ----------
 const police = new PoliceSystem(scene, vehicles, city.obstacles, audio);
 const elStars = document.getElementById('stars');
@@ -427,6 +469,11 @@ function step() {
     }
 
     const pd = police.update(dt, f.pos, state.driving ? state.vehicle : null);
+    story.update(dt, f.pos, {
+      driving: state.driving,
+      vehicleKmh: state.driving ? state.vehicle.speed * 3.6 : 0,
+      stars: police.stars,
+    });
     peds.update(dt, clock.elapsedTime, f.pos, state.driving ? state.vehicle.speed : 0);
     const bumped = peds.collidePlayer(f.pos, state.driving ? state.vehicle.mesh.userData.radius * 0.75 : 0.5);
     if (bumped && bumped.hitCd === 1.2) {
@@ -520,7 +567,7 @@ function step() {
     audio.setRain(monsoon.rain);
 
     minimapTick = (minimapTick + 1) % 3;
-    if (minimapTick === 0) minimap.draw(f, vehicles, cows, missions, police);
+    if (minimapTick === 0) minimap.draw(f, vehicles, cows, missions, police, story);
   }
 }
 tick();
@@ -539,7 +586,7 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds };
+window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story };
 
 // Cheat: spawn a rideable vehicle for tests
 window.__giveCar = () => {

@@ -112,6 +112,14 @@
       <div id="missionText"></div>
       <div class="timer">⏱ <span id="missionTimer"></span>s</div>
     </div>
+    <div id="story" class="panel" style="display:none; max-width:52vw; border-left:3px solid #ffc94d;">
+      <div style="color:#ffc94d; font-weight:bold; font-size:13px;">STORY</div>
+      <div id="storyText"></div>
+    </div>
+    <div id="dialog" style="position:absolute; left:50%; bottom:calc(120px + env(safe-area-inset-bottom)); transform:translateX(-50%); max-width:72vw; background:rgba(20,24,44,.85); border-radius:12px; padding:10px 16px; display:none;">
+      <div id="dialogName" style="color:#ffd94d; font-weight:bold; margin-bottom:4px;"></div>
+      <div id="dialogLine" style="font-size:14px; line-height:1.45;"></div>
+    </div>
     <div id="minimapWrap"><canvas id="minimap" width="128" height="128"></canvas></div>
     <div id="speedo" class="panel">
       <div class="num" id="speedNum">0</div>

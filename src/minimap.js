@@ -17,7 +17,7 @@ export class Minimap {
     ];
   }
 
-  draw(player, traffic, cows, missions, police = null) {
+  draw(player, traffic, cows, missions, police = null, story = null) {
     const ctx = this.ctx;
     const s = this.size;
     ctx.clearRect(0, 0, s, s);
@@ -73,6 +73,21 @@ export class Minimap {
       ctx.strokeStyle = 'rgba(255,255,255,0.8)';
       ctx.lineWidth = 1;
       ctx.stroke();
+    }
+
+    // Story target (gold)
+    if (story) {
+      const t = story.currentTarget();
+      if (t) {
+        const [x, y] = this._toMap(t.x, t.z);
+        ctx.fillStyle = '#ffd94d';
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
     }
 
     // Player: rotated triangle
