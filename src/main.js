@@ -10,6 +10,7 @@ import { DayNight } from './daynight.js';
 import { Monsoon } from './monsoon.js';
 import { Minimap } from './minimap.js';
 import { GameAudio } from './audio.js';
+import { ChaiStop } from './chai.js';
 
 // ---------- Renderer / scene ----------
 const app = document.getElementById('app');
@@ -42,6 +43,18 @@ scene.add(ground);
 const city = buildCity(scene);
 const traffic = new Traffic(scene, 22);
 const cows = new Cows(scene, city.obstacles, 9);
+
+// ---------- Baa's chai stop ----------
+const chaiStop = new ChaiStop(scene, city.obstacles, city.plazaCenter.clone().add(new THREE.Vector3(-14, 0, 14)));
+chaiStop.onChai = () => {
+  state.cash += 60;
+  el.cash.textContent = String(state.cash);
+  addScore(80);
+  driftChain = 0;
+  driftPending = 0;
+  toast('☕ Chai break! +₨60');
+  audio.pickupDing();
+};
 
 // ---------- Missions ----------
 const missions = new Missions(scene);
@@ -223,6 +236,7 @@ function tick() {
     audio.bell();
   }
 
+  chaiStop.update(dt, scooter.pos, scooter, clock.elapsedTime);
   missions.update(dt, scooter.pos, clock.elapsedTime);
 
   monsoon.update(dt, scooter.pos);
@@ -294,6 +308,9 @@ startBtn.addEventListener('click', () => {
   state.started = true;
   audio.start();
 });
+
+// Debug/test hook
+window.__game = { scooter, state, missions, traffic, cows, city, chaiStop };
 
 // ---------- Shift timer / game over ----------
 const SHIFT_SECONDS = 240;

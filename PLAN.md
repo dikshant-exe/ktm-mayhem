@@ -25,4 +25,4 @@ A 3D cartoon Kathmandu scooter delivery game. Three.js + Vite, works on desktop 
 - [x] Passenger-on-back "pillion" visible during rides
 - [ ] Auto-rickshaw (tempo) swarm event
 - [x] Loadshedding mode: rolling blackouts at night
-- [ ] Baa's chai shop pit-stop: stop for +combo refresh
+- [x] Baa's chai shop pit-stop: stop for +combo refresh
