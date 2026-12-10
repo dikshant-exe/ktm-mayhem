@@ -107,6 +107,7 @@ export class Missions {
     if (this.timer <= 0) {
       // Failed — new job after a pause
       this.state = 'idle';
+      this.target = null;
       this.cooldown = 2;
       this.pickup.visible = false;
       this.dropoff.visible = false;
@@ -138,6 +139,7 @@ export class Missions {
     } else if (reached && this.state === 'toDropoff') {
       const reward = Math.round(120 + this.timer * 8);
       this.state = 'idle';
+      this.target = null;
       this.cooldown = 2.5;
       this.dropoff.visible = false;
       this.arrow.visible = false;
