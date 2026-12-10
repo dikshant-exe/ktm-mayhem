@@ -18,6 +18,7 @@ import { Sky } from './sky.js';
 import { Peds } from './peds.js';
 import { ExplosionPool } from './explosions.js';
 import { Story } from './story.js';
+import { Radio } from './radio.js';
 
 // ---------- Renderer / scene ----------
 const isCoarse = matchMedia('(pointer: coarse)').matches;
@@ -305,6 +306,14 @@ if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
 // ---------- Minimap / audio ----------
 const minimap = new Minimap(document.getElementById('minimap'));
 const audio = new GameAudio();
+const radio = new Radio();
+const elRadio = document.getElementById('radioLine');
+function flipRadio() {
+  const idx = radio.cycle();
+  elRadio.textContent = idx === 0 ? '📻 Radio off (R)' : radio.name;
+  toast(elRadio.textContent, 1000);
+}
+elRadio.addEventListener('pointerdown', (e) => { e.preventDefault(); flipRadio(); });
 
 // ---------- Story campaign ----------
 const story = new Story(scene);
@@ -560,6 +569,7 @@ function step() {
       peds.scare(f.pos, 14);
       for (const c of cows.cows) if (c.pos.distanceTo(f.pos) < 14) c.startle();
     }
+    if (actions.radio) flipRadio();
     audio.setEngine(
       state.driving ? Math.min(1, state.vehicle.speed / state.vehicle.spec.maxSpeed) : 0,
       state.driving && input.throttle > 0
@@ -583,6 +593,8 @@ startBtn.addEventListener('click', () => {
   document.getElementById('center').classList.add('hidden');
   state.started = true;
   audio.start();
+  radio.connect(audio.ctx, audio.master);
+  radio.start();
 });
 
 // Debug/test hook

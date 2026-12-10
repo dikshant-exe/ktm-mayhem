@@ -51,6 +51,7 @@ export class Input {
         if (k === 'KeyH') this.hornPressed = true;
         if (k === 'KeyF') this.fireworkPressed = true;
         if (k === 'KeyE') this.enterPressed = true;
+        if (k === 'KeyR') this.radioPressed = true;
         return;
       }
       this._keys.add(k);
@@ -58,6 +59,7 @@ export class Input {
         if (k === 'KeyH') this.hornPressed = true;
         if (k === 'KeyF') this.fireworkPressed = true;
         if (k === 'KeyE') this.enterPressed = true;
+        if (k === 'KeyR') this.radioPressed = true;
       }
     } else {
       this._keys.delete(k);
@@ -92,9 +94,11 @@ export class Input {
     const horn = this.hornPressed;
     const firework = this.fireworkPressed;
     const enter = this.enterPressed;
+    const radio = this.radioPressed;
     this.hornPressed = false;
     this.fireworkPressed = false;
     this.enterPressed = false;
-    return { horn, firework, enter };
+    this.radioPressed = false;
+    return { horn, firework, enter, radio };
   }
 }
