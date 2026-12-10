@@ -20,8 +20,13 @@ export class DayNight {
     this.cycle = 150; // seconds for a full day
     // 0 = midnight, 0.5 = noon
     this.time = 0.32;
+    // Loadshedding: rolling blackouts at night (very Kathmandu)
+    this.powerOn = true;
+    this.powerTimer = 20;
     this._c = new THREE.Color();
   }
+
+  get loadshedding() { return !this.powerOn && this._night > 0.6; }
 
   // 0 = full day, 1 = full night
   get nightFactor() { return this._night; }
@@ -34,6 +39,14 @@ export class DayNight {
 
   update(dt) {
     this.time = (this.time + dt / this.cycle) % 1;
+    // Power cuts only matter at night
+    this.powerTimer -= dt;
+    if (this.powerTimer <= 0) {
+      this.powerOn = !this.powerOn;
+      this.powerTimer = this.powerOn
+        ? 18 + Math.random() * 20
+        : 7 + Math.random() * 6;
+    }
     const ang = (this.time - 0.25) * Math.PI * 2;
     this.sunHeight = Math.sin(ang); // -1 midnight .. 1 noon
     const daylight = THREE.MathUtils.clamp(this.sunHeight * 1.6 + 0.25, 0, 1);
@@ -53,8 +66,9 @@ export class DayNight {
     this.sky.copy(c);
     if (this.fog) this.fog.color.copy(c).lerp(FOG_NIGHT, this._night * 0.4);
 
-    // Windows glow at night
-    for (const m of this.buildingMats) m.emissiveIntensity = this._night * 1.0;
+    // Windows glow at night — unless the power is out
+    const glow = this._night * (this.powerOn ? 1.0 : 0.05);
+    for (const m of this.buildingMats) m.emissiveIntensity = glow;
     // Headlights at night
     if (this.headlight) this.headlight.intensity = this._night * 2.2;
     if (this.groundMat) this.groundMat.color.lerpColors(GROUND_NIGHT, this.dayGround, daylight);

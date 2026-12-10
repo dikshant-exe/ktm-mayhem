@@ -231,7 +231,8 @@ function tick() {
   {
     const wEl = document.getElementById('weather');
     const mLabel = monsoon.label;
-    wEl.textContent = mLabel ? `${mLabel} · ${dayNight.label}` : dayNight.label;
+    const base = mLabel ? `${mLabel} · ${dayNight.label}` : dayNight.label;
+    wEl.textContent = dayNight.loadshedding ? `🕯️ Loadshedding · ${base}` : base;
     // Rain dims the sky and thickens the fog
     if (monsoon.rain > 0.02) {
       scene.background.lerp(_rainSky, monsoon.rain * 0.75);
