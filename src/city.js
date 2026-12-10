@@ -320,12 +320,16 @@ export function buildCity(scene) {
   for (const s of signMats) s.mat = new THREE.MeshBasicMaterial({ map: s.tex });
   let signIdx = 0;
   const isCenter = (i) => i === Math.floor(roads.length / 2);
+  // Blocks reserved for landmarks (built below, no generic houses)
+  const landmarkBlocks = new Set(['1,1', '4,4']);
   for (let i = 0; i < roads.length - 1; i++) {
     for (let j = 0; j < roads.length - 1; j++) {
       const cx = (roads[i] + roads[i + 1]) / 2;
       const cz = (roads[j] + roads[j + 1]) / 2;
       // Central block: plaza with stupa (below)
       if (isCenter(i) && isCenter(j)) continue;
+      // Landmark blocks: pagoda temple + eyes stupa (below)
+      if (landmarkBlocks.has(`${i},${j}`)) continue;
 
       const n = 2 + Math.floor(Math.random() * 3);
       for (let b = 0; b < n; b++) {
@@ -411,6 +415,154 @@ export function buildCity(scene) {
   flags.position.set(plaza, 4.6, plaza);
   cityGroup.add(flags);
   obstacles.push({ x: plaza, z: plaza, hw: stupaBase, hz: stupaBase });
+
+  // --- Landmarks: pagoda temple (west) + eyes-stupa (east) ---
+  const stoneMat = new THREE.MeshToonMaterial({ color: 0x8f8574 });
+  const brickMat = new THREE.MeshToonMaterial({ color: 0x9b4a2f });
+  const woodMat = new THREE.MeshToonMaterial({ color: 0x5e3a22 });
+  const goldMat = new THREE.MeshToonMaterial({ color: 0xd4a017 });
+  {
+    const tx = (roads[1] + roads[2]) / 2;
+    const tz = (roads[1] + roads[2]) / 2;
+    // Stepped stone plinth (jagged mandala-style platforms)
+    for (let s = 0; s < 3; s++) {
+      const w = 16 - s * 3;
+      const pl = new THREE.Mesh(new THREE.BoxGeometry(w, 0.55, w), stoneMat);
+      pl.position.set(tx, 0.28 + s * 0.55, tz);
+      pl.castShadow = true;
+      pl.receiveShadow = true;
+      cityGroup.add(pl);
+    }
+    // Shrine body
+    const body = new THREE.Mesh(new THREE.BoxGeometry(6.5, 4, 6.5), brickMat);
+    body.position.set(tx, 3.8, tz);
+    body.castShadow = true;
+    cityGroup.add(body);
+    // Doorway + lintel facing the street
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, 0.3), woodMat);
+    door.position.set(tx, 2.4, tz + 3.3);
+    cityGroup.add(door);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 0.4), goldMat);
+    lintel.position.set(tx, 3.9, tz + 3.35);
+    cityGroup.add(lintel);
+    // Three tiered roofs, shrinking, with gold ridges
+    for (let r = 0; r < 3; r++) {
+      const size = 8.6 - r * 2.1;
+      const yTop = 5.9 + r * 2.1;
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(size, 1.5, 4),
+        new THREE.MeshToonMaterial({ color: 0x4a2c1a })
+      );
+      roof.rotation.y = Math.PI / 4;
+      roof.position.set(tx, yTop, tz);
+      roof.castShadow = true;
+      cityGroup.add(roof);
+      const ridge = new THREE.Mesh(new THREE.TorusGeometry(size * 0.72, 0.14, 6, 4), goldMat);
+      ridge.rotation.x = Math.PI / 2;
+      ridge.rotation.z = Math.PI / 4;
+      ridge.position.set(tx, yTop - 0.35, tz);
+      cityGroup.add(ridge);
+    }
+    // Golden finial
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.6, 8), goldMat);
+    finial.position.set(tx, 12.5, tz);
+    finial.castShadow = true;
+    cityGroup.add(finial);
+    // Guardian lion-ish statues (abstract originals) flanking the steps
+    for (const sx of [-1, 1]) {
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 0.9), stoneMat);
+      guard.position.set(tx + sx * 5.4, 1.9, tz + 7.2);
+      guard.castShadow = true;
+      cityGroup.add(guard);
+    }
+    obstacles.push({ x: tx, z: tz, hw: 8, hz: 8 });
+  }
+
+  // --- Landmark: whitewashed eyes-stupa with prayer wheels (east) ---
+  {
+    const sx = (roads[4] + roads[5]) / 2;
+    const sz = (roads[4] + roads[5]) / 2;
+    const whiteMat = new THREE.MeshToonMaterial({ color: 0xf7f3e8 });
+    // Paved ring walkway
+    const ring = new THREE.Mesh(
+      new THREE.CylinderGeometry(9.5, 9.5, 0.25, 24),
+      new THREE.MeshToonMaterial({ color: 0xb9b0a0 })
+    );
+    ring.position.set(sx, 0.12, sz);
+    ring.receiveShadow = true;
+    cityGroup.add(ring);
+    // Dome
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(6, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+      whiteMat
+    );
+    dome.position.set(sx, 0.25, sz);
+    dome.castShadow = true;
+    cityGroup.add(dome);
+    // Harmika cube painted with watchful eyes (canvas texture, original art)
+    const eyeCanvas = document.createElement('canvas');
+    eyeCanvas.width = eyeCanvas.height = 128;
+    const ec = eyeCanvas.getContext('2d');
+    ec.fillStyle = '#f7f3e8';
+    ec.fillRect(0, 0, 128, 128);
+    const drawEye = (cx2) => {
+      ec.strokeStyle = '#26324a';
+      ec.lineWidth = 6;
+      ec.beginPath();
+      ec.moveTo(cx2 - 26, 64);
+      ec.quadraticCurveTo(cx2, 34, cx2 + 26, 64);
+      ec.quadraticCurveTo(cx2, 88, cx2 - 26, 64);
+      ec.stroke();
+      ec.fillStyle = '#26324a';
+      ec.beginPath();
+      ec.ellipse(cx2, 62, 11, 13, 0, 0, Math.PI * 2);
+      ec.fill();
+      ec.fillStyle = '#f7f3e8';
+      ec.beginPath();
+      ec.arc(cx2 - 3, 58, 3.5, 0, Math.PI * 2);
+      ec.fill();
+    };
+    drawEye(38);
+    drawEye(90);
+    // Curl nose (a spiral question-mark shape)
+    ec.strokeStyle = '#c9463d';
+    ec.lineWidth = 7;
+    ec.beginPath();
+    for (let a = 0; a < Math.PI * 3.4; a += 0.1) {
+      const rr = 3 + a * 2.4;
+      const px = 64 + Math.cos(a + Math.PI) * rr;
+      const py = 96 + Math.sin(a + Math.PI) * rr * 0.8;
+      if (a === 0) ec.moveTo(px, py);
+      else ec.lineTo(px, py);
+    }
+    ec.stroke();
+    const eyeTex = new THREE.CanvasTexture(eyeCanvas);
+    const harmika = new THREE.Mesh(
+      new THREE.BoxGeometry(3.6, 2.6, 3.6),
+      new THREE.MeshToonMaterial({ map: eyeTex })
+    );
+    harmika.position.set(sx, 7.4, sz);
+    harmika.castShadow = true;
+    cityGroup.add(harmika);
+    // Stepped golden spire
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(1.8, 7, 12), goldMat);
+    spire.position.set(sx, 12, sz);
+    spire.castShadow = true;
+    cityGroup.add(spire);
+    // Prayer wheels around the walkway
+    const wheelMat = new THREE.MeshToonMaterial({ color: 0xc9a227 });
+    for (let w = 0; w < 12; w++) {
+      const a = (w / 12) * Math.PI * 2;
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.5, 10), wheelMat);
+      wheel.position.set(sx + Math.cos(a) * 9, 1, sz + Math.sin(a) * 9);
+      wheel.castShadow = true;
+      cityGroup.add(wheel);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.8, 0.22), woodMat);
+      post.position.set(sx + Math.cos(a) * 9.4, 1.1, sz + Math.sin(a) * 9.4);
+      cityGroup.add(post);
+    }
+    obstacles.push({ x: sx, z: sz, hw: 8, hz: 8 });
+  }
 
   // --- Neon accents on some facades (night glow) ---
   {

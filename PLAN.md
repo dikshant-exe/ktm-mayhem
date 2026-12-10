@@ -29,8 +29,8 @@ and try not to anger the sacred cows.
 - [x] Textured roads: asphalt with cracks, potholes, lane paint; raised footpaths
 - [x] Brick houses with shutters, balconies; shop signs with original names
 - [x] Tangled overhead wires between poles, street lamps
-- [x] More temples / stupas / shrines spread across town (street shrines done;
-      more landmark temples are future polish)
+- [x] More temples / stupas / shrines spread across town (street shrines, tiered
+      pagoda temple + whitewashed eyes-stupa with prayer wheels)
 - [x] Night neon: glowing signs, light halos, loadshedding interplay
 - [ ] Weather: monsoon rain, puddle sheen, fog banks (polish existing)
 - [x] Animated pedestrians + street dogs on the footpaths
