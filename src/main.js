@@ -740,10 +740,12 @@ function pauseGame() {
   pauseEl.style.display = 'flex';
   document.getElementById('pauseSettings').style.display = 'none';
   audio.setEngine(0, false);
+  audio.pause();
 }
 function resumeGame() {
   paused = false;
   pauseEl.style.display = 'none';
+  audio.resume();
 }
 document.getElementById('pauseSettingsBtn').addEventListener('click', () => {
   const p = document.getElementById('pauseSettings');

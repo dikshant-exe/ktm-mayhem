@@ -47,7 +47,8 @@ and try not to anger the sacred cows.
 
 - [x] Camera overhaul: smooth chase cam, on-foot cam, per-vehicle distances
 - [x] Particles: exhaust, dust, sparks, explosions, rain splash
-- [ ] Engine/street/audio polish; pausable audio
+- [x] Engine/street/audio polish: pausable audio (context suspend), street
+      ambience bed (distant horns, temple bells, dogs), richer engine voice
 - [x] Start menu (new game / controls / settings), pause menu, settings
       (quality, volume, camera shake), controls help
 - [x] Clean HUD: wanted stars, cash, minimap with blips, mission info

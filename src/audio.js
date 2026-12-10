@@ -1,10 +1,12 @@
-// WebAudio synth SFX: engine hum, horn, bell, explosion, ding, rain, moo.
+// WebAudio synth SFX: engine hum, horn, bell, explosion, ding, rain, moo,
+// plus a low street-ambience bed (crowd murmur + distant horns/bells).
 // Everything is generated — no assets to load.
 
 export class GameAudio {
   constructor() {
     this.ctx = null;
     this.enabled = false;
+    this.paused = false;
     this.engineOsc = null;
     this.engineGain = null;
     this.rainNode = null;
@@ -19,18 +21,48 @@ export class GameAudio {
     this.master.gain.value = 0.5;
     this.master.connect(ctx.destination);
 
-    // Engine: sawtooth through lowpass, pitch follows speed
+    // Engine: sawtooth + sub-octave rumble through lowpass, pitch follows speed
     this.engineOsc = ctx.createOscillator();
     this.engineOsc.type = 'sawtooth';
     this.engineOsc.frequency.value = 60;
+    this.engineSub = ctx.createOscillator();
+    this.engineSub.type = 'triangle';
+    this.engineSub.frequency.value = 30;
     const engFilter = ctx.createBiquadFilter();
     engFilter.type = 'lowpass';
     engFilter.frequency.value = 340;
     this.engineGain = ctx.createGain();
     this.engineGain.gain.value = 0.0;
-    this.engineOsc.connect(engFilter).connect(this.engineGain).connect(this.master);
+    const engMix = ctx.createGain();
+    engMix.gain.value = 0.7;
+    this.engineOsc.connect(engFilter);
+    this.engineSub.connect(engMix).connect(engFilter);
+    engFilter.connect(this.engineGain).connect(this.master);
     this.engineOsc.start();
+    this.engineSub.start();
     this.enabled = true;
+
+    // Street ambience: soft low noise bed + occasional distant horns/bells
+    const ambLen = ctx.sampleRate * 3;
+    const ambBuf = ctx.createBuffer(1, ambLen, ctx.sampleRate);
+    const amb = ambBuf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < ambLen; i++) {
+      last = (last + 0.02 * (Math.random() * 2 - 1)) * 0.998; // brown-ish noise
+      amb[i] = last * 3;
+    }
+    const ambSrc = ctx.createBufferSource();
+    ambSrc.buffer = ambBuf;
+    ambSrc.loop = true;
+    const ambFilter = ctx.createBiquadFilter();
+    ambFilter.type = 'lowpass';
+    ambFilter.frequency.value = 420;
+    this.ambGain = ctx.createGain();
+    this.ambGain.gain.value = 0.0;
+    ambSrc.connect(ambFilter).connect(this.ambGain).connect(this.master);
+    ambSrc.start();
+    this.ambGain.gain.setTargetAtTime(0.05, ctx.currentTime, 2);
+    this._scheduleAmbEvent();
 
     // Rain: filtered white noise loop
     const len = ctx.sampleRate * 2;
@@ -55,7 +87,67 @@ export class GameAudio {
     if (!this.enabled) return;
     const t = this.ctx.currentTime;
     this.engineOsc.frequency.setTargetAtTime(55 + speed01 * 130, t, 0.08);
+    this.engineSub.frequency.setTargetAtTime(27 + speed01 * 60, t, 0.08);
     this.engineGain.gain.setTargetAtTime(moving ? 0.05 + speed01 * 0.06 : 0.03, t, 0.1);
+  }
+
+  // ---- Pause support: freeze the whole audio graph ----
+  pause() {
+    if (!this.enabled || this.paused) return;
+    this.paused = true;
+    this.ctx.suspend();
+    clearInterval(this._ambTimer);
+    this._ambTimer = null;
+  }
+
+  resume() {
+    if (!this.enabled || !this.paused) return;
+    this.paused = false;
+    this.ctx.resume();
+    this._scheduleAmbEvent();
+  }
+
+  // ---- Street ambience: distant horns + temple bells drifting past ----
+  _scheduleAmbEvent() {
+    clearTimeout(this._ambTimer);
+    this._ambTimer = setTimeout(() => {
+      if (this.enabled && !this.paused) this._playAmbEvent();
+      this._scheduleAmbEvent();
+    }, 3500 + Math.random() * 9000);
+  }
+
+  _playAmbEvent() {
+    const roll = Math.random();
+    if (roll < 0.45) {
+      // Distant horn: dull double beep, quiet and lowpassed
+      this._blip(310 + Math.random() * 120, 0.28, 'square', 0.028);
+      setTimeout(() => this._blip(260 + Math.random() * 120, 0.32, 'square', 0.024), 260);
+    } else if (roll < 0.75) {
+      // Temple bell far away
+      this._blip(1240, 0.9, 'sine', 0.03, -180);
+    } else if (roll < 0.9) {
+      // Scooter puttering past
+      const ctx = this.ctx;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(70, ctx.currentTime);
+      o.frequency.linearRampToValueAtTime(95, ctx.currentTime + 0.8);
+      o.frequency.linearRampToValueAtTime(60, ctx.currentTime + 1.6);
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 300;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime);
+      g.gain.linearRampToValueAtTime(0.04, ctx.currentTime + 0.5);
+      g.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 1.7);
+      o.connect(f).connect(g).connect(this.master);
+      o.start();
+      o.stop(ctx.currentTime + 1.8);
+    } else {
+      // Dog bark
+      this._blip(480, 0.09, 'sawtooth', 0.035, -160);
+      setTimeout(() => this._blip(430, 0.11, 'sawtooth', 0.03, -140), 160);
+    }
   }
 
   setRain(rain01) {
@@ -64,7 +156,7 @@ export class GameAudio {
   }
 
   _blip(freq, dur, type = 'square', gain = 0.15, slide = 0) {
-    if (!this.enabled) return;
+    if (!this.enabled || this.paused) return;
     const ctx = this.ctx;
     const o = ctx.createOscillator();
     const g = ctx.createGain();
@@ -89,7 +181,7 @@ export class GameAudio {
   }
 
   explosion() {
-    if (!this.enabled) return;
+    if (!this.enabled || this.paused) return;
     const ctx = this.ctx;
     const dur = 0.7;
     const buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
@@ -125,7 +217,7 @@ export class GameAudio {
   }
 
   moo() {
-    if (!this.enabled) return;
+    if (!this.enabled || this.paused) return;
     const ctx = this.ctx;
     const o = ctx.createOscillator();
     const g = ctx.createGain();
