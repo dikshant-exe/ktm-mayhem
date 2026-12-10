@@ -1,40 +1,78 @@
 # KTM Mayhem — Build Plan
 
-A 3D cartoon Kathmandu scooter delivery game. Three.js + Vite, works on desktop and phone.
+A 3D open-world crime-comedy action game set in a cartoon Kathmandu. Three.js + Vite,
+desktop + phone. 100% original characters, names and art — everything is generated
+procedurally or drawn on canvas, no copyrighted or real-brand assets.
 
-## Checklist
+## Vision
 
-- [x] Scaffold: Vite + Three.js project, `base: './'`, renders a cartoon scooter scene, desktop + touch input plumbing
-- [x] Driving & drifting: arcade scooter physics, steering, throttle/brake, handbrake drifts, skid smoke, speed HUD
-- [x] City: road grid, colorful cartoon buildings, temples/stupa landmark, props, sidewalks
-- [x] Traffic: AI cars/buses/tempo vans driving lanes, basic collision
-- [x] Cows: wandering cows, bell sound, cow-avoidance score penalty
-- [x] Delivery missions: pickup/dropoff markers, guide arrow, timer, cash rewards
-- [x] Fireworks chaos mode: rocket launches, particle explosions, screen shake, chaos bonus
-- [x] Day/night cycle: sky/sun color shift, headlights + window glow at night
-- [x] Monsoon: rain bursts, wet-look grip reduction, fog, rain sound
-- [x] Minimap: 2D canvas overlay with roads, player, mission target
-- [x] Sound: WebAudio engine hum, horn, bell, explosion, pickup ding
-- [x] Game over / restart flow + high score persistence
-- [x] Mobile polish: big touch buttons, device-safe HUD scaling, portrait support
-- [x] Juice: drift score combo popups, crash screenshake, cow "MOO" popup
+You are **Kiran "Kaju" Adhikari**, a small-time hustler with a scooter, big debts and
+bigger ideas. Cruise an open city, hop in and out of any vehicle, run jobs for the
+neighbourhood's most colourful characters, dodge the traffic police, race for cash,
+and try not to anger the sacred cows.
 
-## Own ideas (post-checklist backlog)
+## Checklist — open-world core
 
-- [x] Traffic lights & intersections: shared signal cycle, AI stops on red
-- [x] Passenger-on-back "pillion" visible during rides
-- [x] Auto-rickshaw (tempo) swarm event
-- [x] Loadshedding mode: rolling blackouts at night
-- [x] Baa's chai shop pit-stop: stop for +combo refresh
+- [x] Prototype base: scooter driving, city grid, traffic, cows, delivery missions,
+      fireworks, day/night, monsoon, minimap, synth audio, touch controls
+- [ ] On foot: animated player character, walk/run, enter & exit any vehicle (jack it)
+- [ ] Unified vehicle system: scooter / hatchback / microbus / tempo / police with
+      per-type physics, AI lane driving when unmanned, parked vehicles to steal
+- [ ] Wanted system: wanted stars, police chases that ram you, evade or get busted
+- [ ] Vehicle damage + explosions: health, smoke, fire, wrecked husks
+- [ ] Story missions: original cast, dialogue beats, escalating jobs, cash payouts
 
-## Next round ideas
+## Checklist — world & visuals
 
-- [ ] Rickshaw/'micro' bus lane-blocking events at intersections during rush hour
-- [ ] Delivery variety: fragile parcel (no crashes allowed), oversized sack (slower accel), night-only "trunk baas"
-- [ ] Combo multiplier display ring around player during drift chains
-- [ ] Pedestrians on sidewalks that scatter when you honk
-- [ ] Banda (strike) event: roads blocked with protesters, must detour
-- [ ] Photo mode / free-ride mode after shift ends
-- [ ] Performance pass: merge static city geometry, cap pixel ratio on phones, measure frame time
-- [ ] Cops: crash too much and a traffic police (with white gloves) chases you
+- [ ] Real shadows + lighting pass (sun shadows, nicer night, neon)
+- [ ] Sky dome + Himalayan backdrop range beyond the city
+- [ ] Textured roads: asphalt with cracks, potholes, lane paint; raised footpaths
+- [ ] Brick houses with shutters, balconies; shop signs with original names
+- [ ] Tangled overhead wires between poles, street lamps
+- [ ] More temples / stupas / shrines spread across town
+- [ ] Night neon: glowing signs, light halos, loadshedding interplay
+- [ ] Weather: monsoon rain, puddle sheen, fog banks (polish existing)
+- [ ] Animated pedestrians + street dogs on the footpaths
 
+## Checklist — gameplay systems
+
+- [ ] Money economy: cash for missions, fines, repairs, purchases
+- [ ] Shops: chai/momo stops (heal), paint shop (respray → lose wanted), garage
+- [ ] Street races: checkpoint circuits vs AI rivals, prize money
+- [ ] Stunts: ramps, air-time/flip scoring, combo popups
+- [ ] Radio stations: a few synth music loops you can flip through
+
+## Checklist — feel & UI
+
+- [ ] Camera overhaul: smooth chase cam, on-foot cam, reverse view
+- [ ] Particles: exhaust, dust, sparks, explosions, rain splash
+- [ ] Engine/street/audio polish; pausable audio
+- [ ] Start menu (new game / controls / settings), pause menu, settings
+      (quality, volume, camera shake), controls help
+- [ ] Clean HUD: wanted stars, cash, minimap with blips, mission info
+- [ ] Touch controls reworked for on-foot + drive + enter/exit
+- [ ] Performance: merged static geometry, capped DPR, frame-time guard on phones
+
+## Ground rules
+
+- `npm run build` must pass after every commit.
+- Commit after each meaningful improvement; mix visual and gameplay work; always
+  improve the weakest part next.
+- Verify visuals with Playwright screenshots (`tools/screenshot.mjs`).
+- Original names/art only; CC0/free assets (if any) listed in CREDITS.md.
+- Never edit `.github/`; never commit secrets.
+
+## History — prototype checklist (done)
+
+- [x] Scaffold: Vite + Three.js, cartoon scooter scene, desktop + touch input
+- [x] Driving & drifting, skid smoke, speed HUD
+- [x] City: road grid, colorful buildings, stupa plaza, temple, props, sidewalks
+- [x] Traffic AI with lane driving + shared traffic-light cycle
+- [x] Wandering cows with bell/moo
+- [x] Delivery missions with markers, arrow, timer, rewards
+- [x] Fireworks chaos mode
+- [x] Day/night cycle + loadshedding blackouts
+- [x] Monsoon rain bursts + grip loss
+- [x] Minimap, WebAudio synth SFX, high-score persistence
+- [x] Mobile polish: touch buttons, HUD scaling, portrait support
+- [x] Traffic lights, pillion passenger, tempo parades, chai pit-stop
