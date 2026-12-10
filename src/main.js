@@ -8,6 +8,7 @@ import { Missions } from './missions.js';
 import { Fireworks } from './fireworks.js';
 import { DayNight } from './daynight.js';
 import { Monsoon } from './monsoon.js';
+import { Minimap } from './minimap.js';
 
 // ---------- Renderer / scene ----------
 const app = document.getElementById('app');
@@ -152,7 +153,9 @@ if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
 const clock = new THREE.Clock();
 const _tmp = new THREE.Vector3();
 const _rainSky = new THREE.Color(0x5d6e80);
+const minimap = new Minimap(document.getElementById('minimap'));
 
+let minimapTick = 0;
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const actions = input.update();
@@ -227,6 +230,9 @@ function tick() {
 
   el.speedNum.textContent = String(Math.round(scooter.speed * 3.6));
   if (actions.horn) toast('📢 BEEEP!');
+
+  minimapTick = (minimapTick + 1) % 3;
+  if (minimapTick === 0) minimap.draw(scooter, traffic, cows, missions);
 
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
