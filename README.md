@@ -1,57 +1,77 @@
 # KTM Mayhem 🛵
 
-A 3D cartoon Kathmandu scooter delivery game built with Three.js + Vite. Playable on desktop and phone.
+A 3D open-world crime-*comedy* action game set in a cartoon Kathmandu, built with
+Three.js + Vite. Playable on desktop and phone. All characters, names, art and
+audio are original and procedurally generated (see [CREDITS.md](CREDITS.md)).
 
 ## Play
 
 ```sh
 npm install
 npm run dev      # local dev server
-npm run build    # production build to dist/ (deploys to GitHub Pages via .github/workflows)
+npm run build    # production build to dist/
 ```
 
 ## How to play
 
-You're a scooter courier in Kathmandu with a 4-minute shift. Grab the parcel, race the arrow to the dropoff, earn ₨. Dodge buses, tempos, and the occasional sacred cow.
+You are **Kiran "Kaju" Adhikari**, a scooter boy with debts and dreams. Walk the
+streets, jack any ride (scooters, hatchbacks, tempos, microbuses), run jobs for
+Baa, Ratna Dai, Lakpa and Bhimsen, win street races, catch air off the stunt
+ramps, dodge the traffic police — and never, ever anger the cows.
 
-- **Desktop:** W/↑ gas · S/↓ brake · A/D or ←/→ steer · SPACE drift · H horn · F fireworks chaos
-- **Phone:** on-screen buttons (gas, brake, steer, drift, horn, fireworks)
+- **Desktop:** W/⬆ gas · S/⬇ brake · A/D or ←/→ steer · SPACE drift ·
+  E enter/exit vehicle · SHIFT run (on foot) · H horn · F fireworks chaos ·
+  R radio · ESC pause
+- **Phone:** on-screen buttons — 🚪 enters/exits rides, tap the radio label to
+  flip stations
 
-Scoring: deliveries, drift combos, chai breaks, and fireworks chaos add up. Crashing into traffic, cows, or buildings costs you. Best score is saved locally.
-
-Debug params: `?time=0.95` (night), `?rain=1` (monsoon), `?shift=30` (short shift).
+Wanted stars bring police cruisers that ram and chase; respray at Rang Birang
+Paint to lose them. Get cornered on foot and you're busted — half your cash is
+gone. Repairs at Bhim Auto Works, new rides at Lakpa's Garage.
 
 ## Features
 
-- Arcade scooter physics with handbrake drifting, skid smoke, and crash screenshake
-- Cartoon Kathmandu: road grid, colorful buildings with glowing windows, stupa plaza, pagoda temple
-- Traffic AI (cars, buses, tempos) with lane driving, intersection turns, and a shared traffic-light cycle
-- Wandering cows (hit one and you'll regret it), tempo parades
-- Delivery missions with guide arrow, timers, and cash rewards
-- Fireworks chaos mode with particle bursts
-- Day/night cycle with sunset blending, headlights, window glow — and rolling loadshedding blackouts at night
-- Monsoon bursts that dim the sky, thicken the fog, and make the roads slippery
-- 2D minimap, WebAudio synth SFX (engine, horn, cow bell, explosions, jingles), high-score persistence
+- On-foot mode + enter/exit any parked or moving vehicle, per-vehicle physics
+- Wanted system with pursuit cruisers, sirens, busts and fines
+- Vehicle damage: smoke, fire, wrecks, chain-reaction explosions
+- 7-mission story campaign with an original comedy cast + side delivery jobs
+- Street races vs AI rivals, stunt ramps with air-time scoring
+- Money economy: rewards, fines, paint, repairs, a buy-a-ride garage
+- Living city: pedestrians and dogs, cows, tempo parades, traffic lights,
+  day/night with loadshedding, monsoon rain, night neon, street shrines
+- Himalayan backdrop, sky dome, real-time shadows, canvas-painted facades,
+  shop signs, potholes, tangled wires
+- Three synth radio stations, engine/siren/rain/street audio (all WebAudio)
+- Start menu, controls help, settings (shadows/volume/shake), pause, minimap
+  with blips, adaptive resolution for phones
 
 ## Structure
 
 ```
-index.html          HUD, touch buttons, menu/game-over overlay
-src/main.js         game loop, wiring, scoring, camera
-src/scooter.js      scooter model + arcade physics + smoke
-src/city.js         roads, buildings, landmarks, collision
-src/traffic.js      lane-driving AI vehicles
-src/lights.js       traffic light cycle + poles
-src/cows.js         wandering cows
-src/swarm.js        tempo parade events
-src/missions.js     delivery pickups/dropoffs
-src/fireworks.js    chaos mode + bursts
+index.html          HUD, menus, touch buttons
+src/main.js         game loop, wiring, camera, menus
+src/vehicles.js     unified vehicle system (ai/parked/player) + physics
+src/player.js       on-foot hero
+src/police.js       wanted stars + pursuit AI
+src/story.js        story campaign
+src/missions.js     side delivery jobs
+src/races.js        street races vs rivals
+src/stunts.js       ramp jumps + air scoring
+src/shops.js        paint / repair / garage drive-ins
+src/peds.js         pedestrians + street dogs
+src/cows.js         sacred cows
+src/city.js         roads, buildings, signs, wires, lamps, shrines
+src/sky.js          sky dome, sun disc, Himalayan ridges
+src/explosions.js   fireballs, shockwaves, smoke
 src/daynight.js     day/night cycle + loadshedding
 src/monsoon.js      rain, grip loss
-src/chai.js         chai stall pit-stop
+src/radio.js        synth radio stations
+src/audio.js        WebAudio SFX
+src/input.js        keyboard + touch
 src/minimap.js      2D canvas minimap
-src/audio.js        WebAudio synth SFX
-src/input.js        keyboard + touch input
+src/settings.js     persisted settings
 ```
 
-See PLAN.md for the build checklist and history.
+See [PLAN.md](PLAN.md) for the build checklist and history.
+
+Debug params: `?time=0.95` (night), `?rain=1` (monsoon).

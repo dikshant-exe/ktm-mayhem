@@ -456,12 +456,31 @@ const _rainSky = new THREE.Color(0x5d6e80);
 let minimapTick = 0;
 let loopErrLogged = 0;
 let smokeCd = 0;
+// Adaptive resolution: ease pixel ratio down when frames run long (weak phones),
+// back up when there's headroom.
+let frameAvg = 16;
+let dprScale = 1;
+function adaptPerf(frameMs) {
+  frameAvg = frameAvg * 0.95 + frameMs * 0.05;
+  const cap = Math.min(window.devicePixelRatio, isCoarse ? 1.5 : 2);
+  if (frameAvg > 24 && dprScale > 0.7) {
+    dprScale = Math.max(0.7, dprScale - 0.1);
+    renderer.setPixelRatio(cap * dprScale);
+    frameAvg = 16;
+  } else if (frameAvg < 13 && dprScale < 1) {
+    dprScale = Math.min(1, dprScale + 0.05);
+    renderer.setPixelRatio(cap * dprScale);
+    frameAvg = 16;
+  }
+}
 function tick() {
+  const t0 = performance.now();
   try {
     if (!paused) step();
   } catch (err) {
     if (loopErrLogged < 3) { console.error('tick error:', err); loopErrLogged++; }
   }
+  adaptPerf(performance.now() - t0);
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
@@ -669,7 +688,8 @@ function step() {
     if (minimapTick === 0) minimap.draw(f, vehicles, cows, missions, police, story);
   }
 }
-tick();
+// First frame starts after the whole module (menus, settings) is wired up.
+requestAnimationFrame(() => tick());
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
