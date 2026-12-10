@@ -251,6 +251,7 @@ shops.onAction = (def, vehicle, ctx) => {
     if (state.cash < cost) { toast(`💸 Repair costs ₨${cost}!`); return; }
     addCash(-cost);
     vehicle.health = 100;
+    vehicle.puncture = 0;
     toast(`🔧 Repaired! -₨${cost}`, 1500);
     audio.pickupDing();
   } else if (def.kind === 'garage') {
@@ -481,6 +482,12 @@ police.onBusted = (fine) => {
   audio.setSiren(false);
 };
 police.getCash = () => state.cash;
+police.onRoadblockHit = () => {
+  toast('🌵 SPIKES! Nakabandi got your tyres!', 1800);
+  audio.crash();
+  shake = Math.max(shake, 0.5);
+  addScore(-40);
+};
 
 // ---------- Main loop ----------
 const clock = new THREE.Clock();

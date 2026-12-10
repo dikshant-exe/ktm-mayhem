@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Vehicle, SPECS } from './vehicles.js';
-import { collideCircle, roads } from './city.js';
+import { collideCircle, roads, ROAD_HALF } from './city.js';
 
 // Wanted system + police pursuit.
 // Crimes raise the wanted meter (0..5 stars). Cruisers spawn and chase,
@@ -13,6 +13,30 @@ const EVADE_DIST = 95;
 const DECAY_DELAY = 8;        // seconds since last crime before decay starts
 const DECAY_RATE = 0.12;      // stars per second
 const CRUISERS_PER_STAR = 1;
+const RB_MIN_STARS = 4;       // nakabandi roadblocks kick in at 4+ stars
+const RB_COOLDOWN = 16;
+const RB_LIFETIME = 20;
+const RB_HIT_LINGER = 6;
+
+// Striped barrier-board texture (orange/white chevrons).
+function barrierTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 32;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f1f1f1';
+  ctx.fillRect(0, 0, 128, 32);
+  ctx.fillStyle = '#e05a10';
+  for (let x = -32; x < 128; x += 32) {
+    ctx.beginPath();
+    ctx.moveTo(x, 32);
+    ctx.lineTo(x + 16, 0);
+    ctx.lineTo(x + 32, 0);
+    ctx.lineTo(x + 16, 32);
+    ctx.closePath();
+    ctx.fill();
+  }
+  return new THREE.CanvasTexture(c);
+}
 
 export class PoliceSystem {
   constructor(scene, vehicleSystem, obstacles, audio) {
@@ -27,6 +51,9 @@ export class PoliceSystem {
     this.sirenOn = false;
     this.onWantedChange = null;      // (stars) => void
     this.onBusted = null;            // (fine) => void
+    this.onRoadblockHit = null;      // () => void — player ran the spikes
+    this.roadblock = null;           // { group, cx, cz, vertical, hit, age }
+    this.rbCooldown = 12;
     this._tmpA = new THREE.Vector3();
     this._tmpB = new THREE.Vector3();
   }
@@ -117,6 +144,96 @@ export class PoliceSystem {
 
   _time = 0;
 
+  // ---------- nakabandi roadblock (4+ stars) ----------
+  // A spike strip across the road ahead plus warning boards. Dodge it by
+  // jumping the footpath, or eat a puncture.
+  _spawnRoadblock(playerPos, playerVehicle) {
+    const vel = playerVehicle.vel;
+    if (vel.length() < 6) return;
+    const ahead = this._tmpA.copy(playerPos).addScaledVector(vel, 65 / vel.length());
+    const span = roads[roads.length - 1];
+    let bestX = roads[0], bestZ = roads[0];
+    for (const r of roads) {
+      if (Math.abs(r - ahead.x) < Math.abs(bestX - ahead.x)) bestX = r;
+      if (Math.abs(r - ahead.z) < Math.abs(bestZ - ahead.z)) bestZ = r;
+    }
+    const vertical = Math.abs(bestX - ahead.x) <= Math.abs(bestZ - ahead.z);
+
+    const g = new THREE.Group();
+    const stripe = barrierTexture();
+    const boardMat = new THREE.MeshToonMaterial({ map: stripe });
+    const darkMat = new THREE.MeshToonMaterial({ color: 0x2c3138 });
+    const flagMat = new THREE.MeshToonMaterial({ color: 0xd62828, emissive: 0xd62828, emissiveIntensity: 0.35 });
+
+    // Spike strip across the full road width (local z = along the road)
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.1, 1.1), darkMat);
+    strip.position.y = 0.05;
+    g.add(strip);
+    const spikeGeo = new THREE.ConeGeometry(0.07, 0.22, 5);
+    for (let i = 0; i < 14; i++) {
+      const s = new THREE.Mesh(spikeGeo, darkMat);
+      s.position.set(-4.7 + i * 0.72, 0.2, (Math.random() - 0.5) * 0.7);
+      g.add(s);
+    }
+    // Warning boards on both footpath edges, flags on top
+    for (const sx of [-(ROAD_HALF + 1), ROAD_HALF + 1]) {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.55, 0.12), boardMat);
+      board.position.set(sx, 0.85, 0);
+      board.castShadow = true;
+      g.add(board);
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.1), darkMat);
+      legL.position.set(sx - 0.9, 0.42, 0);
+      const legR = legL.clone();
+      legR.position.x = sx + 0.9;
+      g.add(legL, legR);
+      const flag = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.04), flagMat);
+      flag.position.set(sx, 1.55, 0);
+      g.add(flag);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 5), darkMat);
+      mast.position.set(sx, 1.3, -0.15);
+      g.add(mast);
+    }
+
+    const cx = vertical ? bestX : THREE.MathUtils.clamp(ahead.x, -span, span);
+    const cz = vertical ? THREE.MathUtils.clamp(ahead.z, -span, span) : bestZ;
+    g.position.set(cx, 0, cz);
+    if (!vertical) g.rotation.y = Math.PI / 2;
+    this.scene.add(g);
+    this.roadblock = { group: g, cx, cz, vertical, hit: false, age: 0 };
+  }
+
+  _removeRoadblock() {
+    if (!this.roadblock) return;
+    this.scene.remove(this.roadblock.group);
+    this.roadblock = null;
+    this.rbCooldown = RB_COOLDOWN;
+  }
+
+  _updateRoadblock(dt, playerPos, playerVehicle) {
+    if (!this.roadblock) {
+      this.rbCooldown -= dt;
+      if (
+        this.rbCooldown <= 0 && this.stars >= RB_MIN_STARS && playerVehicle &&
+        !playerVehicle.wrecked && playerVehicle.vel.length() > 6
+      ) {
+        this._spawnRoadblock(playerPos, playerVehicle);
+      }
+      return;
+    }
+    const rb = this.roadblock;
+    rb.age += dt;
+    const dx = playerPos.x - rb.cx;
+    const dz = playerPos.z - rb.cz;
+    const inX = Math.abs(rb.vertical ? dx : dz) < ROAD_HALF + 0.4;
+    const inZ = Math.abs(rb.vertical ? dz : dx) < 1.0;
+    if (!rb.hit && playerVehicle && inX && inZ && playerVehicle.speed > 10) {
+      rb.hit = true;
+      playerVehicle.puncture = 6;
+      if (this.onRoadblockHit) this.onRoadblockHit();
+    }
+    if (rb.age > (rb.hit ? RB_HIT_LINGER : RB_LIFETIME)) this._removeRoadblock();
+  }
+
   update(dt, playerPos, playerVehicle) {
     this._time += dt;
     this.lastCrime += dt;
@@ -149,6 +266,9 @@ export class PoliceSystem {
       this.sirenOn = siren;
       this.audio.setSiren(siren);
     }
+
+    // Nakabandi roadblocks at high heat
+    this._updateRoadblock(dt, playerPos, playerVehicle);
 
     // Chase behaviour + busted check
     let closest = Infinity;

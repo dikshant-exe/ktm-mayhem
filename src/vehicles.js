@@ -368,6 +368,8 @@ export class Vehicle {
     this.onCrash = null;
     this.health = 100;
     this.wrecked = false;
+    this.puncture = 0;      // seconds of flat-tyre handling left
+    this.wobblePhase = Math.random() * 10;
     this.onDamage = null;   // (vehicle, amount) when damaged but alive
     this.onDestroy = null;  // (vehicle) when it blows up
 
@@ -584,7 +586,15 @@ export class Vehicle {
     const lat = this.vel.clone().addScaledVector(fwd, -this.vel.dot(fwd));
     const latMag = lat.length();
     const handbrake = input.drift && speedNow > 6;
-    const gripRate = this.spinTimer > 0 ? 1.2 : this.drifting || handbrake ? 1.6 : 5.2 * this.grip;
+    let gripRate = this.spinTimer > 0 ? 1.2 : this.drifting || handbrake ? 1.6 : 5.2 * this.grip;
+    // Flat tyre: capped speed, mushy grip, rhythmic pull toward one side
+    if (this.puncture > 0) {
+      this.puncture -= dt;
+      this.wobblePhase += dt * 11;
+      gripRate *= 0.45;
+      if (speedNow > 9) this.vel.multiplyScalar(Math.max(0, 1 - 1.4 * dt));
+      this.heading += Math.sin(this.wobblePhase) * 0.55 * dt;
+    }
     this.drifting = handbrake || (latMag > 4.5 && speedNow > 8);
     lat.multiplyScalar(Math.max(0, 1 - gripRate * dt));
     const fSpeed = this.vel.dot(fwd);

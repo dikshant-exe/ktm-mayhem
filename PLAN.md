@@ -19,6 +19,8 @@ and try not to anger the sacred cows.
 - [x] Unified vehicle system: scooter / hatchback / microbus / tempo / police with
       per-type physics, AI lane driving when unmanned, parked vehicles to steal
 - [x] Wanted system: wanted stars, police chases that ram you, evade or get busted
+- [x] Nakabandi spike-strip roadblocks at 4+ stars (puncture: capped speed,
+      mushy grip, wobble; repair at Bhim Auto Works)
 - [x] Vehicle damage + explosions: health, smoke, fire, wrecked husks
 - [x] Story missions: original cast, dialogue beats, escalating jobs, cash payouts
 
