@@ -12,6 +12,7 @@ import { Minimap } from './minimap.js';
 import { GameAudio } from './audio.js';
 import { ChaiStop } from './chai.js';
 import { TempoSwarm } from './swarm.js';
+import { TrafficLights } from './lights.js';
 
 // ---------- Renderer / scene ----------
 const app = document.getElementById('app');
@@ -42,7 +43,8 @@ const ground = new THREE.Mesh(
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 const city = buildCity(scene);
-const traffic = new Traffic(scene, 22);
+const trafficLights = new TrafficLights(scene);
+const traffic = new Traffic(scene, 22, trafficLights);
 const cows = new Cows(scene, city.obstacles, 9);
 
 // ---------- Baa's chai stop ----------
@@ -226,6 +228,7 @@ function tick() {
     if (scooter.crashCd <= 0) scooter.applyImpact(hit.clone().multiplyScalar(2.5), 0.4);
   }
 
+  trafficLights.update(dt);
   traffic.update(dt, scooter.pos);
   swarm.update(dt, scooter.pos, traffic.vehicles);
   cows.update(dt, clock.elapsedTime);

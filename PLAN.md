@@ -21,7 +21,7 @@ A 3D cartoon Kathmandu scooter delivery game. Three.js + Vite, works on desktop 
 
 ## Own ideas (post-checklist backlog)
 
-- [ ] Traffic lights & intersections with turning traffic
+- [x] Traffic lights & intersections: shared signal cycle, AI stops on red
 - [x] Passenger-on-back "pillion" visible during rides
 - [x] Auto-rickshaw (tempo) swarm event
 - [x] Loadshedding mode: rolling blackouts at night

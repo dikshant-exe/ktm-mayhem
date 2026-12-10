@@ -82,8 +82,9 @@ function buildTempo() {
 
 // One AI vehicle.
 export class Vehicle {
-  constructor(kind) {
+  constructor(kind, lights = null) {
     this.kind = kind;
+    this.lights = lights;
     this.mesh = kind === 'bus' ? buildBus() : kind === 'tempo' ? buildTempo() : buildCar();
     this.maxSpeed = kind === 'bus' ? 6 : kind === 'tempo' ? 8 : 9 + Math.random() * 3;
     this.speed = this.maxSpeed;
@@ -184,6 +185,11 @@ export class Vehicle {
         const side = Math.abs(dx * fwd.z - dz * fwd.x);
         if (ahead > 0 && ahead < 8 && side < 2.4) brake = true;
       }
+      // Red light ahead: stop before the intersection (unless already inside it)
+      if (!brake && this.lights && this.lights.stateFor(this.axis) !== 'green') {
+        const d = (this.next - this.pos) * this.dir;
+        if (d > -1.5 && d < 12) brake = true;
+      }
       const target = brake ? 0 : this.maxSpeed;
       this.speed = THREE.MathUtils.lerp(this.speed, target, 1 - Math.pow(0.02, dt));
     }
@@ -211,11 +217,12 @@ const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
 
 export class Traffic {
-  constructor(scene, count = 22) {
+  constructor(scene, count = 22, lights = null) {
     this.vehicles = [];
+    this.lights = lights;
     for (let i = 0; i < count; i++) {
       const kind = i % 6 === 0 ? 'bus' : i % 5 === 0 ? 'tempo' : 'car';
-      const v = new Vehicle(kind);
+      const v = new Vehicle(kind, lights);
       scene.add(v.mesh);
       this.vehicles.push(v);
     }
