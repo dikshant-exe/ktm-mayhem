@@ -9,6 +9,7 @@ import { Fireworks } from './fireworks.js';
 import { DayNight } from './daynight.js';
 import { Monsoon } from './monsoon.js';
 import { Minimap } from './minimap.js';
+import { GameAudio } from './audio.js';
 
 // ---------- Renderer / scene ----------
 const app = document.getElementById('app');
@@ -52,6 +53,7 @@ const elMission = {
 missions.onPickup = () => {
   addScore(50);
   toast('📦 Parcel picked up!');
+  audio.pickupDing();
 };
 missions.onDeliver = (reward) => {
   state.cash += reward;
@@ -59,9 +61,11 @@ missions.onDeliver = (reward) => {
   addScore(200);
   toast(`✅ Delivered! +₨${reward}`);
   fireworks.celebrate(scooter.pos);
+  audio.deliverFanfare();
 };
 missions.onExpire = () => {
   toast('⏰ Too late! New job incoming…');
+  audio.bell();
 };
 
 // ---------- Player ----------
@@ -73,6 +77,7 @@ const fireworks = new Fireworks(scene);
 let chaosCooldown = 0;
 fireworks.onExplode = (pos, isChaos) => {
   shake = Math.max(shake, 0.25);
+  audio.explosion();
   if (isChaos) {
     addScore(30);
     if (Math.random() < 0.3) toast('🎆 CHAOS! +30', 700);
@@ -124,6 +129,7 @@ scooter.onCrash = (strength) => {
   shake = Math.max(shake, 0.3 + strength * 0.9);
   addScore(-Math.round(20 + strength * 80));
   toast('💥 Ouch!');
+  audio.crash();
 };
 
 function updateCamera(dt) {
@@ -154,6 +160,7 @@ const clock = new THREE.Clock();
 const _tmp = new THREE.Vector3();
 const _rainSky = new THREE.Color(0x5d6e80);
 const minimap = new Minimap(document.getElementById('minimap'));
+const audio = new GameAudio();
 
 let minimapTick = 0;
 function tick() {
@@ -182,6 +189,8 @@ function tick() {
     scooter.applyImpact(new THREE.Vector3(scooter.vel.x, 0, scooter.vel.z).multiplyScalar(-0.8), 0.9);
     addScore(-150);
     toast('🐄 MOOO! -150');
+    audio.moo();
+    audio.bell();
   }
 
   missions.update(dt, scooter.pos, clock.elapsedTime);
@@ -211,6 +220,7 @@ function tick() {
     fireworks.startChaos(12);
     chaosCooldown = 16;
     toast('🎆 FIREWORKS CHAOS!');
+    audio.chaosSting();
   }
   fireworks.update(dt, scooter.pos, (pos, radius) => {
     for (const v of traffic.vehicles) {
@@ -229,7 +239,9 @@ function tick() {
   updateCamera(dt);
 
   el.speedNum.textContent = String(Math.round(scooter.speed * 3.6));
-  if (actions.horn) toast('📢 BEEEP!');
+  if (actions.horn) { toast('📢 BEEEP!'); audio.horn(); }
+  audio.setEngine(Math.min(1, scooter.speed / 26), input.throttle > 0);
+  audio.setRain(monsoon.rain);
 
   minimapTick = (minimapTick + 1) % 3;
   if (minimapTick === 0) minimap.draw(scooter, traffic, cows, missions);
@@ -249,4 +261,5 @@ const startBtn = document.getElementById('startBtn');
 startBtn.addEventListener('click', () => {
   document.getElementById('center').classList.add('hidden');
   state.started = true;
+  audio.start();
 });
