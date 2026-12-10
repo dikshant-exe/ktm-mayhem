@@ -1,0 +1,167 @@
+import * as THREE from 'three';
+
+// Explosion pool: fireball point bursts + expanding shockwave ring + smoke.
+// Used for vehicle wrecks. Reuses a soft round sprite like fireworks.
+
+const fireTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255,255,235,1)');
+  g.addColorStop(0.4, 'rgba(255,170,60,0.9)');
+  g.addColorStop(1, 'rgba(200,60,20,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+
+const smokeTex2 = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  g.addColorStop(0, 'rgba(40,40,44,0.85)');
+  g.addColorStop(1, 'rgba(40,40,44,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+
+class Fireball {
+  constructor(scene, pos, scale = 1) {
+    const n = 40;
+    const positions = new Float32Array(n * 3);
+    const velocities = [];
+    for (let i = 0; i < n; i++) {
+      const dir = new THREE.Vector3(
+        Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5
+      ).normalize().multiplyScalar((3 + Math.random() * 7) * scale);
+      velocities.push(dir);
+      positions[i * 3] = pos.x;
+      positions[i * 3 + 1] = pos.y + 0.6;
+      positions[i * 3 + 2] = pos.z;
+    }
+    this.geo = new THREE.BufferGeometry();
+    this.geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.mat = new THREE.PointsMaterial({
+      size: 2.2 * scale, map: fireTex, transparent: true, depthWrite: false, opacity: 1,
+      blending: THREE.AdditiveBlending,
+    });
+    this.points = new THREE.Points(this.geo, this.mat);
+    scene.add(this.points);
+    this.velocities = velocities;
+    this.life = 0;
+    this.maxLife = 0.9;
+    this.scene = scene;
+  }
+
+  update(dt, billboard) {
+    this.life += dt;
+    const p = this.geo.attributes.position.array;
+    for (let i = 0; i < this.velocities.length; i++) {
+      p[i * 3] += this.velocities[i].x * dt;
+      p[i * 3 + 1] += this.velocities[i].y * dt;
+      p[i * 3 + 2] += this.velocities[i].z * dt;
+      this.velocities[i].multiplyScalar(1 - 2.2 * dt);
+    }
+    this.geo.attributes.position.needsUpdate = true;
+    this.mat.opacity = Math.max(0, 1 - this.life / this.maxLife);
+    this.points.quaternion.copy(billboard);
+    return this.life < this.maxLife;
+  }
+
+  dispose() {
+    this.scene.remove(this.points);
+    this.geo.dispose();
+    this.mat.dispose();
+  }
+}
+
+class ShockRing {
+  constructor(scene, pos) {
+    this.mesh = new THREE.Mesh(
+      new THREE.TorusGeometry(1, 0.28, 6, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffc060, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    this.mesh.rotation.x = -Math.PI / 2;
+    this.mesh.position.set(pos.x, 0.5, pos.z);
+    scene.add(this.mesh);
+    this.life = 0;
+    this.maxLife = 0.6;
+    this.scene = scene;
+  }
+
+  update(dt) {
+    this.life += dt;
+    const k = this.life / this.maxLife;
+    this.mesh.scale.setScalar(1 + k * 9);
+    this.mesh.material.opacity = 0.9 * (1 - k);
+    return this.life < this.maxLife;
+  }
+
+  dispose() {
+    this.scene.remove(this.mesh);
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
+
+class SmokePuff {
+  constructor(scene, pos, billboard) {
+    this.mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ map: smokeTex2, transparent: true, depthWrite: false, opacity: 0.8 })
+    );
+    this.mesh.position.set(pos.x + (Math.random() - 0.5) * 1.5, 1.5 + Math.random(), pos.z + (Math.random() - 0.5) * 1.5);
+    scene.add(this.mesh);
+    this.billboard = billboard;
+    this.life = 0;
+    this.maxLife = 1.8 + Math.random();
+    this.drift = new THREE.Vector3((Math.random() - 0.5) * 0.8, 1.6 + Math.random(), (Math.random() - 0.5) * 0.8);
+    this.scene = scene;
+  }
+
+  update(dt) {
+    this.life += dt;
+    const k = this.life / this.maxLife;
+    this.mesh.position.addScaledVector(this.drift, dt);
+    this.mesh.scale.setScalar(1.5 + k * 5);
+    this.mesh.material.opacity = 0.8 * (1 - k);
+    this.mesh.quaternion.copy(this.billboard());
+    return this.life < this.maxLife;
+  }
+
+  dispose() {
+    this.scene.remove(this.mesh);
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
+
+let cameraQuat = null;
+
+export class ExplosionPool {
+  constructor(scene) {
+    this.scene = scene;
+    this.active = [];
+  }
+
+  explode(pos, scale = 1) {
+    this.active.push(new Fireball(this.scene, pos, scale));
+    this.active.push(new ShockRing(this.scene, pos));
+    for (let i = 0; i < 4; i++) this.active.push(new SmokePuff(this.scene, pos, () => cameraQuat));
+  }
+
+  update(dt, cameraQuaternion) {
+    cameraQuat = cameraQuaternion;
+    for (let i = this.active.length - 1; i >= 0; i--) {
+      const e = this.active[i];
+      const billboard = cameraQuaternion || new THREE.Quaternion();
+      if (!e.update(dt, billboard)) {
+        e.dispose();
+        this.active.splice(i, 1);
+      }
+    }
+  }
+}

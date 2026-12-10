@@ -153,7 +153,8 @@ export class PoliceSystem {
     // Chase behaviour + busted check
     let closest = Infinity;
     let closestCruiser = null;
-    for (const c of this.cruisers) {
+    for (const c of [...this.cruisers]) {
+      if (c.wrecked) { this._retireCruiser(c); continue; }
       const d = this._chase(c, dt, playerPos, playerVehicle);
       if (d < closest) { closest = d; closestCruiser = c; }
     }

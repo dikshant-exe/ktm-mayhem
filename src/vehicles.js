@@ -283,6 +283,10 @@ export class Vehicle {
     this.stopTimer = 0;
     this.onDriftScore = null;
     this.onCrash = null;
+    this.health = 100;
+    this.wrecked = false;
+    this.onDamage = null;   // (vehicle, amount) when damaged but alive
+    this.onDestroy = null;  // (vehicle) when it blows up
 
     // AI lane state
     this.axis = 'z';
@@ -435,8 +439,16 @@ export class Vehicle {
     }
 
     const forwardSpeed = this.vel.dot(fwd);
-    let throttle = input.throttle;
+    let throttle = this.wrecked ? 0 : input.throttle;
     if (this.spinTimer > 0) throttle = 0;
+    if (this.wrecked) {
+      // Wrecks just roll to a stop
+      this.vel.multiplyScalar(Math.max(0, 1 - 3 * dt));
+      this.pos.addScaledVector(this.vel, dt);
+      this.speed = 0;
+      this.mesh.position.copy(this.pos);
+      return;
+    }
     if (throttle > 0) {
       const boost = this.drifting ? 1.15 : 1;
       this.vel.addScaledVector(fwd, spec.accel * boost * dt);
@@ -502,6 +514,33 @@ export class Vehicle {
     this.mesh.rotation.z = THREE.MathUtils.lerp(this.mesh.rotation.z, leanAmt, 1 - Math.pow(0.001, dt));
     for (const w of this.mesh.userData.wheels) w.rotation.x -= (fSpeed / 0.32) * dt;
     if (this.steer) this.steer.rotation.y = THREE.MathUtils.lerp(this.steer.rotation.y, -input.steer * 0.45, 1 - Math.pow(0.01, dt));
+  }
+
+  // ---------- damage ----------
+  takeDamage(n) {
+    if (this.wrecked) return false;
+    this.health = Math.max(0, this.health - n);
+    if (this.health <= 0) {
+      this._wreck();
+      return true; // destroyed
+    }
+    if (this.onDamage) this.onDamage(this, n);
+    return false;
+  }
+
+  _wreck() {
+    this.wrecked = true;
+    this.health = 0;
+    const wasPlayer = this.mode === 'player';
+    this.mode = 'parked';
+    this.vel.set(0, 0, 0);
+    this.speed = 0;
+    this.stopTimer = 3;
+    // Charcoal the husk (materials are per-vehicle instances)
+    const husk = new THREE.MeshToonMaterial({ color: 0x18181c });
+    this.mesh.traverse((o) => { if (o.isMesh) o.material = husk; });
+    if (wasPlayer && this.onForcedExit) this.onForcedExit(this);
+    if (this.onDestroy) this.onDestroy(this);
   }
 
   // Parked: just keep the mesh placed (mesh stays where it is; pos is truth)
@@ -584,14 +623,21 @@ export class VehicleSystem {
     this.lights = lights;
     this.smoke = smoke;
     this.playerVehicle = null;
+    this.onDestroy = null; // set by main.js
 
     const kinds = ['car', 'car', 'car', 'tempo', 'scooter', 'micro'];
     for (let i = 0; i < count; i++) {
-      const v = new Vehicle(kinds[i % kinds.length], 'ai');
-      scene.add(v.mesh);
-      this.vehicles.push(v);
+      this.add(new Vehicle(kinds[i % kinds.length], 'ai'));
     }
     this._spawnParked(parked);
+  }
+
+  // Register a vehicle (traffic, parked, or police) so everyone shares the
+  // same destruction hooks.
+  add(v) {
+    v.onDestroy = (veh) => { if (this.onDestroy) this.onDestroy(veh); };
+    this.vehicles.push(v);
+    return v;
   }
 
   _spawnParked(n) {
@@ -607,8 +653,7 @@ export class VehicleSystem {
       const off = line + side * (ROAD_HALF + 1.6);
       if (vertical) v.parkAt(new THREE.Vector3(off, 0, along), side * (Math.random() < 0.5 ? 0 : Math.PI));
       else v.parkAt(new THREE.Vector3(along, 0, off), side > 0 ? Math.PI / 2 : -Math.PI / 2);
-      this.scene.add(v.mesh);
-      this.vehicles.push(v);
+      this.add(v);
     }
   }
 

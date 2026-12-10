@@ -16,6 +16,7 @@ import { TrafficLights } from './lights.js';
 import { PoliceSystem } from './police.js';
 import { Sky } from './sky.js';
 import { Peds } from './peds.js';
+import { ExplosionPool } from './explosions.js';
 
 // ---------- Renderer / scene ----------
 const isCoarse = matchMedia('(pointer: coarse)').matches;
@@ -64,8 +65,33 @@ const city = buildCity(scene);
 const trafficLights = new TrafficLights(scene);
 const smoke = new SmokePool(scene);
 const vehicles = new VehicleSystem(scene, { count: 22, parked: 12, lights: trafficLights, smoke });
+const explosions = new ExplosionPool(scene);
 const cows = new Cows(scene, city.obstacles, 9);
 const peds = new Peds(scene, city.obstacles, 16, 6);
+
+// ---------- Destruction ----------
+let boomCd = 0;
+vehicles.onDestroy = (v) => {
+  explosions.explode(v.pos, v.kind === 'micro' ? 1.4 : 1);
+  audio.explosion();
+  shake = Math.max(shake, 0.6);
+  peds.scare(v.pos, 22);
+  for (const c of cows.cows) if (c.pos.distanceTo(v.pos) < 18) c.startle();
+  // Splash damage: chain reactions!
+  for (const o of vehicles.vehicles) {
+    if (o !== v && !o.wrecked && o.pos.distanceTo(v.pos) < 8) o.takeDamage(50);
+  }
+  if (state.vehicle === v) return; // forced exit handled by onForcedExit
+  if (v.kind === 'police') {
+    police.addCrime(2);
+    addScore(150);
+    toast('🚓 Cruiser down! +150');
+  } else {
+    police.addCrime(1);
+    addScore(60);
+    toast('💥 Wrecked! +60');
+  }
+};
 
 // ---------- Player (Kaju) + his scooter ----------
 const startScooter = new Vehicle('scooter', 'parked');
@@ -130,6 +156,12 @@ function enterVehicle(v) {
   v.mesh.add(headlightLight);
   el.vehicleName.textContent = v.spec.label;
   el.speedo.style.display = 'block';
+  v.onForcedExit = () => {
+    exitVehicle();
+    player.applyImpact(new THREE.Vector3((Math.random() - 0.5) * 4, 0, (Math.random() - 0.5) * 4));
+    shake = Math.max(shake, 0.8);
+    toast('💥 BAIL OUT!');
+  };
   toast(`${emojiFor(v.kind)} ${v.spec.label}`);
 }
 
@@ -138,6 +170,7 @@ function exitVehicle() {
   v.mode = 'parked';
   v.onDriftScore = null;
   v.onCrash = null;
+  v.onForcedExit = null;
   // Hop out on the left side (right-hand drive country!)
   const right = new THREE.Vector3(Math.cos(v.heading), 0, -Math.sin(v.heading));
   player.placeAt(v.pos.clone().addScaledVector(right, -(v.mesh.userData.radius + 1.2)), v.heading);
@@ -294,6 +327,7 @@ const _rainSky = new THREE.Color(0x5d6e80);
 
 let minimapTick = 0;
 let loopErrLogged = 0;
+let smokeCd = 0;
 function tick() {
   try {
     step();
@@ -326,7 +360,10 @@ function step() {
       if (hit) {
         const vn = v.vel.dot(hit);
         if (vn < 0) v.vel.addScaledVector(hit, -vn);
-        if (v.crashCd <= 0) v.applyImpact(hit.clone().multiplyScalar(2.5), 0.4);
+        if (v.crashCd <= 0) {
+          v.applyImpact(hit.clone().multiplyScalar(2.5), 0.4);
+          if (v.speed > 10) v.takeDamage(v.speed * 0.5);
+        }
       }
       v.pos.x = THREE.MathUtils.clamp(v.pos.x, -WORLD.half, WORLD.half);
       v.pos.z = THREE.MathUtils.clamp(v.pos.z, -WORLD.half, WORLD.half);
@@ -349,6 +386,10 @@ function step() {
         addScore(-120);
         toast(isCop ? '🚓 Rammed the police!' : '🚗 Crash! -120');
         police.addCrime(isCop ? 1.2 : 0.6);
+        // Both sides take damage from the impact
+        const mySpeed = state.vehicle.speed;
+        tv.vehicle.takeDamage(8 + mySpeed * 0.8);
+        state.vehicle.takeDamage(mySpeed * 0.5);
       } else {
         player.applyImpact(tv.normal.clone().multiplyScalar(3));
         addScore(-30);
@@ -421,6 +462,17 @@ function step() {
       }
     }
     headlightLight.intensity = dayNight.nightFactor * 2.2;
+
+    // Damaged vehicle smoke trail
+    boomCd = Math.max(0, boomCd - dt);
+    if (state.driving && state.vehicle.health < 55 && !state.vehicle.wrecked) {
+      smokeCd -= dt;
+      if (smokeCd <= 0) {
+        smokeCd = state.vehicle.health < 25 ? 0.06 : 0.18;
+        smoke.emit(_tmp.set(state.vehicle.pos.x, state.vehicle.pos.y + 0.8, state.vehicle.pos.z), null);
+      }
+    }
+    explosions.update(dt, camera.quaternion);
 
     // Shadow camera + sky follow the focus
     sun.position.set(f.pos.x + dayNight.sunOffset.x, dayNight.sunOffset.y, f.pos.z + dayNight.sunOffset.z);
