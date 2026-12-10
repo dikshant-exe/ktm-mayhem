@@ -15,6 +15,7 @@ import { TempoSwarm } from './swarm.js';
 import { TrafficLights } from './lights.js';
 import { PoliceSystem } from './police.js';
 import { Sky } from './sky.js';
+import { Peds } from './peds.js';
 
 // ---------- Renderer / scene ----------
 const isCoarse = matchMedia('(pointer: coarse)').matches;
@@ -64,6 +65,7 @@ const trafficLights = new TrafficLights(scene);
 const smoke = new SmokePool(scene);
 const vehicles = new VehicleSystem(scene, { count: 22, parked: 12, lights: trafficLights, smoke });
 const cows = new Cows(scene, city.obstacles, 9);
+const peds = new Peds(scene, city.obstacles, 16, 6);
 
 // ---------- Player (Kaju) + his scooter ----------
 const startScooter = new Vehicle('scooter', 'parked');
@@ -384,6 +386,18 @@ function step() {
     }
 
     const pd = police.update(dt, f.pos, state.driving ? state.vehicle : null);
+    peds.update(dt, clock.elapsedTime, f.pos, state.driving ? state.vehicle.speed : 0);
+    const bumped = peds.collidePlayer(f.pos, state.driving ? state.vehicle.mesh.userData.radius * 0.75 : 0.5);
+    if (bumped && bumped.hitCd === 1.2) {
+      if (state.driving) {
+        addScore(-40);
+        police.addCrime(0.2);
+        toast('🙅 Aiyo! Watch where you drive! -40');
+        audio.bell();
+      } else {
+        toast('🙏 Sorry, dai!');
+      }
+    }
 
     chaiStop.update(dt, f.pos, f, clock.elapsedTime);
     missions.update(dt, f.pos, clock.elapsedTime);
@@ -430,6 +444,7 @@ function step() {
       for (const c of cows.cows) {
         if (c.pos.distanceTo(pos) < radius * 0.6) c.startle();
       }
+      peds.scare(pos, radius);
     });
     elMission.panel.style.display = missions.state === 'idle' ? 'none' : 'block';
     if (missions.state !== 'idle') {
@@ -440,7 +455,12 @@ function step() {
     updateCamera(dt);
 
     if (state.driving) el.speedNum.textContent = String(Math.round(state.vehicle.speed * 3.6));
-    if (actions.horn) { toast('📢 BEEEP!'); audio.horn(); }
+    if (actions.horn) {
+      toast('📢 BEEEP!');
+      audio.horn();
+      peds.scare(f.pos, 14);
+      for (const c of cows.cows) if (c.pos.distanceTo(f.pos) < 14) c.startle();
+    }
     audio.setEngine(
       state.driving ? Math.min(1, state.vehicle.speed / state.vehicle.spec.maxSpeed) : 0,
       state.driving && input.throttle > 0
@@ -467,7 +487,7 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input };
+window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds };
 
 // Cheat: spawn a rideable vehicle for tests
 window.__giveCar = () => {
