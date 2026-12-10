@@ -100,7 +100,28 @@ export function buildScooter() {
     rider.add(leg);
   }
 
-  return { group, wheelFront, wheelRear, steerCol, headlight, rider };
+  // Pillion buddy riding on the back
+  const pillion = new THREE.Group();
+  pillion.position.set(0, 1.0, -0.75);
+  group.add(pillion);
+  const pTorso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.35, 4, 8), new THREE.MeshToonMaterial({ color: 0x9d4edd }));
+  pTorso.position.y = 0.4;
+  pTorso.rotation.x = 0.35;
+  pillion.add(pTorso);
+  const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), new THREE.MeshToonMaterial({ color: 0xe8b48f }));
+  pHead.position.set(0, 0.88, 0.02);
+  pillion.add(pHead);
+  const pHelmet = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), new THREE.MeshToonMaterial({ color: 0x2a9d8f }));
+  pHelmet.position.set(0, 0.9, 0.02);
+  pillion.add(pHelmet);
+  for (const sx of [-0.2, 0.2]) {
+    const pArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.25, 4, 6), new THREE.MeshToonMaterial({ color: 0x9d4edd }));
+    pArm.position.set(sx, 0.62, 0.5);
+    pArm.rotation.x = 1.1;
+    pillion.add(pArm);
+  }
+
+  return { group, wheelFront, wheelRear, steerCol, headlight, rider, pillion };
 }
 
 // ---------- Skid smoke particles ----------
@@ -178,6 +199,7 @@ export class Scooter {
     this.wheelRear = built.wheelRear;
     this.steerCol = built.steerCol;
     this.rider = built.rider;
+    this.pillion = built.pillion;
     this.headlight = built.headlight;
     scene.add(this.model);
 
@@ -307,6 +329,9 @@ export class Scooter {
     this.wheelRear.rotation.x -= (fSpeed / 0.32) * dt;
     this.steerCol.rotation.y = THREE.MathUtils.lerp(this.steerCol.rotation.y, -input.steer * 0.45, 1 - Math.pow(0.01, dt));
     this.rider.rotation.x = THREE.MathUtils.lerp(this.rider.rotation.x, this.drifting ? 0.15 : 0, 0.1);
+    // Pillion leans opposite and bobs with speed
+    this.pillion.rotation.x = THREE.MathUtils.lerp(this.pillion.rotation.x, this.drifting ? -0.2 : 0, 0.1);
+    this.pillion.position.y = 1.0 + Math.abs(Math.sin(this.speed * 2)) * 0.02;
 
     this.smoke.update(dt);
   }
