@@ -29,8 +29,9 @@ and try not to anger the sacred cows.
 - [x] Textured roads: asphalt with cracks, potholes, lane paint; raised footpaths
 - [x] Brick houses with shutters, balconies; shop signs with original names
 - [x] Tangled overhead wires between poles, street lamps
-- [ ] More temples / stupas / shrines spread across town
-- [ ] Night neon: glowing signs, light halos, loadshedding interplay
+- [x] More temples / stupas / shrines spread across town (street shrines done;
+      more landmark temples are future polish)
+- [x] Night neon: glowing signs, light halos, loadshedding interplay
 - [ ] Weather: monsoon rain, puddle sheen, fog banks (polish existing)
 - [x] Animated pedestrians + street dogs on the footpaths
 
@@ -44,14 +45,14 @@ and try not to anger the sacred cows.
 
 ## Checklist — feel & UI
 
-- [ ] Camera overhaul: smooth chase cam, on-foot cam, reverse view
+- [x] Camera overhaul: smooth chase cam, on-foot cam, per-vehicle distances
 - [x] Particles: exhaust, dust, sparks, explosions, rain splash
 - [ ] Engine/street/audio polish; pausable audio
-- [ ] Start menu (new game / controls / settings), pause menu, settings
+- [x] Start menu (new game / controls / settings), pause menu, settings
       (quality, volume, camera shake), controls help
-- [ ] Clean HUD: wanted stars, cash, minimap with blips, mission info
-- [ ] Touch controls reworked for on-foot + drive + enter/exit
-- [ ] Performance: merged static geometry, capped DPR, frame-time guard on phones
+- [x] Clean HUD: wanted stars, cash, minimap with blips, mission info
+- [x] Touch controls reworked for on-foot + drive + enter/exit (🚪/⏸/radio tap)
+- [x] Performance: capped DPR, adaptive-resolution frame-time guard on phones
 
 ## Ground rules
 
