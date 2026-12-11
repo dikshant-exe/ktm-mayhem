@@ -22,9 +22,19 @@ Replace all primitive shapes with real CC0 GLTF models + textures
   car kit GLBs. Pipeline: prune clips -> decimate keyframes -> quantize
   (tools documented in CREDITS.md); total payload 9MB -> ~5.5MB.
 
-## Phase 2 — One gorgeous district first
+## Phase 2 — One gorgeous district first (DONE)
 Dense Thamel-like area: narrow streets, buildings wall-to-wall, shopfronts, signs,
 wires, crowds, a temple square. No empty grass.
+- [x] Buildings rebuilt wall-to-wall on the street line (was 8m grass setback),
+      corner-to-corner lot rows, per-lot story counts and paint tints, kit
+      colormap facades with ACES tone mapping.
+- [x] Shopfront signboards (street + hanging) with legible text, day and night.
+- [x] Street life: market stalls on Thamel footpaths, crowds weighted to central
+      roads, prayer-flag banners across streets, real Quaternius trees
+      (instanced), paved plaza + stupa with prayer-flag garland.
+- [x] Marker beams (missions/story/races) redone as fading additive cylinders —
+      fixed pickup marker stuck at world origin.
+- Known leftovers carried into Phase 3: night scene too dark, mountains flat.
 
 ## Phase 3 — Look
 Warm lighting, soft shadows, ambient occlusion, bloom, color grading, haze,

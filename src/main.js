@@ -514,8 +514,17 @@ let smokeCd = 0;
 // back up when there's headroom.
 let frameAvg = 16;
 let dprScale = 1;
-function adaptPerf(frameMs) {
+let bootGrace = 3; // seconds before auto-quality is allowed to kick in
+
+function adaptPerf(frameMs, dt) {
   frameAvg = frameAvg * 0.95 + frameMs * 0.05;
+  // Startup churn (asset warm-up, shader compile) shouldn't downgrade quality;
+  // it also caused stale-frame artifacts in early screenshots.
+  if (bootGrace > 0) {
+    bootGrace -= dt;
+    frameAvg = 16;
+    return;
+  }
   const cap = Math.min(window.devicePixelRatio, isCoarse ? 1.5 : 2);
   if (frameAvg > 24 && dprScale > 0.7) {
     dprScale = Math.max(0.7, dprScale - 0.1);
@@ -529,19 +538,20 @@ function adaptPerf(frameMs) {
 }
 function tick() {
   const t0 = performance.now();
+  let dt = 0;
   try {
-    if (!paused) step();
+    dt = Math.min(clock.getDelta(), 0.05);
+    if (!paused) step(dt);
   } catch (err) {
     if (loopErrLogged < 3) { console.error('tick error:', err); loopErrLogged++; }
   }
-  adaptPerf(performance.now() - t0);
+  adaptPerf(performance.now() - t0, dt);
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
 
-function step() {
+function step(dt) {
   {
-    const dt = Math.min(clock.getDelta(), 0.05);
     const actions = input.update();
     // Enter / exit vehicles
     if (actions.enter) {
@@ -571,6 +581,15 @@ function step() {
     } else {
       player.update(dt, input, { x: WORLD.half, z: WORLD.half });
       collideCircle(player.pos, 0.5, city.obstacles);
+      // On-foot headlight follows the player (a light parked at the origin
+      // blasted random facade pieces with a 60-intensity beam at night)
+      headlightLight.position.set(player.pos.x, 1.3, player.pos.z);
+      headlightLight.target.position.set(
+        player.pos.x + Math.sin(player.heading ?? 0) * 10,
+        0,
+        player.pos.z + Math.cos(player.heading ?? 0) * 10
+      );
+      headGlow.position.set(player.pos.x, 1.1, player.pos.z);
     }
 
     trafficLights.update(dt);

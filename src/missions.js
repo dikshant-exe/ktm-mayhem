@@ -52,11 +52,13 @@ function buildMarker(color) {
   );
   beam.position.y = 3.6;
   g.add(beam);
+  // Spinning diamond reads as "gameplay marker" — a plain cube read as a
+  // mystery box glued to the skyline.
   const icon = new THREE.Mesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshToonMaterial({ color, emissive: color, emissiveIntensity: 0.35 })
+    new THREE.OctahedronGeometry(0.5),
+    new THREE.MeshToonMaterial({ color, emissive: color, emissiveIntensity: 0.9 })
   );
-  icon.position.y = 3;
+  icon.position.y = 2.6;
   g.add(icon);
   g.userData.icon = icon;
   g.userData.beam = beam;
@@ -102,6 +104,9 @@ export class Missions {
     const limit = 35;
     this.timeLimit = limit;
     this.timer = limit;
+    // Without this the marker group sits at the world origin forever and the
+    // player never sees where the parcel actually is
+    this.pickup.position.set(this.pickupPos.x, 0, this.pickupPos.z);
     this.pickup.visible = true;
     this.dropoff.visible = false;
     this.arrow.visible = true;
@@ -118,7 +123,7 @@ export class Missions {
     for (const m of [this.pickup, this.dropoff]) {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = time * 2;
-      m.userData.icon.position.y = 3 + Math.sin(time * 3) * 0.3;
+      m.userData.icon.position.y = 2.6 + Math.sin(time * 3) * 0.25;
       // Fade the beam with distance so it never reads as a solid pasted block
       const d = m.position.distanceTo(playerPos);
       m.userData.beam.material.opacity = 0.35 * THREE.MathUtils.clamp(1.15 - d / 90, 0.25, 1);

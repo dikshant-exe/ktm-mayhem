@@ -23,7 +23,7 @@ await page.evaluate(([px, pz, h]) => {
   const g = window.__game;
   g.player.placeAt({ x: px, y: 0, z: pz }, h);
 }, [parseFloat(x), parseFloat(z), parseFloat(heading)]);
-await page.waitForTimeout(900);
+await page.waitForTimeout(2500); // past the boot grace period — early frames can be stale
 await page.screenshot({ path: `shots/${out}.png` });
 console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
 await browser.close(); server.kill(); process.exit(0);

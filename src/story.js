@@ -24,6 +24,22 @@ function pointNearRoad(px, pz, off = ROAD_HALF + 3) {
   return best;
 }
 
+// Shared vertical-fade texture so marker beams glow instead of reading as
+// flat pasted rectangles at distance.
+let beamAlpha = null;
+function beamAlphaTexture() {
+  const c = document.createElement('canvas');
+  c.width = 2; c.height = 64;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,1)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 2, 64);
+  return new THREE.CanvasTexture(c);
+}
+
 function marker(color) {
   const g = new THREE.Group();
   const ring = new THREE.Mesh(
@@ -33,19 +49,24 @@ function marker(color) {
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.3;
   g.add(ring);
+  if (!beamAlpha) beamAlpha = beamAlphaTexture();
   const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.2, 2.2, 7, 18, 1, true),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+    new THREE.CylinderGeometry(1.5, 1.9, 6.5, 18, 1, true),
+    new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0.3, alphaMap: beamAlpha,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false,
+    })
   );
-  beam.position.y = 3.8;
+  beam.position.y = 3.6;
   g.add(beam);
   const icon = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.8),
-    new THREE.MeshToonMaterial({ color, emissive: color, emissiveIntensity: 0.4 })
+    new THREE.OctahedronGeometry(0.5),
+    new THREE.MeshToonMaterial({ color, emissive: color, emissiveIntensity: 0.9 })
   );
-  icon.position.y = 3;
+  icon.position.y = 2.6;
   g.add(icon);
   g.userData.icon = icon;
+  g.userData.beam = beam;
   return g;
 }
 
@@ -232,11 +253,12 @@ export class Story {
 
   update(dt, pos, { driving, vehicleKmh, stars }) {
     this._time += dt;
-    // marker bob
+    // marker bob + distance-faded beam
     for (const m of [this.markerGiver, this.markerGoal]) {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = this._time * 2.2;
-      m.userData.icon.position.y = 3 + Math.sin(this._time * 3) * 0.3;
+      m.userData.icon.position.y = 2.6 + Math.sin(this._time * 3) * 0.25;
+      m.userData.beam.material.opacity = 0.3 * THREE.MathUtils.clamp(1.15 - m.position.distanceTo(pos) / 90, 0.25, 1);
     }
 
     if (this.state === 'to-giver') {

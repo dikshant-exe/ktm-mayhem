@@ -7,6 +7,24 @@ import { Vehicle, steerVehicle } from './vehicles.js';
 const CP_RADIUS = 6;
 const PRIZE = 500;
 
+// Vertical fade so the checkpoint beam glows instead of reading as a flat
+// pasted cylinder.
+let cpAlpha = null;
+function cpBeamAlpha() {
+  if (cpAlpha) return cpAlpha;
+  const c = document.createElement('canvas');
+  c.width = 2; c.height = 64;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,1)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 2, 64);
+  cpAlpha = new THREE.CanvasTexture(c);
+  return cpAlpha;
+}
+
 // Circuit: clockwise-ish loop around town on the road grid
 const CIRCUIT = [
   new THREE.Vector3(-46, 0, -30),
@@ -54,8 +72,12 @@ export class Races {
     ring.position.y = 0.3;
     this.cpMarker.add(ring);
     const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(CP_RADIUS * 0.85, CP_RADIUS * 0.85, 9, 18, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x69f0ae, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.CylinderGeometry(CP_RADIUS * 0.7, CP_RADIUS * 0.85, 9, 18, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x69f0ae, transparent: true, opacity: 0.22,
+        alphaMap: cpBeamAlpha(), blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide, depthWrite: false,
+      })
     );
     beam.position.y = 4.5;
     this.cpMarker.add(beam);

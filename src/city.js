@@ -320,8 +320,10 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
 
   // Normalize a baked geometry: world-space, non-indexed, uniform attributes.
   // tint (if given) is multiplied into vertex colors so whole lots can be
-  // "painted" while sharing one textured material.
-  const normalizeGeo = (geoIn, matrix, tint = null) => {
+  // "painted" while sharing one textured material. desat collapses vertex
+  // colors to luminance — untextured kit pieces (window glass, inserts) carry
+  // saturated tints that blow out to neon squares under direct sun.
+  const normalizeGeo = (geoIn, matrix, tint = null, desat = false) => {
     let geo = geoIn.clone().applyMatrix4(matrix);
     if (geo.index) geo = geo.toNonIndexed();
     for (const attr of Object.keys(geo.attributes)) {
@@ -339,10 +341,18 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
       const white = new Float32Array(geo.attributes.position.count * 3).fill(1);
       geo.setAttribute('color', new THREE.BufferAttribute(white, 3));
     }
-    if (tint) {
+    if (tint || desat) {
       const c = geo.attributes.color;
       for (let k = 0; k < c.count; k++) {
-        c.setXYZ(k, c.getX(k) * tint.r, c.getY(k) * tint.g, c.getZ(k) * tint.b);
+        let r = c.getX(k), g = c.getY(k), b = c.getZ(k);
+        if (desat) {
+          const l = Math.min(0.62, 0.3 * r + 0.59 * g + 0.11 * b);
+          r = g = b = l;
+        }
+        if (tint) {
+          r *= tint.r; g *= tint.g; b *= tint.b;
+        }
+        c.setXYZ(k, r, g, b);
       }
     }
     geo.morphAttributes = {};
@@ -375,19 +385,19 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
         // 1:1 onto non-indexed vertex positions whether it was indexed or not.
         const srcNonIdx = geo.index ? geo.toNonIndexed() : geo;
         for (const g of geo.groups) {
-          const s = normalizeGeo(sliceRange(srcNonIdx, g.start, g.count), m, tint);
           const mat = mats[Math.min(g.materialIndex, mats.length - 1)];
+          const s = normalizeGeo(sliceRange(srcNonIdx, g.start, g.count), m, mat.map ? tint : tint, !mat.map);
           ensureBucket(bucketKeyForMat(mat), () => mat.map
             ? texBucket.mat
-            : new THREE.MeshStandardMaterial({ color: mat.color.clone(), vertexColors: true, roughness: 0.95 }))
+            : new THREE.MeshStandardMaterial({ color: mat.color.clone().multiplyScalar(0.55), vertexColors: true, roughness: 0.95 }))
             .geos.push(s);
         }
       } else {
         const key = bucketKeyForMat(mats[0]);
         ensureBucket(key, () => mats[0].map
           ? texBucket.mat
-          : new THREE.MeshStandardMaterial({ color: mats[0].color.clone(), vertexColors: true, roughness: 0.95 }))
-          .geos.push(normalizeGeo(geo, m, tint));
+          : new THREE.MeshStandardMaterial({ color: mats[0].color.clone().multiplyScalar(0.55), vertexColors: true, roughness: 0.95 }))
+          .geos.push(normalizeGeo(geo, m, tint, !mats[0].map));
       }
     });
   };
@@ -456,7 +466,8 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
       if (rng() < 0.7) {
         const [name, color] = SHOP_NAMES[Math.floor(rng() * SHOP_NAMES.length)];
         const sMat = new THREE.MeshBasicMaterial({ map: makeSignTexture(name, color), side: THREE.DoubleSide });
-        sMat.userData.base = color;
+        // neonMats loop calls setHex(base) — it needs a number, not a CSS string
+        sMat.userData.base = new THREE.Color(color).getHex();
         neonMats.push(sMat);
         const flat = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.85, 0.9), sMat);
         const out = side.latSign * 0.1;
@@ -770,11 +781,40 @@ export function buildCity(scene) {
   spire.position.set(plaza, 6.5, plaza);
   spire.castShadow = true;
   cityGroup.add(spire);
-  // Prayer-flag ring
-  const flagMat = new THREE.MeshBasicMaterial({ color: 0xd62828, side: THREE.DoubleSide });
-  const flags = new THREE.Mesh(new THREE.ConeGeometry(6.5, 1.4, 16, 1, true), flagMat);
-  flags.position.set(plaza, 4.6, plaza);
-  cityGroup.add(flags);
+  // Prayer-flag garland strung from the harmika out to the dome edge
+  {
+    const garlandColors = [0xb93a3a, 0xd9d5cb, 0x3f8552, 0xc99e32, 0x35608f];
+    const gMats = garlandColors.map((c) => new THREE.MeshLambertMaterial({
+      color: c, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.22,
+    }));
+    const lineMat2 = new THREE.LineBasicMaterial({ color: 0x2a2a30 });
+    const gGeo = new THREE.PlaneGeometry(0.55, 0.42);
+    const top = new THREE.Vector3(plaza, 5.2, plaza);
+    const ringPts = 16;
+    for (let i = 0; i < ringPts; i++) {
+      const a0 = (i / ringPts) * Math.PI * 2;
+      const a1 = ((i + 1) / ringPts) * Math.PI * 2;
+      const bot = new THREE.Vector3(plaza + Math.cos((a0 + a1) / 2) * 5.6, 1.1, plaza + Math.sin((a0 + a1) / 2) * 5.6);
+      const pts = [];
+      const n = 6;
+      for (let s = 0; s <= n; s++) {
+        const t = s / n;
+        pts.push(new THREE.Vector3(
+          top.x + (bot.x - top.x) * t,
+          top.y + (bot.y - top.y) * t - 0.35 * Math.sin(Math.PI * t),
+          top.z + (bot.z - top.z) * t
+        ));
+      }
+      cityGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat2));
+      for (let f = 0; f < 4; f++) {
+        const p = pts[Math.round(((f + 0.5) / 4) * n)];
+        const flag = new THREE.Mesh(gGeo, gMats[(i + f) % gMats.length]);
+        flag.position.set(p.x, p.y - 0.23, p.z);
+        flag.rotation.y = -((a0 + a1) / 2) + Math.PI / 2;
+        cityGroup.add(flag);
+      }
+    }
+  }
   obstacles.push({ x: plaza, z: plaza, hw: stupaBase, hz: stupaBase });
 
   // Paved temple-square slab under the whole plaza block (no grass lawn)
@@ -790,8 +830,13 @@ export function buildCity(scene) {
 
   // --- Prayer-flag banners strung across the Thamel streets ---
   {
-    const FLAG_COLORS = [0x3b6ea5, 0xf2f2f2, 0xd64545, 0x4a9b5e, 0xe8b23a];
-    const flagMats = FLAG_COLORS.map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+    // Weathered cloth tones, lit by scene lights (unlit flags read as pasted
+    // confetti in daylight and glow like beacons at night) with a faint
+    // self-glow so they still read after dark.
+    const FLAG_COLORS = [0x35608f, 0xd9d5cb, 0xb93a3a, 0x3f8552, 0xc99e32];
+    const flagMats = FLAG_COLORS.map((c) => new THREE.MeshLambertMaterial({
+      color: c, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.22,
+    }));
     const lineMat = new THREE.LineBasicMaterial({ color: 0x2a2a30 });
     const flagGeo = new THREE.PlaneGeometry(0.5, 0.38);
     const spans = [];

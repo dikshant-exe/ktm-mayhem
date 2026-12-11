@@ -13,6 +13,7 @@ await page.waitForTimeout(300);
 await page.evaluate(() => {
   const g = window.__game;
   g.player.placeAt({ x: 2, y: 0, z: 2 }, 1.6);
+  g.renderer.setPixelRatio = () => {}; // freeze resolution
 });
 await page.waitForTimeout(900);
 const out = await page.evaluate(() => {
@@ -25,9 +26,7 @@ const out = await page.evaluate(() => {
     if (o.isInstancedMesh || o.isSkinnedMesh) return;
     if (!o.isMesh && !o.isSprite) return;
     const m = Array.isArray(o.material) ? o.material[0] : o.material;
-    if (!m || m.transparent) return;
-    if (m.map) return; // textured things render as textured, skip
-    let dims;
+            let dims;
     if (o.isSprite) { dims = [o.scale.x, o.scale.y, 0.1]; }
     else {
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
