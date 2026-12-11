@@ -61,7 +61,7 @@ function marker(color) {
   g.add(beam);
   const icon = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.5),
-    new THREE.MeshToonMaterial({ color, emissive: color, emissiveIntensity: 0.9 })
+    new THREE.MeshToonMaterial({ color, emissive: color, emissiveIntensity: 1.5 })
   );
   icon.position.y = 2.6;
   g.add(icon);

@@ -27,6 +27,7 @@ import { Races } from './races.js';
 import { Stunts } from './stunts.js';
 import { StreetMarket } from './market.js';
 import { Settings } from './settings.js';
+import { createPost } from './post.js';
 
 // ---------- Renderer / scene ----------
 const isCoarse = matchMedia('(pointer: coarse)').matches;
@@ -47,6 +48,10 @@ scene.background = new THREE.Color(0x87c5eb);
 scene.fog = new THREE.Fog(0x87c5eb, 60, 320);
 
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 900);
+
+// Post: GTAO + bloom + color grade + tonemapped output (see post.js)
+const post = createPost(renderer, scene, camera, { coarse: isCoarse });
+post.setPixelRatio(renderer.getPixelRatio());
 
 const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x8a7a5a, 1.0);
 scene.add(hemi);
@@ -529,10 +534,12 @@ function adaptPerf(frameMs, dt) {
   if (frameAvg > 24 && dprScale > 0.7) {
     dprScale = Math.max(0.7, dprScale - 0.1);
     renderer.setPixelRatio(cap * dprScale);
+    post.setPixelRatio(cap * dprScale);
     frameAvg = 16;
   } else if (frameAvg < 13 && dprScale < 1) {
     dprScale = Math.min(1, dprScale + 0.05);
     renderer.setPixelRatio(cap * dprScale);
+    post.setPixelRatio(cap * dprScale);
     frameAvg = 16;
   }
 }
@@ -546,7 +553,7 @@ function tick() {
     if (loopErrLogged < 3) { console.error('tick error:', err); loopErrLogged++; }
   }
   adaptPerf(performance.now() - t0, dt);
-  renderer.render(scene, camera);
+  post.composer.render();
   requestAnimationFrame(tick);
 }
 
@@ -702,11 +709,12 @@ function step(dt) {
         if (v.headlight) v.headlight.emissiveIntensity = v.wrecked ? 0 : 0.4 + night * 1.8;
       }
     }
-    // Neon fades in at night; loadshedding browns it out
+    // Neon fades in at night; loadshedding browns it out. Past 1.0 the color
+    // enters HDR range and the bloom pass makes signs/lamps glow.
     {
       const glow = dayNight.nightFactor * (dayNight.loadshedding ? 0.15 : 1);
       for (const m of city.neonMats) {
-        m.color.setHex(m.userData.base).multiplyScalar(0.35 + glow * 0.65);
+        m.color.setHex(m.userData.base).multiplyScalar(0.35 + glow * 1.35);
       }
       // Street-lamp light pools glow with the night, die in power cuts
       if (city.lampPoolMat) city.lampPoolMat.opacity = glow * 0.75;
@@ -785,6 +793,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  post.setSize(window.innerWidth, window.innerHeight);
 });
 
 // ---------- Menus / pause ----------
@@ -857,7 +866,7 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, scene, camera, renderer };
+window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, scene, camera, renderer, dayNight, post };
 
 // Cheat: spawn a rideable vehicle for tests
 window.__giveCar = () => {

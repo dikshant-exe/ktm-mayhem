@@ -56,7 +56,7 @@ export class Races {
     // Start ring
     this.ring = new THREE.Mesh(
       new THREE.TorusGeometry(3, 0.3, 8, 28),
-      new THREE.MeshToonMaterial({ color: 0xffd94d, emissive: 0xffd94d, emissiveIntensity: 0.6 })
+      new THREE.MeshToonMaterial({ color: 0xffd94d, emissive: 0xffd94d, emissiveIntensity: 1.3 })
     );
     this.ring.rotation.x = Math.PI / 2;
     this.ring.position.set(START.x, 0.3, START.z);
@@ -66,7 +66,7 @@ export class Races {
     this.cpMarker = new THREE.Group();
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(CP_RADIUS, 0.35, 8, 28),
-      new THREE.MeshToonMaterial({ color: 0x69f0ae, emissive: 0x69f0ae, emissiveIntensity: 0.7 })
+      new THREE.MeshToonMaterial({ color: 0x69f0ae, emissive: 0x69f0ae, emissiveIntensity: 1.3 })
     );
     ring.rotation.x = Math.PI / 2;
     ring.position.y = 0.3;
