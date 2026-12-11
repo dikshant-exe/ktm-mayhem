@@ -36,6 +36,10 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarse ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Filmic tone mapping — without it the strong sun+hemi clip pale facades to white
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -74,7 +78,7 @@ const sky = new Sky(scene);
 const WORLD = { half: WORLD_HALF };
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(WORLD.half * 2 + 40, WORLD.half * 2 + 40),
-  new THREE.MeshToonMaterial({ color: 0x9fb286 })
+  new THREE.MeshToonMaterial({ color: 0x8f8874 })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
@@ -834,7 +838,7 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts };
+window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, scene, camera, renderer };
 
 // Cheat: spawn a rideable vehicle for tests
 window.__giveCar = () => {
