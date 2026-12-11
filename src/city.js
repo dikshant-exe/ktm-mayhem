@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+import { Assets } from './assets.js';
 
 // City layout: square grid of roads. Roads every SPACING units, centered on 0.
 export const SPACING = 46;
@@ -217,6 +219,222 @@ const buildingMats = [];
 // Emissive neon materials — dialed up at night, dimmed by loadshedding.
 const neonMats = [];
 
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- Thamel district: dense wall-to-wall shop lots ----------
+// Built from the Downtown City Megakit modules (2m wide, 3m story height).
+// Each lot is a stack: metal shopfront ground floor, brick stories with
+// window modules, trim band on top, AC units and water tanks on the roof.
+// All module geometry of a block is merged per material (few draw calls).
+
+const KIT_STORY = 3;      // module story height
+const KIT_W = 2;          // module width
+const LOT_DEPTH = 8;      // building depth from the street edge
+
+// One ground-floor + N stories for a lot of `mods` modules wide.
+// Returns { parts: [{name, x, y, z, rotY}], height }
+function planLot(mods, stories, rng) {
+  const parts = [];
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+  // Ground floor: shopfronts with an occasional door
+  for (let m = 0; m < mods; m++) {
+    const x = m * KIT_W + KIT_W / 2;
+    const y = 0;
+    if (m === Math.floor(mods / 2) && rng() < 0.6) {
+      parts.push({ name: pick(['Door_1', 'Door_2', 'Door_3']), x, y });
+    } else if (rng() < 0.55) {
+      parts.push({ name: pick(['Metal_FirstFloor_Wall', 'Metal_FirstFloor_Wall_1', 'Trim_FirstFloor_Wall']), x, y });
+    } else {
+      parts.push({ name: pick(['Metal_FirstFloor_Window', 'Metal_FullWindow', 'Metal_Window_Half', 'Trim_FirstFloor_Window_001']), x, y });
+    }
+  }
+  // Upper stories: brick with windows
+  const WINDOWS = ['Brick_Inset_Window', 'Brick_Window_Square_Single', 'Brick_RedWhite_DoubleWindow', 'Brick_Window_CurvedDouble', 'Brick_Plain_3'];
+  const BRICKS = ['Brick_Plain_3', 'Brick_Plain_4', 'Metal_Plain_3'];
+  for (let s = 1; s < stories; s++) {
+    const top = s === stories - 1; // top story is the decorated cornice band
+    for (let m = 0; m < mods; m++) {
+      const x = m * KIT_W + KIT_W / 2;
+      const y = s * KIT_STORY;
+      if (top) { parts.push({ name: 'Brick_TopTrim', x, y }); continue; }
+      const name = rng() < 0.55 ? pick(WINDOWS) : pick(BRICKS);
+      // 4m-wide modules need an even slot
+      if (name.startsWith('Brick_Inset') || name.startsWith('Brick_RedWhite') || name.startsWith('Brick_Window_Curved')) {
+        if (m + 1 >= mods || (m % 2 === 1)) parts.push({ name: 'Brick_Plain_3', x, y });
+        else { parts.push({ name, x: x + KIT_W / 2, y, w4: true }); m++; continue; }
+      }
+      parts.push({ name, x, y });
+    }
+  }
+  return { parts, height: stories * KIT_STORY };
+}
+
+export const LOT_BODY_COLORS = [0x9c6b4f, 0xa88d6f, 0x8f7a5e, 0x7d6650, 0xb09a7e];
+
+export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inner, rng) {
+  const half = inner / 2;
+  const perSide = Math.floor(inner / KIT_W); // modules along one edge
+  const merged = new Map(); // material.uuid -> BufferGeometry[]
+  const matMap = new Map(); // material.uuid -> material
+  const tmpO = new THREE.Object3D();
+  const bodyMats = LOT_BODY_COLORS.map((c) => new THREE.MeshToonMaterial({ color: c }));
+  buildingMats.push(...bodyMats);
+
+  const addModule = (name, pos, rotY, scale = 1) => {
+    const t = Assets.kit(name);
+    if (!t) {
+      if (typeof window !== 'undefined') {
+        window.__kitMiss = window.__kitMiss || {};
+        window.__kitMiss[name] = (window.__kitMiss[name] || 0) + 1;
+      }
+      return;
+    }
+    tmpO.position.copy(pos);
+    tmpO.rotation.set(0, rotY, 0);
+    tmpO.scale.setScalar(scale);
+    tmpO.add(t);
+    tmpO.updateMatrixWorld(true);
+    if (window.__thamelProbe === undefined) {
+      window.__thamelProbe = 1;
+      t.traverse((o) => {
+        if (!o.isMesh) return;
+        console.log('PROBE', name, o.name, 'mw:', [
+          o.matrixWorld.elements[12], o.matrixWorld.elements[13], o.matrixWorld.elements[14]
+        ].map((v) => v.toFixed(1)).join(','), 'local pos:', [
+          o.position.x, o.position.y, o.position.z
+        ].map((v) => v.toFixed(1)).join(','), 'parented:', !!o.parent);
+      });
+    }
+    t.traverse((o) => {
+      if (!o.isMesh) return;
+      // Full matrix chain (module placement * internal node transform)
+      let geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      // Uniform attribute set so mergeGeometries can't fail on mixed formats
+      if (geo.index) geo = geo.toNonIndexed();
+      for (const attr of Object.keys(geo.attributes)) {
+        if (attr !== 'position' && attr !== 'normal' && attr !== 'uv' && attr !== 'color') geo.deleteAttribute(attr);
+      }
+      // Normalize vertex colors to RGB (itemSize 3) — mixed RGBA/RGB breaks merging
+      const col = geo.attributes.color;
+      if (col && col.itemSize === 4) {
+        const rgb = new Float32Array(col.count * 3);
+        for (let k = 0; k < col.count; k++) {
+          rgb[k * 3] = col.getX(k); rgb[k * 3 + 1] = col.getY(k); rgb[k * 3 + 2] = col.getZ(k);
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+      }
+      if (!geo.attributes.color) {
+        // Materials with vertexColors need a color attribute — fill white
+        const n = geo.attributes.position.count;
+        const white = new Float32Array(n * 3).fill(1);
+        geo.setAttribute('color', new THREE.BufferAttribute(white, 3));
+      }
+      geo.morphAttributes = {};
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!merged.has(m.uuid)) merged.set(m.uuid, []);
+        merged.get(m.uuid).push(geo);
+        matMap.set(m.uuid, m);
+      }
+    });
+    tmpO.remove(t);
+  };
+
+  // Four street-facing rows of wall-to-wall lots. Each side: rot turns the
+  // module's +Z face outward, base is the row start corner, dir steps per module.
+  const sides = [
+    { rot: Math.PI, bx: -half + LOT_DEPTH, bz: -half + LOT_DEPTH, dx: 1, dz: 0, nx: 0, nz: -1 },
+    { rot: 0, bx: half - LOT_DEPTH, bz: half - LOT_DEPTH, dx: -1, dz: 0, nx: 0, nz: 1 },
+    { rot: -Math.PI / 2, bx: -half + LOT_DEPTH, bz: half - LOT_DEPTH, dx: 0, dz: -1, nx: -1, nz: 0 },
+    { rot: Math.PI / 2, bx: half - LOT_DEPTH, bz: -half + LOT_DEPTH, dx: 0, dz: 1, nx: 1, nz: 0 },
+  ];
+  for (const side of sides) {
+    let i = 0;
+    while (i < perSide) {
+      let mods = 3 + Math.floor(rng() * 3); // 6-12m lot
+      if (i + mods > perSide) mods = perSide - i;
+      if (mods < 2) break;
+      const stories = 2 + Math.floor(rng() * 3); // 6-12m tall
+      const startLx = i * KIT_W;
+      const px = (lx) => cx + side.bx + side.dx * lx + side.nx * 0.1;
+      const pz = (lz) => cz + side.bz + side.dz * lz + side.nz * 0.1;
+      for (const part of planLot(mods, stories, rng).parts) {
+        addModule(part.name, new THREE.Vector3(px(part.x), part.y, pz(part.x)), side.rot);
+      }
+      // Roof: trim band + clutter (merged too)
+      for (let m = 0; m < mods; m++) {
+        const lx = startLx + m * KIT_W + KIT_W / 2;
+        if (rng() < 0.3) {
+          addModule('Prop_ACUnit', new THREE.Vector3(px(lx), stories * KIT_STORY + 0.05, pz(lx)), rng() * Math.PI);
+        }
+        if (rng() < 0.18) {
+          addModule('Prop_Bollard', new THREE.Vector3(px(lx), stories * KIT_STORY + 0.1, pz(lx)), 0, 3);
+        }
+      }
+      // Solid body behind the facade so the lot has real mass and a roof
+      {
+        const w = mods * KIT_W;
+        const depth = LOT_DEPTH - 0.5;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(...(Math.abs(side.dx) > 0.5 ? [w, stories * KIT_STORY, depth] : [depth, stories * KIT_STORY, w])), bodyMats[Math.floor(rng() * bodyMats.length)]);
+        body.position.set(
+          cx + side.bx + side.dx * (startLx + w / 2) - side.nx * (depth / 2 + 0.15),
+          (stories * KIT_STORY) / 2,
+          cz + side.bz + side.dz * (startLx + w / 2) - side.nz * (depth / 2 + 0.15)
+        );
+        body.castShadow = body.receiveShadow = true;
+        cityGroup.add(body);
+      }
+      // Thin facade AABB (the core box behind it blocks the rest)
+      const mid = mods * KIT_W / 2;
+      const mx = cx + side.bx + side.dx * (startLx + mid) + side.nx * 0.1;
+      const mz = cz + side.bz + side.dz * (startLx + mid) + side.nz * 0.1;
+      obstacles.push(Math.abs(side.dx) > 0.5
+        ? { x: mx, z: mz, hw: mid, hz: 0.7 }
+        : { x: mx, z: mz, hw: 0.7, hz: mid });
+      i += mods;
+    }
+  }
+
+  // Interior filler: a plain tall box core so you can't see through the block.
+  const coreMat = new THREE.MeshToonMaterial({ color: 0x4d4238 });
+  buildingMats.push(coreMat);
+  const core = new THREE.Mesh(new THREE.BoxGeometry(inner - LOT_DEPTH * 2 - 1, 7.5, inner - LOT_DEPTH * 2 - 1), coreMat);
+  core.position.set(cx, 3.75, cz);
+  core.castShadow = core.receiveShadow = true;
+  cityGroup.add(core);
+  obstacles.push({ x: cx, z: cz, hw: (inner - LOT_DEPTH * 2 - 1) / 2, hz: (inner - LOT_DEPTH * 2 - 1) / 2 });
+
+  // Merge everything per material and add to the scene.
+  let mergeOk = 0, mergeFail = 0;
+  for (const [uuid, geos] of merged) {
+    let mergedGeo = null;
+    try {
+      mergedGeo = BufferGeometryUtils.mergeGeometries(geos, false);
+    } catch (err) {
+      if (typeof window !== 'undefined') {
+        window.__mergeErr = String(err.message).slice(0, 200);
+      }
+    }
+    if (!mergedGeo) { mergeFail++; continue; }
+    mergeOk++;
+    const mat = matMap.get(uuid) || new THREE.MeshToonMaterial({ color: 0x888888 });
+    const mesh = new THREE.Mesh(mergedGeo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    cityGroup.add(mesh);
+  }
+  if (typeof window !== 'undefined') {
+    window.__mergeStats = { ok: mergeOk, fail: mergeFail, misses: window.__kitMiss || {} };
+  }
+}
+
 export function buildCity(scene) {
   const obstacles = []; // {x, z, hw, hz}
   const cityGroup = new THREE.Group();
@@ -345,6 +563,8 @@ export function buildCity(scene) {
   const isCenter = (i) => i === Math.floor(roads.length / 2);
   // Blocks reserved for landmarks (built below, no generic houses)
   const landmarkBlocks = new Set(['1,1', '4,4']);
+  // The four blocks around the central plaza are the dense Thamel district
+  const thamelBlocks = new Set(['2,3', '3,2', '4,3', '3,4']);
   for (let i = 0; i < roads.length - 1; i++) {
     for (let j = 0; j < roads.length - 1; j++) {
       const cx = (roads[i] + roads[i + 1]) / 2;
@@ -354,6 +574,11 @@ export function buildCity(scene) {
       // Landmark blocks: pagoda temple + eyes stupa (below)
       if (landmarkBlocks.has(`${i},${j}`)) continue;
 
+      // Thamel-style dense blocks hug the central plaza
+      if (thamelBlocks.has(`${i},${j}`)) {
+        buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inner, mulberry32(i * 31 + j * 17 + 7));
+        continue;
+      }
       const n = 2 + Math.floor(Math.random() * 3);
       for (let b = 0; b < n; b++) {
         const w = 5 + Math.random() * 7;

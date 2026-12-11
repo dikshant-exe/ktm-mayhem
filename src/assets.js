@@ -16,6 +16,7 @@ const PATHS = {
   bg: 'assets/models/bg/',
   car: 'assets/models/car/',
   cow: 'assets/models/cow/',
+  city: 'assets/models/city/',
 };
 
 const CHAR_FILES = [
@@ -36,6 +37,24 @@ const CAR_FILES = [
 const ANIMAL_FILES = ['Cow', 'Dog'];
 
 const WHEEL_FILES = ['wheel-default', 'wheel-dark'];
+
+// Downtown City Megakit (Quaternius, CC0) — modular wall/window/roof/prop pieces.
+export const CITY_FILES = [
+  'Brick_Plain_1', 'Brick_Plain_3', 'Brick_Plain_4', 'Brick_Inset_Window',
+  'Brick_Inset_Window_Curved', 'Brick_RedWhite_DoubleWindow', 'Brick_Window_Square_Single',
+  'Brick_Window_CurvedDouble', 'Brick_TopTrim', 'Brick_BottomTrim', 'Brick_HalfTrim',
+  'Brick_Ornament_Horizontal', 'Brick_CornerColumn_Bottom', 'Brick_CornerColumn_Center',
+  'Brick_CornerColumn_Top', 'Brick_90Angle_L', 'Brick_90Angle_R', 'Brick_TopTrim_90Angle_L',
+  'Brick_TopTrim_90Angle_R', 'Brick_InteriorWall_1', 'Metal_FirstFloor_Wall',
+  'Metal_FirstFloor_Wall_1', 'Metal_FirstFloor_Window', 'Metal_FullWindow', 'Metal_Window',
+  'Metal_Window_Half', 'Metal_Column_Bottom', 'Metal_Column_Center', 'Metal_Column_Top',
+  'Metal_Plain_1', 'Metal_Plain_3', 'Door_1', 'Door_2', 'Door_3', 'DoorFrame_Wooden',
+  'DoorFrame_Metal_Single', 'Roof_Slate_Center', 'Roof_Slate_Corner', 'Roof_SlateCornice_Center',
+  'Sidewalk_Straight_3m', 'Sidewalk_Corner_Round_3m', 'Sidewalk_Planter', 'Prop_ACUnit',
+  'Prop_Bollard', 'Prop_Planter_Single', 'Prop_ManholeCover', 'Prop_Drain',
+  'Stairs_Entrance_Concrete', 'Entrance_Concrete_2x1', 'Street_2Lane',
+  'Decal_Crosswalk', 'Trim_FirstFloor_Wall', 'Trim_FirstFloor_Window_001',
+];
 
 const loader = new GLTFLoader();
 
@@ -86,6 +105,18 @@ function deepClone(template) {
   return clone;
 }
 
+// Plain Object3D.clone (no skeleton, shared materials — cheap for the many
+// static kit modules a district needs).
+function deepCloneFree(template) {
+  return template.clone(true);
+}
+
+// Kit module clone at native size (materials shared — static geometry).
+function kitClone(name) {
+  const t = Assets.city[name];
+  return t ? t.clone(true) : null;
+}
+
 class Rig {
   // Wraps an animated character: mixer + clips looked up by stem name
   // (Idle/Walk/Run/Sitting), tolerant of Man_/Female_ prefixes.
@@ -123,6 +154,7 @@ export const Assets = {
   cars: {},       // file stem -> Group
   wheels: {},     // file stem -> Group (spare wheels for scooter/tempo builds)
   animals: {},    // stem -> { template, rig }
+  city: {},       // Downtown City Megakit modules (native scale)
 
   async init() {
     if (this.ready) return;
@@ -154,6 +186,11 @@ export const Assets = {
       const rig = new Rig(template);
       rig.attachClips(gltf);
       this.animals[f] = { template, rig };
+    }
+
+    // Downtown City Megakit modules (Quaternius, CC0) at native scale.
+    for (const [f, gltf] of await loadAll(CITY_FILES, PATHS.city)) {
+      this.city[f] = deepCloneFree(normalize(gltf.scene, {}));
     }
 
     this.ready = this.chars.length > 0 && Object.keys(this.cars).length > 0;
@@ -221,6 +258,11 @@ export const Assets = {
     const t = this.wheels[name];
     if (!t) return null;
     return deepClone(t);
+  },
+
+  // City kit module, shared materials (static, cheap).
+  kit(name) {
+    return kitClone(name);
   },
 
   cloneAnimal(name) {

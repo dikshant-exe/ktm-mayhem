@@ -14,6 +14,18 @@ await page.goto('http://localhost:4173/', { waitUntil: 'load' });
 await page.waitForTimeout(2500);
 await page.click('#startBtn');
 await page.waitForTimeout(500);
+const atIdx = process.argv.indexOf('--at');
+if (atIdx > 0) {
+  const [ax, az] = process.argv[atIdx + 1].split(',').map(Number);
+  await page.evaluate(([x, z]) => {
+    const g = window.__game;
+    const v = g.vehicles.nearest(g.player.pos, 99999);
+    if (v) {
+      g.player.placeAt(new Float32Array([x, 0, z]) && { x, y: 0, z });
+      v.parkAt({ x, y: 0, z }, 0);
+    }
+  }, [ax, az]);
+}
 const kind = await page.evaluate(() => window.__giveCar && window.__giveCar());
 console.log('entered:', kind);
 await page.keyboard.down('KeyW');

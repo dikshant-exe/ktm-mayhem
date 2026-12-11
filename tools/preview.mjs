@@ -30,7 +30,8 @@ try {
   ready = true;
 } catch { console.log('TIMEOUT waiting for ready'); }
 if (ready) {
-  console.log(JSON.stringify(await page.evaluate(() => window.__models)));
+  const dbg = await page.evaluate(() => ({ s: window.__mergeStats, e: window.__mergeErr, info: window.__info, models: window.__models }));
+console.log(JSON.stringify(dbg));
   if (render === '1') {
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `shots/${prefix}.png` });
