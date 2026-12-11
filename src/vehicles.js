@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { roads, SPACING, GRID_N, ROAD_HALF } from './city.js';
+import { Assets } from './assets.js';
 
 // Unified vehicle system: every vehicle (scooter, hatchback, microbus, tempo,
 // police cruiser) is the same class in one of three modes:
 //   'ai'     — lane-driving traffic
 //   'player' — driven by the player
 //   'parked' — sitting still, free to be entered (jacked)
-// All names, designs and liveries are original.
+// Cars, vans and trucks are real CC0 models (Kenney Car Kit). The scooter and
+// the tempo (auto-rickshaw) are composed bodies — smooth extruded shells over
+// real Kenney wheels — until CC0 GLB sources for them turn up.
 
 export const LANE = 2.6;
 
@@ -15,242 +18,315 @@ const TEMPO_COLORS = [0x0f4c81, 0x9c6644, 0x606c38];
 const SCOOTER_COLORS = [0xff6b35, 0x2a9d8f, 0x9d4edd, 0xe9c46a, 0x457b9d];
 
 function mat(color, emissive = 0, emissiveIntensity = 0) {
-  return new THREE.MeshToonMaterial({ color, emissive, emissiveIntensity });
+  return new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity, roughness: 0.6, metalness: 0.15 });
 }
 
-// Pair of rear lights sharing one material — emissive intensity is driven
-// per-frame (running lights at night, bright when braking, dead when wrecked).
-function addTailLights(g, x, y, z, w = 0.26, h = 0.14) {
+// ---------- shared model helpers ----------
+
+// Rear lights + front lamps placed from the model's bounding box, all sharing
+// one emissive material per vehicle (driven per-frame in main.js).
+function addVehicleLights(g) {
+  // Children are positioned in g's LOCAL space; the world-space bbox must be
+  // divided by the group scale before use.
+  const box = new THREE.Box3().setFromObject(g);
+  const s = g.scale.x || 1;
+  const size = box.getSize(new THREE.Vector3()).divideScalar(s);
+  const min = box.min.clone().divideScalar(s);
+  const zRear = min.z - 0.02 / s;
+  const zFront = min.z + size.z + 0.02 / s;
+  const y = min.y + size.y * 0.42;
   const tailMat = mat(0x5a1010, 0xff2a2a, 0.15);
-  for (const sx of [-x, x]) {
-    const t = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), tailMat);
-    t.position.set(sx, y, z);
+  const headMat = mat(0xfff3b0, 0xffc94d, 0.2);
+  const w = size.x * 0.12, h = size.y * 0.1;
+  for (const sx of [min.x + size.x * 0.28, min.x + size.x * 0.72]) {
+    const t = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), tailMat);
+    t.position.set(sx, y, zRear);
     g.add(t);
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), headMat);
+    hl.position.set(sx, y, zFront);
+    g.add(hl);
   }
-  return tailMat;
+  return { tailMat, headMat };
 }
 
-// Small cartoon human figure used for riders/drivers/pedestrians.
-// Arms hang from shoulder pivots, legs from hip pivots, so rotation.x on
-// the pivot swings the limb naturally. Total height ≈ 1.35 × scale.
-export function buildFigure({ shirt = 0x4dabf7, pants = 0x2a2a35, skin = 0xd99a6c, helmet = null, scale = 1 } = {}) {
-  const g = new THREE.Group();
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.42, 4, 8), mat(shirt));
-  torso.position.y = 0.62;
-  g.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), mat(skin));
-  head.position.set(0, 1.28, 0.06);
-  g.add(head);
-  if (helmet !== null) {
-    const h = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), mat(helmet));
-    h.position.set(0, 1.31, 0.06);
-    g.add(h);
-  }
-  const arms = [];
-  for (const sx of [-0.33, 0.33]) {
+// A seated driver (static posed background human) dropped into the cabin.
+// Seat height/depth are read from the body so every cabin fits.
+function addDriver(g, side = 0.45, scale = 0.85) {
+  // Local-space seat placement (see note in addVehicleLights).
+  const box = new THREE.Box3().setFromObject(g);
+  const s = g.scale.x || 1;
+  const size = box.getSize(new THREE.Vector3()).divideScalar(s);
+  const min = box.min.clone().divideScalar(s);
+  const driver = Assets.cloneBg(Math.random() < 0.5 ? 'Male_Sitting' : 'Female_Sitting');
+  driver.scale.multiplyScalar(scale);
+  const dBox = new THREE.Box3().setFromObject(driver);
+  driver.position.set(
+    min.x + size.x * side,
+    Math.max(0.02, min.y + size.y * 0.17 - dBox.min.y * scale),
+    min.z + size.z * 0.52
+  );
+  g.add(driver);
+  return driver;
+}
+
+// Find wheel nodes (named wheel-*), wrap the front ones in steering pivots.
+function collectWheels(g) {
+  const wheels = [];
+  const steer = [];
+  const fronts = [];
+  g.traverse((o) => {
+    if (o.name && o.name.startsWith('wheel-')) {
+      wheels.push(o);
+      if (o.name.includes('front')) fronts.push(o);
+    }
+  });
+  for (const w of fronts) {
     const pivot = new THREE.Group();
-    pivot.position.set(sx, 1.0, 0);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.4, 4, 6), mat(shirt));
-    arm.position.y = -0.28;
-    pivot.add(arm);
-    g.add(pivot);
-    arms.push(pivot);
+    pivot.position.copy(w.position);
+    w.position.set(0, 0, 0);
+    if (w.parent) {
+      w.parent.add(pivot);
+      pivot.add(w);
+    }
+    steer.push(pivot);
   }
-  const legs = [];
-  for (const sx of [-0.15, 0.15]) {
-    const pivot = new THREE.Group();
-    pivot.position.set(sx, 0.5, 0);
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), mat(pants));
-    leg.position.y = -0.26;
-    pivot.add(leg);
-    g.add(pivot);
-    legs.push(pivot);
-  }
-  g.scale.setScalar(scale);
-  return { group: g, torso, head, arms, legs, torsoBaseY: 0.62 };
+  return { wheels, steer };
 }
 
 // ---------- Vehicle models ----------
+// Scooter & tempo are composed: smooth extruded shells over real Kenney
+// wheels, with a rigged Quaternius rider. Everything else comes straight
+// from the Kenney Car Kit GLBs.
 
-function buildScooterModel() {
+const WHEEL_R = 0.32;
+
+function kenneyWheel(color = 'wheel-default') {
+  const w = Assets.cloneWheel(color);
+  if (!w) return null;
+  return w;
+}
+
+// Delivery scooter: extruded body profile, real wheels, rigged rider in the
+// Sitting clip, yellow delivery box on the rack.
+export function buildScooterModel() {
   const group = new THREE.Group();
   const paint = mat(SCOOTER_COLORS[Math.floor(Math.random() * SCOOTER_COLORS.length)]);
-  const dark = mat(0x2a2a35);
-  const chrome = mat(0xcfd6e0);
-  const seatMat = mat(0x3a2a20);
+  const dark = mat(0x222229);
+  const chrome = mat(0xc9d0da);
 
-  const add = (geo, material, x, y, z, rx = 0, ry = 0, rz = 0) => {
-    const m = new THREE.Mesh(geo, material);
-    m.position.set(x, y, z);
-    m.rotation.set(rx, ry, rz);
-    group.add(m);
-    return m;
-  };
+  // Rear cowl: a fat teardrop bulging over the rear wheel.
+  const cowl = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 16), paint);
+  cowl.scale.set(0.78, 0.78, 1.05);
+  cowl.position.set(0, 0.58, -0.28);
+  group.add(cowl);
 
-  add(new THREE.BoxGeometry(0.5, 0.35, 1.5), paint, 0, 0.55, 0);
-  add(new THREE.BoxGeometry(0.55, 0.25, 0.7), paint, 0, 0.78, 0.55);
-  add(new THREE.BoxGeometry(0.55, 0.4, 0.6), paint, 0, 0.85, -0.45);
-  add(new THREE.BoxGeometry(0.5, 0.14, 0.85), seatMat, 0, 1.08, -0.35);
-  add(new THREE.BoxGeometry(0.7, 0.6, 0.6), mat(0xffd94d), 0, 1.35, -0.55); // delivery box
-  add(new THREE.BoxGeometry(0.72, 0.12, 0.62), dark, 0, 1.62, -0.55);
-  group.userData.paint = paint;
+  // Floorboard: low skid deck running to the front.
+  const floor = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.62, 6, 12), paint);
+  floor.rotation.x = Math.PI / 2;
+  floor.scale.set(1.25, 1, 0.8);
+  floor.position.set(0, 0.36, 0.28);
+  group.add(floor);
 
-  const headlight = add(
-    new THREE.SphereGeometry(0.16, 10, 8),
-    mat(0xfff3b0, 0xffc94d, 0.4), 0, 0.95, 0.98
-  );
-  headlight.scale.set(1, 1, 0.5);
+  // Front apron: curved shield sweeping up from the floorboard.
+  const apron = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.46, 0.72, 14, 1, false, Math.PI * 0.7, Math.PI * 0.6), paint);
+  apron.rotation.set(0.22, 0, 0);
+  apron.position.set(0, 0.72, 0.72);
+  group.add(apron);
 
+  // Seat: wide scooter saddle.
+  const seat = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.42, 6, 12), mat(0x3a2a20));
+  seat.rotation.x = Math.PI / 2;
+  seat.scale.set(1.3, 1, 0.75);
+  seat.position.set(0, 0.94, -0.38);
+  group.add(seat);
+
+  // Steering column, bar, grips, round headlamp.
   const steerCol = new THREE.Group();
-  steerCol.position.set(0, 0.9, 0.6);
+  steerCol.position.set(0, 0.88, 0.66);
   group.add(steerCol);
-  const colMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8), chrome);
-  colMesh.rotation.x = 0.5;
+  const colMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.46, 10), chrome);
+  colMesh.rotation.x = 0.4;
+  colMesh.position.y = 0.1;
   steerCol.add(colMesh);
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.07), dark);
-  bar.position.y = 0.28;
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.82, 8), chrome);
+  bar.rotation.z = Math.PI / 2;
+  bar.position.y = 0.32;
   steerCol.add(bar);
-  for (const sx of [-0.42, 0.42]) {
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 8), seatMat);
+  for (const sx of [-0.4, 0.4]) {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.14, 8), mat(0x3a2a20));
     grip.rotation.z = Math.PI / 2;
-    grip.position.set(sx, 0.28, 0);
+    grip.position.set(sx, 0.32, 0);
     steerCol.add(grip);
   }
+  const lampRing = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.12, 14), paint);
+  lampRing.rotation.x = Math.PI / 2 - 0.4;
+  lampRing.position.set(0, 0.18, 0.28);
+  steerCol.add(lampRing);
+  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), mat(0xfff3b0, 0xffc94d, 0.4));
+  headlight.scale.set(1, 1, 0.55);
+  headlight.position.set(0, 0.18, 0.32);
+  steerCol.add(headlight);
 
-  const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.16, 14);
+  // Delivery box on the rear rack.
+  const delBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.56), mat(0xffd23e));
+  delBox.position.set(0, 1.22, -0.52);
+  delBox.rotation.x = -0.05;
+  group.add(delBox);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.09, 0.62), dark);
+  lid.position.set(0, 1.52, -0.52);
+  group.add(lid);
+  const tailMat = mat(0x5a1010, 0xff2a2a, 0.15);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.05), tailMat);
+  tail.position.set(0, 1.36, -0.81);
+  group.add(tail);
+
+  // Wheels (real Kenney wheels) — front one steers.
   const wheels = [];
   const wheelFront = new THREE.Group();
-  wheelFront.position.set(0, 0.32, 0.85);
-  const wf = new THREE.Mesh(wheelGeo, dark);
-  wf.rotation.z = Math.PI / 2;
-  wheelFront.add(wf);
-  const hubF = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.18, 10), chrome);
-  hubF.rotation.z = Math.PI / 2;
-  wheelFront.add(hubF);
+  wheelFront.position.set(0, WHEEL_R, 0.78);
+  const wf = kenneyWheel();
+  if (wf) wheelFront.add(wf);
   group.add(wheelFront);
-  wheels.push(wf);
-
+  wheels.push(wheelFront);
   const wheelRear = new THREE.Group();
-  wheelRear.position.set(0, 0.32, -0.75);
-  const wr = new THREE.Mesh(wheelGeo, dark);
-  wr.rotation.z = Math.PI / 2;
-  wheelRear.add(wr);
-  const hubR = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.18, 10), chrome);
-  hubR.rotation.z = Math.PI / 2;
-  wheelRear.add(hubR);
+  wheelRear.position.set(0, WHEEL_R, -0.68);
+  const wr = kenneyWheel('wheel-dark');
+  if (wr) wheelRear.add(wr);
   group.add(wheelRear);
-  wheels.push(wr);
+  wheels.push(wheelRear);
 
-  const tailMat = addTailLights(group, 0.2, 0.6, -0.85, 0.18, 0.1);
-  return { group, wheels, steer: wheelFront, headlight, tailMat };
+  group.userData.paint = paint;
+  const riderParts = addRider(group);
+  return { group, wheels, steer: [wheelFront], headlight, tailMat, rider: riderParts };
 }
 
-function buildCarModel() {
-  const g = new THREE.Group();
-  const c = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.7, 3.4), mat(c));
-  body.position.y = 0.75;
-  g.add(body);
-  g.userData.paint = body.material;
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.6, 1.6), mat(0x35404f));
-  cabin.position.set(0, 1.35, -0.2);
-  g.add(cabin);
-  const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 10);
-  const wm = mat(0x222229);
-  const wheels = [];
-  for (const [x, z] of [[-0.85, 1.1], [0.85, 1.1], [-0.85, -1.1], [0.85, -1.1]]) {
-    const w = new THREE.Mesh(wheelGeo, wm);
-    w.rotation.z = Math.PI / 2;
-    w.position.set(x, 0.32, z);
-    g.add(w);
-    wheels.push(w);
-  }
-  const tailMat = addTailLights(g, 0.62, 0.8, -1.72);
-  return { group: g, wheels, tailMat };
+// The rider sits on the scooter (rigged, frozen Sitting clip).
+function addRider(group) {
+  const { scene: rider, rig } = Assets.cloneChar();
+  rig.play('Sitting', { fade: 0 });
+  rig.update(0); // apply the pose immediately
+  rider.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = true; });
+  rider.position.set(0, 0.52, -0.34);
+  rider.scale.setScalar(0.8);
+  group.add(rider);
+  return { rider, rig };
 }
 
-function buildMicroModel() {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.0, 6.5), mat(0x2f6f3e));
-  body.position.y = 1.35;
-  g.add(body);
-  g.userData.paint = body.material;
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.4, 6.5), mat(0xf1faee));
-  stripe.position.y = 1.7;
-  g.add(stripe);
-  const win = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.6, 5.6), mat(0x35404f));
-  win.position.y = 2.0;
-  g.add(win);
-  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 10);
-  const wm = mat(0x222229);
-  const wheels = [];
-  for (const [x, z] of [[-1.05, 2.2], [1.05, 2.2], [-1.05, -2.2], [1.05, -2.2]]) {
-    const w = new THREE.Mesh(wheelGeo, wm);
-    w.rotation.z = Math.PI / 2;
-    w.position.set(x, 0.42, z);
-    g.add(w);
-    wheels.push(w);
-  }
-  const tailMat = addTailLights(g, 0.92, 1.1, -3.28);
-  return { group: g, wheels, tailMat };
+const CAR_MODELS = ['sedan', 'sedan-sports', 'hatchback-sports', 'suv', 'suv-luxury'];
+const MICRO_MODELS = ['van', 'delivery', 'truck', 'garbage-truck', 'ambulance'];
+
+export function buildCarModel() {
+  const name = CAR_MODELS[Math.floor(Math.random() * CAR_MODELS.length)];
+  const built = Assets.cloneCar(name, 4.4);
+  const g = built.scene;
+  const { wheels, steer } = collectWheels(g);
+  const lights = addVehicleLights(g);
+  g.userData.paint = built.body && built.body.material ? built.body.material : mat(0x888888);
+  addDriver(g);
+  return { group: g, wheels, steer, tailMat: lights.tailMat, headlight: lights.headMat };
 }
 
-function buildTempoModel() {
+export function buildMicroModel() {
+  const name = MICRO_MODELS[Math.floor(Math.random() * MICRO_MODELS.length)];
+  const built = Assets.cloneCar(name, 5.8);
+  const g = built.scene;
+  const { wheels, steer } = collectWheels(g);
+  const lights = addVehicleLights(g);
+  g.userData.paint = built.body && built.body.material ? built.body.material : mat(0x888888);
+  addDriver(g, 0.55);
+  return { group: g, wheels, steer, tailMat: lights.tailMat, headlight: lights.headMat };
+}
+
+// Auto-rickshaw: curved cab shell, canopy, three real wheels.
+export function buildTempoModel() {
   const g = new THREE.Group();
   const c = TEMPO_COLORS[Math.floor(Math.random() * TEMPO_COLORS.length)];
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.4, 2.6), mat(c));
-  body.position.y = 1.0;
-  g.add(body);
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.8, 0.7), mat(c));
-  nose.position.set(0, 0.7, 1.6);
-  g.add(nose);
-  g.userData.paint = body.material;
-  const win = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.5, 1.4), mat(0x35404f));
-  win.position.set(0, 1.45, 0.3);
-  g.add(win);
-  const wheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10);
-  const wm = mat(0x222229);
-  const wheels = [];
-  for (const [x, z] of [[-0.75, 1.3], [0.75, 1.3], [-0.75, -1.0], [0.75, -1.0]]) {
-    const w = new THREE.Mesh(wheelGeo, wm);
-    w.rotation.z = Math.PI / 2;
-    w.position.set(x, 0.3, z);
-    g.add(w);
-    wheels.push(w);
+  const paint = mat(c);
+  const dark = mat(0x2a2a35);
+
+  // Side profile of the cab: nose at +Z, cabin behind
+  const profile = new THREE.Shape();
+  profile.moveTo(-1.35, 0.3);
+  profile.quadraticCurveTo(-1.45, 0.9, -1.2, 1.0);   // rear
+  profile.quadraticCurveTo(-0.5, 1.12, 0.3, 1.1);    // roof
+  profile.quadraticCurveTo(0.9, 1.05, 1.15, 0.75);   // windshield slope
+  profile.quadraticCurveTo(1.45, 0.5, 1.5, 0.42);    // nose
+  profile.quadraticCurveTo(1.55, 0.3, 1.4, 0.28);
+  profile.quadraticCurveTo(0.5, 0.2, -0.8, 0.22);    // floor
+  profile.quadraticCurveTo(-1.2, 0.22, -1.35, 0.3);
+  const shell = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, { depth: 1.15, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 3 }), paint);
+  shell.rotation.y = Math.PI / 2;
+  shell.position.set(-0.575, 0.05, 0);
+  g.add(shell);
+
+  // Windshield + side windows (dark inset panels)
+  const winMat = mat(0x35404f, 0x11161d, 0.1);
+  const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.45, 0.06), winMat);
+  windshield.position.set(0, 0.95, 0.98);
+  windshield.rotation.x = -0.35;
+  g.add(windshield);
+  for (const sx of [-0.48, 0.48]) {
+    const side = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.38, 0.9), winMat);
+    side.position.set(sx, 0.95, 0.15);
+    g.add(side);
   }
-  const tailMat = addTailLights(g, 0.55, 1.0, -1.32);
-  return { group: g, wheels, tailMat };
+
+  // Front bumper
+  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.22), dark);
+  frontBumper.position.set(0, 0.32, 1.58);
+  g.add(frontBumper);
+
+  // Wheels: one front, two rear (Kenney)
+  const wheels = [];
+  const wheelFront = new THREE.Group();
+  wheelFront.position.set(0, WHEEL_R, 1.52);
+  const wf = kenneyWheel();
+  if (wf) wheelFront.add(wf);
+  g.add(wheelFront);
+  wheels.push(wheelFront);
+  for (const sx of [-0.72, 0.72]) {
+    const wheelRear = new THREE.Group();
+    wheelRear.position.set(sx, WHEEL_R, -0.95);
+    const wr = kenneyWheel('wheel-dark');
+    if (wr) wheelRear.add(wr);
+    g.add(wheelRear);
+    wheels.push(wheelRear);
+  }
+
+  addDriver(g, 0.35, 0.75);
+  const tailMat = mat(0x5a1010, 0xff2a2a, 0.15);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.06), tailMat);
+  tail.position.set(0, 0.85, -1.48);
+  g.add(tail);
+
+  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), mat(0xfff3b0, 0xffc94d, 0.4));
+  headlight.scale.set(1, 1, 0.55);
+  headlight.position.set(0, 0.62, 1.52);
+  g.add(headlight);
+
+  g.userData.paint = paint;
+  return { group: g, wheels, steer: [wheelFront], headlight, tailMat };
 }
 
-function buildPoliceModel() {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.7, 3.5), mat(0xf2f2f2));
-  body.position.y = 0.75;
-  g.add(body);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.28, 3.52), mat(0x1d4ed8));
-  stripe.position.y = 0.62;
-  g.add(stripe);
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.6, 1.7), mat(0x35404f));
-  cabin.position.set(0, 1.35, -0.2);
-  g.add(cabin);
+export function buildPoliceModel() {
+  const built = Assets.cloneCar('police', 4.5);
+  const g = built.scene;
+  const { wheels, steer } = collectWheels(g);
+  const lights = addVehicleLights(g);
   // Light bar (red + blue halves) — flashed by the police AI when pursuing
+  const box = new THREE.Box3().setFromObject(g);
+  const s = g.scale.x || 1;
+  const min = box.min.clone().divideScalar(s);
+  const size = box.getSize(new THREE.Vector3()).divideScalar(s);
+  const barY = min.y + size.y + 0.09;
   const barR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.3), mat(0xff3333, 0xff3333, 0.2));
-  barR.position.set(-0.3, 1.72, -0.2);
+  barR.position.set(-0.3, barY, min.z + size.z * 0.45);
   const barB = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.3), mat(0x3366ff, 0x3366ff, 0.2));
-  barB.position.set(0.3, 1.72, -0.2);
+  barB.position.set(0.3, barY, min.z + size.z * 0.45);
   g.add(barR, barB);
-  const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 10);
-  const wm = mat(0x222229);
-  const wheels = [];
-  for (const [x, z] of [[-0.88, 1.15], [0.88, 1.15], [-0.88, -1.15], [0.88, -1.15]]) {
-    const w = new THREE.Mesh(wheelGeo, wm);
-    w.rotation.z = Math.PI / 2;
-    w.position.set(x, 0.32, z);
-    g.add(w);
-    wheels.push(w);
-  }
-  const tailMat = addTailLights(g, 0.66, 0.8, -1.77);
-  return { group: g, wheels, lightbar: [barR, barB], tailMat };
+  addDriver(g);
+  g.userData.paint = built.body && built.body.material ? built.body.material : mat(0xf2f2f2);
+  return { group: g, wheels, steer, lightbar: [barR, barB], tailMat: lights.tailMat, headlight: lights.headMat };
 }
 
 // Shared AI driving: steer a Vehicle toward a point with arcade inputs.
@@ -628,7 +704,10 @@ export class Vehicle {
     );
     this.mesh.rotation.z = THREE.MathUtils.lerp(this.mesh.rotation.z, leanAmt, 1 - Math.pow(0.001, dt));
     for (const w of this.mesh.userData.wheels) w.rotation.x -= (fSpeed / 0.32) * dt;
-    if (this.steer) this.steer.rotation.y = THREE.MathUtils.lerp(this.steer.rotation.y, -input.steer * 0.45, 1 - Math.pow(0.01, dt));
+    if (this.steer) {
+      const next = THREE.MathUtils.lerp(this.steer[0].rotation.y, -input.steer * 0.45, 1 - Math.pow(0.01, dt));
+      for (const s of this.steer) s.rotation.y = next;
+    }
   }
 
   // ---------- damage ----------

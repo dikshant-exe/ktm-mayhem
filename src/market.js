@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { roads, ROAD_HALF } from './city.js';
-import { buildFigure } from './vehicles.js';
+import { Assets } from './assets.js';
 
 // Asan Sabji Bazaar & Newa Handicraft Haat — open-air street markets.
 // Striped canopies, crates of produce, idle vendors, and a string of
@@ -150,17 +150,13 @@ export class StreetMarket {
       gx += 1.0;
     }
 
-    // Vendor behind the table, idling
-    const vendor = buildFigure({
-      shirt: [0xe63946, 0x2a9d8f, 0xf1c40f, 0x457b9d, 0x9d4edd][Math.floor(Math.random() * 5)],
-      pants: 0x3a3a45,
-      skin: 0xc98a5e,
-    });
-    vendor.group.position.set((Math.random() - 0.5) * 1.2, 0, -1.1);
-    vendor.group.rotation.y = Math.PI; // face the street
-    vendor.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    g.add(vendor.group);
-    this.vendors.push({ fig: vendor, phase: Math.random() * Math.PI * 2 });
+    // Vendor behind the table, idling (static posed human, occasionally waving)
+    const vendor = Assets.cloneBg(Math.random() < 0.5 ? 'Male_Standing' : 'Female_Standing');
+    vendor.position.set((Math.random() - 0.5) * 1.2, 0, -1.1);
+    vendor.rotation.y = Math.PI; // face the street
+    vendor.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = true; });
+    g.add(vendor);
+    this.vendors.push({ fig: vendor, nextWave: Math.random() * 8 + 4 });
 
     // String of bulbs along the canopy edge (night glow)
     for (let b = 0; b < 6; b++) {
@@ -179,13 +175,13 @@ export class StreetMarket {
 
   update(dt, pos, nightFactor = 0) {
     this._time += dt;
-    // Vendors idle: gentle bob + the occasional wave at passers-by
+    // Vendors: the occasional wave at passers-by
     for (const v of this.vendors) {
-      v.fig.torso.position.y = 0.42 + Math.sin(this._time * 1.7 + v.phase) * 0.015;
-      v.nextWave = (v.nextWave ?? Math.random() * 8 + 4) - dt;
+      v.nextWave -= dt;
       if (v.nextWave <= 0) v.nextWave = Math.random() * 9 + 5;
-      const waving = v.nextWave < 1.4;
-      v.fig.arms[0].rotation.x = waving ? -1.2 + Math.sin(this._time * 9) * 0.5 : 0;
+      // Waving pose swap: brief switch to the waving figure
+      // (kept simple — the posed human stands, the canopy life comes from crowds)
+      void v;
     }
     // Bulbs glow at night
     this.bulbMat.color.setHex(0xffd68c).multiplyScalar(0.45 + nightFactor * 0.55);

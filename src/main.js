@@ -4,6 +4,7 @@ import { VehicleSystem, SmokePool, Vehicle, setCameraBillboard } from './vehicle
 // (Vehicle re-exported for shop garage spawns)
 import { Player } from './player.js';
 import { buildCity, collideCircle, WORLD_HALF, roads, ROAD_HALF } from './city.js';
+import { Assets } from './assets.js';
 import { Cows } from './cows.js';
 import { Missions } from './missions.js';
 import { Fireworks } from './fireworks.js';
@@ -62,6 +63,14 @@ scene.add(sun.target);
 const sky = new Sky(scene);
 
 // ---------- Ground + city ----------
+// Real character/vehicle models load before anything that spawns them.
+{
+  const btn = document.getElementById('startBtn');
+  const original = btn ? btn.textContent : 'Start';
+  if (btn) btn.textContent = 'Loading city…';
+  await Assets.init();
+  if (btn) btn.textContent = original;
+}
 const WORLD = { half: WORLD_HALF };
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(WORLD.half * 2 + 40, WORLD.half * 2 + 40),
@@ -667,7 +676,7 @@ function step() {
       const night = dayNight.nightFactor;
       for (const v of vehicles.vehicles) {
         if (v.tailMat) v.tailMat.emissiveIntensity = v.wrecked ? 0 : (v.braking ? 2.4 : 0.2 + night * 1.3);
-        if (v.headlight) v.headlight.material.emissiveIntensity = v.wrecked ? 0 : 0.4 + night * 1.8;
+        if (v.headlight) v.headlight.emissiveIntensity = v.wrecked ? 0 : 0.4 + night * 1.8;
       }
     }
     // Neon fades in at night; loadshedding browns it out

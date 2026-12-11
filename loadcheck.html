@@ -1,0 +1,107 @@
+<!DOCTYPE html><html><body style="margin:0"><script type="module">
+import * as THREE from 'three';
+import { Assets } from '/src/assets.js';
+import { buildScooterModel, buildTempoModel, buildCarModel, buildMicroModel, buildPoliceModel } from '/src/vehicles.js';
+
+const out = [];
+const q = new URLSearchParams(location.search);
+const single = q.get('single');
+try {
+  await Assets.init();
+  console.log('STEP preclone');
+  const testClone = Assets.cloneChar();
+  console.log('STEP preclone ok:', testClone.scene.type);
+  testClone.rig.play('Walk', { fade: 0 });
+  console.log('STEP play walk ok');
+  testClone.rig.update(0);
+  console.log('STEP update0 ok');
+  testClone.rig.update(1/30); testClone.rig.update(1/30);
+  console.log('STEP update2 ok');
+  out.push({ init: 'chars=' + Assets.chars.length, cars: Object.keys(Assets.cars).length, animals: Object.keys(Assets.animals).join(','), bgs: Object.keys(Assets.bgs).length });
+
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9ec9e8);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x666655, 1.1));
+  const sun = new THREE.DirectionalLight(0xfff2cc, 1.6);
+  sun.position.set(5, 10, 4);
+  scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(90, 24), new THREE.MeshStandardMaterial({ color: 0x8a8a86 }));
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+
+  // +Z direction marker: blue arrow at origin
+  const arrow = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 8), new THREE.MeshStandardMaterial({ color: 0x2a6fd8 }));
+  shaft.rotation.x = Math.PI / 2;
+  shaft.position.z = 0.8;
+  arrow.add(shaft);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.4, 10), new THREE.MeshStandardMaterial({ color: 0x2a6fd8 }));
+  tip.rotation.x = Math.PI / 2;
+  tip.position.z = 1.8;
+  arrow.add(tip);
+  scene.add(arrow);
+  const skipModels = q.get('models') === '0';
+  let builders = [['scooter', buildScooterModel], ['tempo', buildTempoModel], ['car', buildCarModel], ['micro', buildMicroModel], ['police', buildPoliceModel], ['car2', buildCarModel]];
+  if (single) builders = builders.filter(([n]) => n === single);
+  let x = -16;
+  for (const [name, b] of builders) {
+    try {
+      console.log('STEP', name);
+      const { group } = b();
+      group.position.set(single ? 0 : x, 0, 0);
+      scene.add(group);
+      const box = new THREE.Box3().setFromObject(group);
+      out.push({ name, minY: +box.min.y.toFixed(2), maxY: +box.max.y.toFixed(2), len: +(box.max.z - box.min.z).toFixed(2), wid: +(box.max.x - box.min.x).toFixed(2) });
+      if (name === 'car') {
+        for (const ch of group.children) {
+          const b = new THREE.Box3().setFromObject(ch);
+          out.push({ child: ch.name || ch.type, y: +b.min.y.toFixed(2) + '..' + (+b.max.y).toFixed(2), z: +b.min.z.toFixed(2) + '..' + (+b.max.z).toFixed(2), vis: ch.visible });
+        }
+      }
+    } catch (e) { out.push({ name, error: String(e.stack || e.message).slice(0, 160) }); }
+    x += 7;
+  }
+
+  // a ped and a cow for scale
+  console.log('STEP ped');
+  const ped = skipModels ? null : Assets.cloneChar();
+  if (ped) {
+    ped.scene.position.set(x, 0, 0);
+    ped.rig.play('Walk');
+    scene.add(ped.scene);
+  } else out.push({ ped: 'missing' });
+  x += 3;
+  console.log('STEP cow');
+  const cow = skipModels ? null : Assets.cloneAnimal('Cow');
+  if (cow) {
+    cow.rig.play('Walk');
+    cow.scene.position.set(x, 0, 0);
+    scene.add(cow.scene);
+  } else out.push({ cow: 'missing' });
+
+  window.__scene = scene;
+  window.__ped = ped;
+  window.__cow = cow;
+} catch (e) {
+  out.push({ fatal: String(e.stack || e.message).slice(0, 200) });
+}
+window.__models = out;
+window.__ready = true;
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+if (q.get('cam') === 'side') { camera.position.set(11, 2.4, 0); camera.lookAt(0, 0.8, 0); }
+else if (single) { camera.position.set(0, 2.2, 9); camera.lookAt(0, 0.8, 0); }
+else { camera.position.set(-2, 6, 18); camera.lookAt(-4, 1, 0); }
+if (q.get('render') === '1') {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.appendChild(renderer.domElement);
+  (function loop() {
+    if (window.__ped) window.__ped.rig.update(1/60);
+    if (window.__cow) window.__cow.rig.update(1/60);
+    renderer.render(window.__scene, camera);
+    requestAnimationFrame(loop);
+  })();
+}
+</script></body></html>
