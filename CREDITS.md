@@ -17,6 +17,9 @@ streets and buildings are original work.
   - Sedan, sedan-sports, hatchback-sports, SUV, SUV-luxury, taxi, van,
     delivery, truck, garbage-truck, ambulance, police + car wheels (`.glb`,
     shared `colormap.png`).
+- **Quaternius** — *Nature Kit* (Stylized Nature pack)
+  - CommonTree_1/2/3 street trees (`.glb`, textures re-encoded to WebP
+    via gltf-transform; instanced in the renderer).
 
 Redistribution: the GLBs in `public/assets/models/` were optimized
 (animation pruning, keyframe decimation, vertex quantization via

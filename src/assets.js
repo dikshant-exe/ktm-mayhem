@@ -36,6 +36,9 @@ const CAR_FILES = [
 
 const ANIMAL_FILES = ['Cow', 'Dog'];
 
+// Nature kit (Quaternius, CC0) — street trees.
+const NATURE_FILES = ['CommonTree_1', 'CommonTree_2', 'CommonTree_3'];
+
 const WHEEL_FILES = ['wheel-default', 'wheel-dark'];
 
 // Downtown City Megakit (Quaternius, CC0) — modular wall/window/roof/prop pieces.
@@ -155,6 +158,7 @@ export const Assets = {
   wheels: {},     // file stem -> Group (spare wheels for scooter/tempo builds)
   animals: {},    // stem -> { template, rig }
   city: {},       // Downtown City Megakit modules (native scale)
+  trees: [],      // Nature kit trees, normalized to ~7m, feet at y=0
 
   async init() {
     if (this.ready) return;
@@ -191,6 +195,11 @@ export const Assets = {
     // Downtown City Megakit modules (Quaternius, CC0) at native scale.
     for (const [f, gltf] of await loadAll(CITY_FILES, PATHS.city)) {
       this.city[f] = deepCloneFree(normalize(gltf.scene, {}));
+    }
+
+    // Nature kit trees (Quaternius, CC0) — normalized to a 7m street tree.
+    for (const [f, gltf] of await loadAll(NATURE_FILES, 'assets/models/nature/')) {
+      this.trees.push(normalize(gltf.scene, { targetHeight: 7 }));
     }
 
     this.ready = this.chars.length > 0 && Object.keys(this.cars).length > 0;

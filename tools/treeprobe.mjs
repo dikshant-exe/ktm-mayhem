@@ -1,0 +1,22 @@
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+const server = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => setTimeout(r, 2500));
+const browser = await chromium.launch();
+const page = await browser.newPage();
+const errs = [];
+page.on('console', m => { if (m.type() === 'error' || m.text().includes('fail')) errs.push(m.text()); });
+page.on('pageerror', e => errs.push('PAGEERROR: ' + e.message));
+await page.goto('http://localhost:4173/', { waitUntil: 'load' });
+await page.waitForTimeout(2000);
+await page.click('#startBtn');
+await page.waitForTimeout(1500);
+const out = await page.evaluate(() => {
+  const trees = (window.__game && window.__g) || null;
+  let instanced = 0;
+  window.__game.scene.traverse(o => { if (o.isInstancedMesh) instanced++; });
+  return { instanced };
+});
+console.log('instanced meshes:', out.instanced);
+console.log('errors:', errs.slice(0, 5).join(' | ') || 'none');
+await browser.close(); server.kill(); process.exit(0);

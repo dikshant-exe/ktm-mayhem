@@ -282,7 +282,7 @@ function planLot(mods, stories, rng) {
 // Facade paint tints (whitewash, cream, dusty pink, pale blue, warm sand)
 const LOT_TINTS = [0xffffff, 0xf4e6cf, 0xecc9bd, 0xcfe0e6, 0xefe3cf];
 
-export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inner, rng) {
+export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inner, rng, neonMats = []) {
   const half = inner / 2;
   const face = half - FACE_INSET;         // facade line distance from center
   const rowLen = face * 2;                // usable frontage between corners
@@ -451,15 +451,44 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
       // Solid body behind the facade so the lot has real mass and a roof
       const w = mods * spacing;
       const aMid = -face + (i + mods / 2) * spacing;
+      // Shopfront signboards: flat board above the shop + occasional
+      // perpendicular hanging sign (the classic Thamel look)
+      if (rng() < 0.7) {
+        const [name, color] = SHOP_NAMES[Math.floor(rng() * SHOP_NAMES.length)];
+        const sMat = new THREE.MeshBasicMaterial({ map: makeSignTexture(name, color), side: THREE.DoubleSide });
+        sMat.userData.base = color;
+        neonMats.push(sMat);
+        const flat = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.85, 0.9), sMat);
+        const out = side.latSign * 0.1;
+        flat.position.set(
+          side.ax === 'x' ? cx + aMid : cx + side.latSign * face + out,
+          2.75,
+          side.ax === 'x' ? cz + side.latSign * face + out : cz + aMid
+        );
+        flat.rotation.y = side.ax === 'x' ? (side.latSign > 0 ? 0 : Math.PI) : (side.latSign > 0 ? Math.PI / 2 : -Math.PI / 2);
+        cityGroup.add(flat);
+        if (rng() < 0.45) {
+          const hang = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.5), sMat);
+          const along = aMid + (rng() - 0.5) * w * 0.7;
+          hang.position.set(
+            side.ax === 'x' ? cx + along : cx + side.latSign * (face + 0.45),
+            2.6,
+            side.ax === 'x' ? cz + side.latSign * (face + 0.45) : cz + along
+          );
+          hang.rotation.y = side.ax === 'x' ? Math.PI / 2 : 0;
+          hang.rotation.z = (rng() - 0.5) * 0.08;
+          cityGroup.add(hang);
+        }
+      }
       const depth = LOT_DEPTH - 0.5;
       const bkt = bodyBucket(BODY_COLORS[Math.floor(rng() * BODY_COLORS.length)]);
       addPrim(side.ax === 'x'
         ? new THREE.BoxGeometry(w, height, depth)
         : new THREE.BoxGeometry(depth, height, w),
         bkt,
-        side.ax === 'x' ? cx + aMid : cx + side.latSign * (face - depth / 2 - 0.2),
+        side.ax === 'x' ? cx + aMid : cx + side.latSign * (face - depth / 2 - 0.5),
         height / 2,
-        side.ax === 'x' ? cz + side.latSign * (face - depth / 2 - 0.2) : cz + aMid);
+        side.ax === 'x' ? cz + side.latSign * (face - depth / 2 - 0.5) : cz + aMid);
       // Roof clutter: black water tank + AC units (very Kathmandu)
       if (rng() < 0.65) {
         addPrim(new THREE.CylinderGeometry(0.55, 0.55, 0.95, 10), bkt,
@@ -660,7 +689,7 @@ export function buildCity(scene) {
 
       // Thamel-style dense blocks hug the central plaza
       if (thamelBlocks.has(`${i},${j}`)) {
-        buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inner, mulberry32(i * 31 + j * 17 + 7));
+        buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inner, mulberry32(i * 31 + j * 17 + 7), neonMats);
         continue;
       }
       const n = 2 + Math.floor(Math.random() * 3);
@@ -747,6 +776,57 @@ export function buildCity(scene) {
   flags.position.set(plaza, 4.6, plaza);
   cityGroup.add(flags);
   obstacles.push({ x: plaza, z: plaza, hw: stupaBase, hz: stupaBase });
+
+  // Paved temple-square slab under the whole plaza block (no grass lawn)
+  {
+    const plazaPave = new THREE.Mesh(
+      new THREE.BoxGeometry(inner, 0.1, inner),
+      new THREE.MeshStandardMaterial({ color: 0x96876f, roughness: 1 })
+    );
+    plazaPave.position.set(plaza, 0.02, plaza);
+    plazaPave.receiveShadow = true;
+    cityGroup.add(plazaPave);
+  }
+
+  // --- Prayer-flag banners strung across the Thamel streets ---
+  {
+    const FLAG_COLORS = [0x3b6ea5, 0xf2f2f2, 0xd64545, 0x4a9b5e, 0xe8b23a];
+    const flagMats = FLAG_COLORS.map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+    const lineMat = new THREE.LineBasicMaterial({ color: 0x2a2a30 });
+    const flagGeo = new THREE.PlaneGeometry(0.5, 0.38);
+    const spans = [];
+    // Cross a street: 15m string from facade line to facade line (7.5m each
+    // side of the road centerline), sagging, flags hanging.
+    const acrossX = (roadX, z) => spans.push([roadX - 7.5, z, roadX + 7.5, z]);
+    const acrossZ = (roadZ, x) => spans.push([x, roadZ - 7.5, x, roadZ + 7.5]);
+    for (const z of [-32, -16, 14, 30, 60, 76]) acrossX(0, z);
+    for (const x of [-32, -16, 14, 30, 60, 76]) acrossZ(0, x);
+    for (const z of [18, 34, 58, 74]) acrossX(46, z);
+    for (const x of [18, 34, 58, 74]) acrossZ(46, x);
+    for (const z of [18, 34]) acrossX(-46, z);
+    for (const x of [18, 34]) acrossZ(-46, x);
+    for (const z of [18, 34]) acrossX(92, z);
+    for (const x of [18, 34]) acrossZ(92, x);
+    for (const [x0, z0, x1, z1] of spans) {
+      const pts = [];
+      const n = 12;
+      const sag = 0.9 + Math.random() * 0.5;
+      for (let s = 0; s <= n; s++) {
+        const t = s / n;
+        const y = 5.4 - sag * Math.sin(Math.PI * t);
+        pts.push(new THREE.Vector3(x0 + (x1 - x0) * t, y, z0 + (z1 - z0) * t));
+      }
+      cityGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
+      for (let f = 0; f < 7; f++) {
+        const t = (f + 0.5) / 7;
+        const p = pts[Math.round(t * n)];
+        const flag = new THREE.Mesh(flagGeo, flagMats[f % flagMats.length]);
+        flag.position.set(p.x, p.y - 0.21, p.z);
+        flag.rotation.y = Math.abs(x1 - x0) > Math.abs(z1 - z0) ? 0 : Math.PI / 2;
+        cityGroup.add(flag);
+      }
+    }
+  }
 
   // --- Landmarks: pagoda temple (west) + eyes-stupa (east) ---
   const stoneMat = new THREE.MeshToonMaterial({ color: 0x8f8574 });
@@ -1083,36 +1163,64 @@ export function buildCity(scene) {
     cityGroup.add(wires);
   }
 
-  // --- Trees scattered on blocks ---
-  const trunkMat = new THREE.MeshToonMaterial({ color: 0x6b4a2f });
-  const leafMat = new THREE.MeshToonMaterial({ color: 0x3f9b4f });
-  const treePositions = [];
-  for (let i = 0; i < roads.length - 1; i++) {
-    for (let j = 0; j < roads.length - 1; j++) {
-      const cx = (roads[i] + roads[i + 1]) / 2;
-      const cz = (roads[j] + roads[j + 1]) / 2;
-      const n = 1 + Math.floor(Math.random() * 3);
-      for (let t = 0; t < n; t++) {
-        treePositions.push([
-          cx + (Math.random() - 0.5) * (inner - 6),
-          cz + (Math.random() - 0.5) * (inner - 6),
-          0.8 + Math.random() * 0.5,
-        ]);
+  // --- Real trees (Quaternius Nature kit) on the open blocks ---
+  // Instanced per (geometry, material) so ~80 trees cost a handful of draws.
+  {
+    const isCenter = (i) => i === Math.floor(roads.length / 2);
+    const landmarkBlocks = new Set(['1,1', '4,4']);
+    const thamelBlocks = new Set(['2,3', '3,2', '4,3', '3,4']);
+    const placements = [];
+    for (let i = 0; i < roads.length - 1; i++) {
+      for (let j = 0; j < roads.length - 1; j++) {
+        // Blocks full of buildings or landmarks get no trees
+        if (thamelBlocks.has(`${i},${j}`) || landmarkBlocks.has(`${i},${j}`)) continue;
+        if (isCenter(i) && isCenter(j)) continue;
+        const bx = (roads[i] + roads[i + 1]) / 2;
+        const bz = (roads[j] + roads[j + 1]) / 2;
+        const n = 2 + Math.floor(Math.random() * 2);
+        for (let t = 0; t < n; t++) {
+          placements.push([
+            bx + (Math.random() - 0.5) * (inner - 8),
+            bz + (Math.random() - 0.5) * (inner - 8),
+            0.7 + Math.random() * 0.6,
+            Math.random() * Math.PI * 2,
+            Math.floor(Math.random() * Assets.trees.length),
+          ]);
+        }
       }
     }
+    // Bucket placements by (variant mesh, material)
+    const parts = []; // { variantIdx, geometry, material }
+    for (let vi = 0; vi < Assets.trees.length; vi++) {
+      Assets.trees[vi].traverse((o) => {
+        if (!o.isMesh) return;
+        parts.push({ variantIdx: vi, geometry: o.geometry, material: o.material });
+      });
+    }
+    const slots = parts.map(() => []);
+    placements.forEach((p, k) => {
+      for (let pi = 0; pi < parts.length; pi++) {
+        if (parts[pi].variantIdx === p[4]) slots[pi].push(k);
+      }
+    });
+    const q = new THREE.Quaternion();
+    const eu = new THREE.Euler();
+    for (let pi = 0; pi < parts.length; pi++) {
+      const list = slots[pi];
+      if (!list.length) continue;
+      const part = parts[pi];
+      const inst = new THREE.InstancedMesh(part.geometry, part.material, list.length);
+      list.forEach((k, row) => {
+        const [x, z, s, ry] = placements[k];
+        q.setFromEuler(eu.set(0, ry, 0));
+        m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s, s));
+        inst.setMatrixAt(row, m4);
+      });
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      cityGroup.add(inst);
+    }
   }
-  const trunkGeo = new THREE.CylinderGeometry(0.25, 0.35, 1.6, 6);
-  const leafGeo = new THREE.IcosahedronGeometry(1.4, 0);
-  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treePositions.length);
-  const leaves = new THREE.InstancedMesh(leafGeo, leafMat, treePositions.length);
-  treePositions.forEach(([x, z, s], k) => {
-    m4.makeScale(1, s, 1).setPosition(x, 0.8 * s, z);
-    trunks.setMatrixAt(k, m4);
-    m4.makeRotationY(Math.random() * 3).setPosition(x, 1.6 * s + 1.2, z);
-    leaves.setMatrixAt(k, m4);
-  });
-  cityGroup.add(trunks, leaves);
-  trunks.castShadow = leaves.castShadow = true;
 
   return { obstacles, buildingMats, neonMats, roadMat, lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza) };
 }

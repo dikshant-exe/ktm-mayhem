@@ -9,13 +9,15 @@ import { roads, ROAD_HALF, collideCircle } from './city.js';
 const SIDEWALK = ROAD_HALF + 1.1;
 
 class Ped {
-  constructor(scene, obstacles) {
+  // `core` peds haunt the central Thamel streets; others roam anywhere.
+  constructor(scene, obstacles, core = false) {
     const { scene: model, rig } = Assets.cloneChar();
     this.model = model;
     this.rig = rig;
     this.model.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = true; });
     scene.add(this.model);
     this.obstacles = obstacles;
+    this.core = core;
 
     // Spawn on a random sidewalk, walking along its road
     this._newRoute(true);
@@ -28,7 +30,11 @@ class Ped {
 
   _newRoute(randomPos = false) {
     this.vertical = Math.random() < 0.5;
-    const line = roads[Math.floor(Math.random() * roads.length)];
+    // Central roads bordering the Thamel blocks
+    const central = [roads[2], roads[3], roads[4]];
+    const line = this.core && Math.random() < 0.8
+      ? central[Math.floor(Math.random() * central.length)]
+      : roads[Math.floor(Math.random() * roads.length)];
     const side = Math.random() < 0.5 ? -1 : 1;
     const off = line + side * SIDEWALK;
     this.dir = Math.random() < 0.5 ? 1 : -1;
@@ -140,7 +146,7 @@ export class Peds {
     this.peds = [];
     this.dogs = [];
     this.obstacles = obstacles;
-    for (let i = 0; i < count; i++) this.peds.push(new Ped(scene, obstacles));
+    for (let i = 0; i < count; i++) this.peds.push(new Ped(scene, obstacles, i % 3 !== 2));
     for (let i = 0; i < dogs; i++) this.dogs.push(new Dog(scene));
     this.onPedBump = null; // () => void
   }

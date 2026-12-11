@@ -89,7 +89,7 @@ const smoke = new SmokePool(scene);
 const vehicles = new VehicleSystem(scene, { count: 30, parked: 14, lights: trafficLights, smoke });
 const explosions = new ExplosionPool(scene);
 const cows = new Cows(scene, city.obstacles, 9);
-const peds = new Peds(scene, city.obstacles, 24, 8);
+const peds = new Peds(scene, city.obstacles, 34, 8);
 const stunts = new Stunts(scene);
 const races = new Races(scene, vehicles, city.obstacles);
 

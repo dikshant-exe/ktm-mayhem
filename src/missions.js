@@ -15,6 +15,24 @@ function randomRoadPoint(playerPos) {
   return new THREE.Vector3(0, 0, 0);
 }
 
+// Vertical alpha gradient so the marker beam fades out toward both ends —
+// without it the flat cylinder reads as a giant pasted rectangle at distance.
+function beamAlphaTexture() {
+  const c = document.createElement('canvas');
+  c.width = 2; c.height = 64;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,1)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 2, 64);
+  const t = new THREE.CanvasTexture(c);
+  return t;
+}
+
+let beamAlpha = null;
+
 function buildMarker(color) {
   const g = new THREE.Group();
   const ring = new THREE.Mesh(
@@ -24,11 +42,15 @@ function buildMarker(color) {
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.3;
   g.add(ring);
+  if (!beamAlpha) beamAlpha = beamAlphaTexture();
   const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.2, 2.2, 7, 18, 1, true),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false })
+    new THREE.CylinderGeometry(1.5, 1.9, 6.5, 18, 1, true),
+    new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0.35, alphaMap: beamAlpha,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false,
+    })
   );
-  beam.position.y = 3.8;
+  beam.position.y = 3.6;
   g.add(beam);
   const icon = new THREE.Mesh(
     new THREE.BoxGeometry(1, 1, 1),
@@ -37,6 +59,7 @@ function buildMarker(color) {
   icon.position.y = 3;
   g.add(icon);
   g.userData.icon = icon;
+  g.userData.beam = beam;
   g.visible = false;
   return g;
 }
@@ -96,6 +119,9 @@ export class Missions {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = time * 2;
       m.userData.icon.position.y = 3 + Math.sin(time * 3) * 0.3;
+      // Fade the beam with distance so it never reads as a solid pasted block
+      const d = m.position.distanceTo(playerPos);
+      m.userData.beam.material.opacity = 0.35 * THREE.MathUtils.clamp(1.15 - d / 90, 0.25, 1);
     }
     if (this.state === 'idle') {
       this.cooldown -= dt;

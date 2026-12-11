@@ -70,22 +70,34 @@ export class StreetMarket {
       blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
     });
 
-    // Two market rows along block edges near the centre of town
+    // Market rows: dense on the Thamel footpaths, one row in the west.
+    // x/z are the stall line, `side` flips the canopy to face the street.
     const rows = [
-      { x: roads[1] + ROAD_HALF + 2.2, z0: roads[1] + 8, z1: roads[1] + 34, side: 1 },
-      { x: roads[-2 + 2] - ROAD_HALF - 2.2, z0: roads[2] + 6, z1: roads[2] + 32, side: -1 },
+      // Thamel: along the road x=0 footpaths (blocks 2,3 and 3,2)
+      { x: -ROAD_HALF - 1.6, z0: 8, z1: 38, side: 1 },
+      { x: ROAD_HALF + 1.6, z0: -38, z1: -8, side: -1 },
+      // Thamel: along the road z=0 footpaths
+      { x: -38, z0: -ROAD_HALF - 1.6, z1: -8, side: 1, horiz: true },
+      { x: 8, z0: ROAD_HALF + 1.6, z1: 38, side: -1, horiz: true },
+      // West quarter market street
+      { x: roads[2] - ROAD_HALF - 1.6, z0: roads[2] + 8, z1: roads[2] + 36, side: -1 },
     ];
 
     for (const row of rows) {
+      // z0/z1 hold the along-street range for both orientations
       const n = Math.floor((row.z1 - row.z0) / 4.2);
       for (let i = 0; i < n; i++) {
         if (Math.random() < 0.18) continue; // gaps between stalls
-        this._stall(scene, obstacles, row.x, row.z0 + i * 4.2, row.side);
+        if (row.horiz) {
+          this._stall(scene, obstacles, row.z0 + i * 4.2, row.x, row.side, true);
+        } else {
+          this._stall(scene, obstacles, row.x, row.z0 + i * 4.2, row.side);
+        }
       }
     }
   }
 
-  _stall(scene, obstacles, x, z, side) {
+  _stall(scene, obstacles, x, z, side, horiz = false) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = side > 0 ? 0 : Math.PI;
@@ -170,7 +182,7 @@ export class StreetMarket {
     }
 
     scene.add(g);
-    obstacles.push({ x, z, hw: 1.7, hz: 1.0 });
+    obstacles.push(horiz ? { x, z, hw: 1.0, hz: 1.7 } : { x, z, hw: 1.7, hz: 1.0 });
   }
 
   update(dt, pos, nightFactor = 0) {
