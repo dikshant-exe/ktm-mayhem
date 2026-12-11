@@ -24,6 +24,7 @@ jobs:
           npm install -g @anthropic-ai/claude-code
           git config user.name "blast-bot"
           git config user.email "blast-bot@users.noreply.github.com"
+          printf 'node_modules/\nshots/\n' >> .git/info/exclude
       - name: Z.ai cooks
         timeout-minutes: 100
         continue-on-error: true
@@ -31,12 +32,15 @@ jobs:
           ANTHROPIC_BASE_URL: https://api.z.ai/api/anthropic
           ANTHROPIC_AUTH_TOKEN: ${{ secrets.ZAI_API_KEY }}
           PROMPT: |
-            KTM Mayhem is a basic prototype. Turn it into a polished open-world crime-comedy action game set in Kathmandu, with original characters, names and art only.
-            Graphics: shadows, great lighting, sky, mountains, textured roads with footpaths and potholes, detailed brick houses, shop signs, tangled wires, temples and stupas, night neon, weather.
-            Life: animated people, cows, dogs, realistic scooters, cars and microbuses, busy traffic.
-            Gameplay: get off and walk, hop into any vehicle, police chases with wanted stars, story missions, money, shops, garage, vehicle damage and explosions, street races, stunts.
-            Feel and UI: better physics and camera, particles, engine and street sounds, radio stations, start menu, pause, settings, controls help, minimap, clean HUD, touch controls.
-            You may use free CC0 assets; list them in CREDITS.md. Take Playwright screenshots to check your work if you can view images. Keep a checklist in PLAN.md, mix visual upgrades with new gameplay, and always improve the weakest part next. Keep it smooth on phones, keep 'npm run build' passing, commit after each improvement. Don't edit .github or commit secrets.
+            FINAL BOSS REBUILD of KTM Mayhem. The player says it looks like toys: capsule people, box vehicles, flat grass, empty wide roads. Fix that before adding any feature. Rewrite or delete old code freely.
+            First run only: write BOSS.md with these phases, then always continue the first unfinished one.
+            1. Assets: replace primitive shapes with real CC0 GLTF models and textures (Quaternius, Kenney, Poly Haven, ambientCG): animated rigged people, scooter with rider, cars, vans, animals. Credit them in CREDITS.md. If a download fails, try another source.
+            2. One gorgeous district first: a dense Thamel-like area with narrow streets, buildings wall to wall, shopfronts, signs, wires, crowds, a temple square. No empty grass.
+            3. Look: warm lighting, soft shadows, ambient occlusion, bloom, color grading, haze, believable mountains.
+            4. Feel: smooth driving, camera, collisions, animation, sound.
+            5. Action: car stealing, police chases, explosions, story missions.
+            6. UI, phone performance, bug fixing. Then expand the city at the same quality.
+            Take Playwright screenshots after each change and, if you can view images, judge them harshly and redo weak work. Never mark something done just because code exists. Keep 'npm run build' passing, commit after each improvement. Don't edit .github or commit secrets.
         run: |
           while claude -p "$PROMPT" --allowedTools "Bash,Read,Write,Edit,Glob,Grep"; do
             echo "Next round"
@@ -45,6 +49,7 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: |
+          git rm -r -q --cached --ignore-unmatch node_modules shots
           git add -A
           git diff --cached --quiet || git commit -m "More blast"
           git push "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" HEAD:main
