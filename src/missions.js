@@ -124,9 +124,10 @@ export class Missions {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = time * 2;
       m.userData.icon.position.y = 1.9 + Math.sin(time * 3) * 0.25;
-      // Fade the beam with distance so it never reads as a solid pasted block
+      // Beam is strong from afar (it's the wayfinding cue) but fades out up
+      // close, where it would otherwise fill the screen like frosted glass
       const d = m.position.distanceTo(playerPos);
-      m.userData.beam.material.opacity = 0.35 * THREE.MathUtils.clamp(1.15 - d / 90, 0.25, 1);
+      m.userData.beam.material.opacity = 0.5 * THREE.MathUtils.clamp((d - 9) / 26, 0.12, 1);
     }
     if (this.state === 'idle') {
       this.cooldown -= dt;

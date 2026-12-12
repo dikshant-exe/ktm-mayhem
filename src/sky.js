@@ -66,7 +66,7 @@ export class Sky {
       const c = document.createElement('canvas');
       c.width = 256; c.height = 128;
       const ctx = c.getContext('2d');
-      for (const [x, y, r] of [[70, 88, 44], [120, 74, 54], [178, 86, 46], [96, 96, 40], [150, 94, 44]]) {
+      for (const [x, y, r] of [[70, 82, 36], [120, 70, 42], [178, 80, 38], [96, 88, 32], [150, 86, 34]]) {
         const g = ctx.createRadialGradient(x, y, 2, x, y, r);
         g.addColorStop(0, 'rgba(255,255,255,0.85)');
         g.addColorStop(0.6, 'rgba(250,251,255,0.4)');
@@ -204,7 +204,7 @@ export class Sky {
     // Valley rim hills — dark, greenish, close
     mkRidge({ radius: 295, height: 30, color: 0x55584a, haze: 0.32, hazeColor: 0xaebfc9, snow: 0, seed: 2.2 });
     // Mid ranges — blue-gray, hazy
-    mkRidge({ radius: 335, height: 62, color: 0x5e6b82, haze: 0.42, hazeColor: 0xaebfc9, snow: 0.82, seed: 5.9 });
+    mkRidge({ radius: 335, height: 62, color: 0x596478, haze: 0.3, hazeColor: 0xaebfc9, snow: 0.94, seed: 5.9 });
     // High ranges — occasional snowfields
     mkRidge({ radius: 372, height: 105, color: 0x687690, haze: 0.52, hazeColor: 0xb4c4cf, snow: 0.62, seed: 9.4 });
     // Himalayan backdrop — massive, snow-capped, pale with distance

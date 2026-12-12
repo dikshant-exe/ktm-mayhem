@@ -36,9 +36,27 @@ wires, crowds, a temple square. No empty grass.
       fixed pickup marker stuck at world origin.
 - Known leftovers carried into Phase 3: night scene too dark, mountains flat.
 
-## Phase 3 — Look
+## Phase 3 — Look (IN PROGRESS)
 Warm lighting, soft shadows, ambient occlusion, bloom, color grading, haze,
 believable mountains.
+- [x] Warm elevation-tinted sun + shadowless fill + stronger hemi; ACES 1.28
+- [x] Ground: dusty-valley detail texture + macro overlay (was flat toon slab)
+- [x] Roads: UV-stretch bug fixed (H roads shared V texture), wheel-track
+      asphalt, paving-slab footpaths and plaza
+- [x] Mountains: 4 ridged-noise layers, baked haze, snow line, per-face
+      sun shading (was flat sawtooth rings); cumulus cloud sprites
+- [x] Stupa rebuilt (plinth terraces, dome, harmika eyes, 13-step spire)
+- [x] Scooter body: extruded side-profile shells (was sphere blobs)
+- [x] Marker beams slimmed + proximity-faded (were milk-glass towers)
+- [x] Kerbside parking rows + traffic actually visible (VehicleSystem.add
+      never attached meshes to the scene — traffic was invisible)
+- [ ] Distant generic blocks: repetitive white boxes, need variety
+- [ ] Market/chai stalls: crude boxes up close
+- PERF BASELINE (for phase 6): ~55k draw calls, ~20M tris/frame in the
+  scene as of Dec 2026 (headless SwiftShader measures ~2.5s/frame; real GPU
+  numbers needed). Vehicles invisible-until-added bug hid this. Biggest
+  contributors: 100 vehicles × multi-part GLBs, 665 skinned meshes
+  (peds 310 + scooter riders), prayer flags / stalls as individual meshes.
 
 ## Phase 4 — Feel
 Smooth driving, camera, collisions, animation, sound.

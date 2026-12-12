@@ -863,24 +863,42 @@ export class VehicleSystem {
   // same destruction hooks.
   add(v) {
     v.onDestroy = (veh) => { if (this.onDestroy) this.onDestroy(veh); };
+    if (!v.mesh.parent) this.scene.add(v.mesh); // AI + parked spawns render
     this.vehicles.push(v);
     return v;
   }
 
   _spawnParked(n) {
     const span = roads[roads.length - 1] - roads[0];
-    const kinds = ['scooter', 'car', 'tempo', 'micro', 'scooter'];
-    for (let i = 0; i < n; i++) {
-      const v = new Vehicle(kinds[i % kinds.length], 'parked');
-      const vertical = Math.random() < 0.5;
-      const line = roads[1 + Math.floor(Math.random() * (roads.length - 2))];
-      const along = roads[0] + Math.random() * span;
-      const side = Math.random() < 0.5 ? -1 : 1;
-      // Just off the road edge so traffic lanes stay clear
-      const off = line + side * (ROAD_HALF + 1.6);
+    const kinds = ['scooter', 'car', 'tempo', 'micro', 'scooter', 'car', 'tempo'];
+    let ki = 0;
+    const spawnOne = (vertical, line, along, side) => {
+      const v = new Vehicle(kinds[ki++ % kinds.length], 'parked');
+      // Kerbside on the asphalt edge, Kathmandu-style: traffic squeezes past
+      const off = line + side * (ROAD_HALF - 1.3);
       if (vertical) v.parkAt(new THREE.Vector3(off, 0, along), side * (Math.random() < 0.5 ? 0 : Math.PI));
       else v.parkAt(new THREE.Vector3(along, 0, off), side > 0 ? Math.PI / 2 : -Math.PI / 2);
       this.add(v);
+    };
+    // Guaranteed kerbside rows on the two Thamel streets through the centre
+    const centre = roads[Math.floor(roads.length / 2)];
+    for (const [vertical, line] of [[true, centre], [false, centre]]) {
+      for (const side of [-1, 1]) {
+        for (let a = -34; a <= 34; a += 9.5) {
+          if (Math.abs(a) < 5) continue; // keep the junction clear
+          if (Math.random() < 0.3) continue;
+          spawnOne(vertical, line, a + (Math.random() - 0.5) * 3, side);
+        }
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const vertical = Math.random() < 0.5;
+      const line = roads[1 + Math.floor(Math.random() * (roads.length - 2))];
+      // Cluster along the road, denser in the centre (Thamel)
+      const along = Math.random() < 0.55
+        ? centre + 23 + (Math.random() - 0.5) * 90
+        : roads[0] + Math.random() * span;
+      spawnOne(vertical, line, along, Math.random() < 0.5 ? -1 : 1);
     }
   }
 

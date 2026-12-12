@@ -660,8 +660,8 @@ export function buildCity(scene) {
   // The H geometry's long axis is X, i.e. the U coordinate — rotate the UVs.
   asphaltTexH.rotation = Math.PI / 2;
   asphaltTexH.center.set(0.5, 0.5);
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: asphaltTex, roughness: 0.94, metalness: 0 });
-  const roadMatH = new THREE.MeshStandardMaterial({ color: 0xffffff, map: asphaltTexH, roughness: 0.94, metalness: 0 });
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, map: asphaltTex, roughness: 0.94, metalness: 0 });
+  const roadMatH = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, map: asphaltTexH, roughness: 0.94, metalness: 0 });
   for (const r of roads) {
     const v = new THREE.Mesh(roadGeoV, roadMat);
     v.rotation.x = -Math.PI / 2;

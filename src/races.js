@@ -157,6 +157,12 @@ export class Races {
       }
     } else if (this.state === 'racing') {
       this.myTime += dt;
+      // Checkpoint beam fades out up close so it never fills the screen
+      const cpBeam = this.cpMarker.children.find((c) => c.geometry?.type === 'CylinderGeometry');
+      if (cpBeam) {
+        cpBeam.material.opacity = 0.3 * THREE.MathUtils.clamp(
+          (this._cpDist() - CP_RADIUS * 1.2) / 22, 0.1, 1);
+      }
       // Player checkpoint
       if (this._cpDist() < CP_RADIUS) {
         this.cpIdx += 1;

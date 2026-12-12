@@ -258,7 +258,7 @@ export class Story {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = this._time * 2.2;
       m.userData.icon.position.y = 1.9 + Math.sin(this._time * 3) * 0.25;
-      m.userData.beam.material.opacity = 0.3 * THREE.MathUtils.clamp(1.15 - m.position.distanceTo(pos) / 90, 0.25, 1);
+      m.userData.beam.material.opacity = 0.4 * THREE.MathUtils.clamp((m.position.distanceTo(pos) - 9) / 26, 0.12, 1);
     }
 
     if (this.state === 'to-giver') {
