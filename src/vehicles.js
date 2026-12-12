@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { roads, SPACING, GRID_N, ROAD_HALF } from './city.js';
 import { Assets } from './assets.js';
 
@@ -266,7 +267,10 @@ export function buildScooterModel() {
 
   group.userData.paint = paint;
   const riderParts = addRider(group);
-  return { group, wheels, steer: [wheelFront], headlight, tailMat, rider: riderParts };
+  riderParts.rider.traverse((o) => { o.userData.keep = true; });
+  steerCol.traverse((o) => { o.userData.keep = true; }); // handlebar steers
+  mergeVehicleBody(group);
+  return { group, wheels, steer: [wheelFront], driver: riderParts.rider, headlight, tailMat, rider: riderParts };
 }
 
 // The rider sits on the scooter (rigged, frozen Sitting clip).
@@ -284,15 +288,71 @@ function addRider(group) {
 const CAR_MODELS = ['sedan', 'sedan-sports', 'hatchback-sports', 'suv', 'suv-luxury'];
 const MICRO_MODELS = ['van', 'delivery', 'truck', 'garbage-truck', 'ambulance'];
 
+// ---------- vehicle draw-call merge ----------
+// Kenney GLBs ship a dozen small parts per car; with ~80 vehicles around
+// that was ~1000 draw calls for shapes that never move independently.
+// mergeVehicleBody bakes every static, single-material mesh (body, bumpers,
+// mirrors, lights) into one mesh per material. Kept out: wheels (spin/steer),
+// anything tagged userData.keep (drivers, light bars), skinned meshes, and
+// multi-material meshes. Animated-by-material parts (tail/head lights)
+// merge fine — the flash lives on the shared material, not the mesh.
+function mergeVehicleBody(g) {
+  g.updateMatrixWorld(true);
+  const gInv = g.matrixWorld.clone().invert();
+  const buckets = new Map();
+  const doomed = [];
+  g.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh || o.userData.keep) return;
+    for (let p = o; p !== g; p = p.parent) {
+      if (p.name && String(p.name).toLowerCase().startsWith('wheel')) return;
+    }
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    if (mats.length !== 1) return;
+    let geo = o.geometry.clone();
+    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(gInv, o.matrixWorld));
+    if (geo.index) geo = geo.toNonIndexed();
+    for (const attr of Object.keys(geo.attributes)) {
+      if (attr !== 'position' && attr !== 'normal' && attr !== 'uv') geo.deleteAttribute(attr);
+    }
+    const key = mats[0].uuid;
+    if (!buckets.has(key)) buckets.set(key, { geos: [], mat: mats[0] });
+    buckets.get(key).geos.push(geo);
+    doomed.push(o);
+  });
+  if (doomed.length < 2) return;
+  let merged = null;
+  try {
+    merged = new Map();
+    for (const [key, b] of buckets) {
+      merged.set(key, BufferGeometryUtils.mergeGeometries(b.geos, false));
+    }
+  } catch (e) {
+    return; // attribute mismatch — leave the originals in place
+  }
+  for (const o of doomed) o.parent.remove(o);
+  for (const [key, geo] of merged) {
+    const mesh = new THREE.Mesh(geo, buckets.get(key).mat);
+    mesh.name = 'merged-body';
+    mesh.castShadow = true;
+    g.add(mesh);
+  }
+}
+
+// Hide the skinned driver beyond this distance — a cabin detail nobody can
+// see across the street, but one that costs a skinned draw + skinning CPU.
+const DRIVER_FADE = 55 * 55;
+
 export function buildCarModel() {
   const name = CAR_MODELS[Math.floor(Math.random() * CAR_MODELS.length)];
   const built = Assets.cloneCar(name, 4.4);
   const g = built.scene;
   const { wheels, steer } = collectWheels(g);
   const lights = addVehicleLights(g);
+  const driver = addDriver(g);
+  driver.traverse((o) => { o.userData.keep = true; });
+  mergeVehicleBody(g);
   g.userData.paint = built.body && built.body.material ? built.body.material : mat(0x888888);
-  addDriver(g);
-  return { group: g, wheels, steer, tailMat: lights.tailMat, headlight: lights.headMat };
+  return { group: g, wheels, steer, driver, tailMat: lights.tailMat, headlight: lights.headMat };
 }
 
 export function buildMicroModel() {
@@ -301,9 +361,11 @@ export function buildMicroModel() {
   const g = built.scene;
   const { wheels, steer } = collectWheels(g);
   const lights = addVehicleLights(g);
+  const driver = addDriver(g, 0.55);
+  driver.traverse((o) => { o.userData.keep = true; });
+  mergeVehicleBody(g);
   g.userData.paint = built.body && built.body.material ? built.body.material : mat(0x888888);
-  addDriver(g, 0.55);
-  return { group: g, wheels, steer, tailMat: lights.tailMat, headlight: lights.headMat };
+  return { group: g, wheels, steer, driver, tailMat: lights.tailMat, headlight: lights.headMat };
 }
 
 // Auto-rickshaw: curved cab shell, canopy, three real wheels.
@@ -362,7 +424,8 @@ export function buildTempoModel() {
     wheels.push(wheelRear);
   }
 
-  addDriver(g, 0.35, 0.75);
+  const tempoDriver = addDriver(g, 0.35, 0.75);
+  tempoDriver.traverse((o) => { o.userData.keep = true; });
   const tailMat = mat(0x5a1010, 0xff2a2a, 0.15);
   const tail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.06), tailMat);
   tail.position.set(0, 0.85, -1.48);
@@ -373,8 +436,9 @@ export function buildTempoModel() {
   headlight.position.set(0, 0.62, 1.52);
   g.add(headlight);
 
+  mergeVehicleBody(g);
   g.userData.paint = paint;
-  return { group: g, wheels, steer: [wheelFront], headlight, tailMat };
+  return { group: g, wheels, steer: [wheelFront], driver: tempoDriver, headlight, tailMat };
 }
 
 export function buildPoliceModel() {
@@ -393,9 +457,13 @@ export function buildPoliceModel() {
   const barB = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.3), mat(0x3366ff, 0x3366ff, 0.2));
   barB.position.set(0.3, barY, min.z + size.z * 0.45);
   g.add(barR, barB);
-  addDriver(g);
+  const driver = addDriver(g);
+  driver.traverse((o) => { o.userData.keep = true; });
+  barR.userData.keep = true;
+  barB.userData.keep = true;
+  mergeVehicleBody(g);
   g.userData.paint = built.body && built.body.material ? built.body.material : mat(0xf2f2f2);
-  return { group: g, wheels, steer, lightbar: [barR, barB], tailMat: lights.tailMat, headlight: lights.headMat };
+  return { group: g, wheels, steer, driver, lightbar: [barR, barB], tailMat: lights.tailMat, headlight: lights.headMat };
 }
 
 // Shared AI driving: steer a Vehicle toward a point with arcade inputs.
@@ -496,6 +564,7 @@ export class Vehicle {
     this.headlight = built.headlight || null;
     this.lightbar = built.lightbar || null;
     this.tailMat = built.tailMat || null;
+    this.driver = built.driver || null;
     this.braking = false;
     this.mode = mode; // 'ai' | 'player' | 'parked'
 
@@ -949,6 +1018,9 @@ export class VehicleSystem {
       const d2 = dx * dx + dz * dz;
       const vis = d2 < 150 * 150;
       if (v.mesh.visible !== vis) v.mesh.visible = vis;
+      // Driver LOD: a cabin detail invisible past ~50m, but each one costs a
+      // skinned draw + per-frame skinning CPU.
+      if (v.driver && v.driver.visible !== (d2 < DRIVER_FADE)) v.driver.visible = d2 < DRIVER_FADE;
       if (v.mode !== 'ai') continue;
       if (d2 > 165 * 165) {
         v.relocateNear(playerPos);

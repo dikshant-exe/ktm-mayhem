@@ -175,13 +175,16 @@ export class ChaiStop {
     signBack.position.set(0, 2.95, D / 2 + 0.22);
     g.add(signBack);
 
-    // String of bulbs under the front roof edge
+    // String of bulbs under the front roof edge (merged into one mesh)
     this.bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd68c });
     this.bulbMat.userData.base = 0xffd68c;
-    for (let b = 0; b < 6; b++) {
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), this.bulbMat);
-      bulb.position.set(-W / 2 + 0.3 + b * ((W - 0.6) / 5), 2.42, D / 2 + 0.22);
-      g.add(bulb);
+    {
+      const bulbGeos = [];
+      for (let b = 0; b < 6; b++) {
+        bulbGeos.push(new THREE.SphereGeometry(0.045, 6, 5).translate(
+          -W / 2 + 0.3 + b * ((W - 0.6) / 5), 2.42, D / 2 + 0.22));
+      }
+      g.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(bulbGeos), this.bulbMat));
     }
 
     // Steam puffs above the kettle spout

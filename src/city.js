@@ -391,6 +391,57 @@ const buildingMats = [];
 // Emissive neon materials — dialed up at night, dimmed by loadshedding.
 const neonMats = [];
 
+// ---------- City-wide static geometry merger ----------
+// Every static builder (generic blocks, Thamel blocks, footpaths, signs,
+// flags, landmarks) drops its baked geometry into one of these buckets,
+// keyed by material. buildCity merges each bucket once at the end, so the
+// whole static city draws in a few dozen calls instead of ~2000.
+const staticBuckets = new Map(); // mat.uuid -> { geos: [], mat }
+// Materials whose merged geometry must NOT cast shadows (flat sign/flag
+// quads — depth-rendering hundreds of paper-thin boards is pure waste).
+const noShadowMats = new Set();
+// Shared Thamel kit materials, one per bucket key across the whole district.
+const thamelMatCache = new Map();
+// Shopfront signboards share one material per (name,color) city-wide.
+const signMatCache = new Map();
+// Night-glow neon strips share one material per color city-wide.
+const neonMatCache = new Map();
+// Prayer-flag cloth: one Lambert material per color, shared by the stupa
+// garlands and the street-span banners; all flag quads merge per color.
+const GARLAND_FLAG_COLORS = [0x35608f, 0xd9d5cb, 0xb93a3a, 0x3f8552, 0xc99e32];
+function flagMatFor(color) {
+  let m = neonMatCache.get('flag' + color);
+  if (!m) {
+    m = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, emissive: color, emissiveIntensity: 0.22 });
+    neonMatCache.set('flag' + color, m);
+    noShadowMats.add(m);
+  }
+  return m;
+}
+// Decorative catenary lines (wires, garlands) collect segment pairs here and
+// buildCity adds ONE LineSegments for all of them.
+const cityLineSegs = [];
+function pushLineSegs(pts) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    cityLineSegs.push(pts[i].x, pts[i].y, pts[i].z, pts[i + 1].x, pts[i + 1].y, pts[i + 1].z);
+  }
+}
+function staticBucket(mat) {
+  let b = staticBuckets.get(mat.uuid);
+  if (!b) {
+    b = { geos: [], mat, castShadow: !noShadowMats.has(mat) };
+    staticBuckets.set(mat.uuid, b);
+  }
+  return b;
+}
+// Bake a primitive at a world transform straight into a bucket.
+function staticAdd(mat, geo, px, py, pz, ry = 0, rz = 0) {
+  if (rz) geo.rotateZ(rz);
+  if (ry) geo.rotateY(ry);
+  geo.translate(px, py, pz);
+  staticBucket(mat).geos.push(geo);
+}
+
 function mulberry32(a) {
   return function () {
     a |= 0; a = (a + 0x6d2b79f5) | 0;
@@ -461,15 +512,17 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
   const count = Math.round(rowLen / KIT_W);
   const spacing = rowLen / count;         // modules squeezed ~3% to fit exactly
 
-  // --- Geometry buckets: everything in a block merges into a few draws ---
-  const buckets = new Map(); // key -> { geos: [], mat: THREE.Material }
+  // --- Geometry buckets: everything lands in the city-wide static merger ---
+  // (one material per key, shared by all Thamel blocks, merged once at the
+  // end of buildCity — a few draw calls for the whole district's kit work).
   const ensureBucket = (key, makeMat) => {
-    if (!buckets.has(key)) {
-      const b = { geos: [], mat: makeMat() };
-      buckets.set(key, b);
-      buildingMats.push(b.mat);
+    let mat = thamelMatCache.get(key);
+    if (!mat) {
+      mat = makeMat();
+      thamelMatCache.set(key, mat);
+      buildingMats.push(mat);
     }
-    return buckets.get(key);
+    return staticBucket(mat);
   };
   const texBucket = ensureBucket('tex', () => {
     // All kit modules share one 256x256 colormap — steal it from any of them
@@ -488,7 +541,9 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
   const bodyBucket = (color) => ensureBucket('body' + color.toString(16), () =>
     new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
   const BODY_COLORS = [0x9c6b4f, 0xa88d6f, 0x8f7a5e, 0x7d6650, 0xb09a7e];
-  const bucketKeyForMat = (m) => m.map ? 'tex' : 'flat_' + m.color.getHexString();
+  // Flat-colored kit pieces carry their tint in vertex colors, so every
+  // untextured module shares ONE white vertex-color material city-wide.
+  const bucketKeyForMat = (m) => m.map ? 'tex' : 'flat';
 
   // Normalize a baked geometry: world-space, non-indexed, uniform attributes.
   // tint (if given) is multiplied into vertex colors so whole lots can be
@@ -561,14 +616,14 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
           const s = normalizeGeo(sliceRange(srcNonIdx, g.start, g.count), m, tint, true);
           ensureBucket(bucketKeyForMat(mat), () => mat.map
             ? texBucket.mat
-            : new THREE.MeshStandardMaterial({ color: mat.color.clone().multiplyScalar(1.05), vertexColors: true, roughness: 0.95 }))
+            : new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.95 }))
             .geos.push(s);
         }
       } else {
         const key = bucketKeyForMat(mats[0]);
         ensureBucket(key, () => mats[0].map
           ? texBucket.mat
-          : new THREE.MeshStandardMaterial({ color: mats[0].color.clone().multiplyScalar(1.05), vertexColors: true, roughness: 0.95 }))
+          : new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.95 }))
           .geos.push(normalizeGeo(geo, m, tint, true));
       }
     });
@@ -634,33 +689,36 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
       const w = mods * spacing;
       const aMid = -face + (i + mods / 2) * spacing;
       // Shopfront signboards: flat board above the shop + occasional
-      // perpendicular hanging sign (the classic Thamel look)
+      // perpendicular hanging sign (the classic Thamel look). Materials are
+      // cached per (name,color) and geometry baked into the static merger —
+      // ~370 boards used to be 370 draw calls; now they share ~SHOP_NAMES.
       if (rng() < 0.7) {
         const [name, color] = SHOP_NAMES[Math.floor(rng() * SHOP_NAMES.length)];
-        const sMat = new THREE.MeshBasicMaterial({ map: makeSignTexture(name, color), side: THREE.DoubleSide });
-        // neonMats loop calls setHex(base) — it needs a number, not a CSS string
-        sMat.userData.base = new THREE.Color(color).getHex();
-        neonMats.push(sMat);
-        const flat = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.85, 0.9), sMat);
+        const sKey = name + '|' + color;
+        let sMat = signMatCache.get(sKey);
+        if (!sMat) {
+          sMat = new THREE.MeshBasicMaterial({ map: makeSignTexture(name, color), side: THREE.DoubleSide });
+          // neonMats loop calls setHex(base) — it needs a number, not a CSS string
+          sMat.userData.base = new THREE.Color(color).getHex();
+          neonMats.push(sMat);
+          signMatCache.set(sKey, sMat);
+          noShadowMats.add(sMat);
+        }
         const out = side.latSign * 0.1;
-        flat.position.set(
+        const flatRot = side.ax === 'x' ? (side.latSign > 0 ? 0 : Math.PI) : (side.latSign > 0 ? Math.PI / 2 : -Math.PI / 2);
+        staticAdd(sMat, new THREE.PlaneGeometry(w * 0.85, 0.9),
           side.ax === 'x' ? cx + aMid : cx + side.latSign * face + out,
           2.75,
-          side.ax === 'x' ? cz + side.latSign * face + out : cz + aMid
-        );
-        flat.rotation.y = side.ax === 'x' ? (side.latSign > 0 ? 0 : Math.PI) : (side.latSign > 0 ? Math.PI / 2 : -Math.PI / 2);
-        cityGroup.add(flat);
+          side.ax === 'x' ? cz + side.latSign * face + out : cz + aMid,
+          flatRot);
         if (rng() < 0.45) {
-          const hang = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.5), sMat);
           const along = aMid + (rng() - 0.5) * w * 0.7;
-          hang.position.set(
+          const hangRot = side.ax === 'x' ? Math.PI / 2 : 0;
+          staticAdd(sMat, new THREE.PlaneGeometry(0.7, 1.5),
             side.ax === 'x' ? cx + along : cx + side.latSign * (face + 0.45),
             2.6,
-            side.ax === 'x' ? cz + side.latSign * (face + 0.45) : cz + along
-          );
-          hang.rotation.y = side.ax === 'x' ? Math.PI / 2 : 0;
-          hang.rotation.z = (rng() - 0.5) * 0.08;
-          cityGroup.add(hang);
+            side.ax === 'x' ? cz + side.latSign * (face + 0.45) : cz + along,
+            hangRot, (rng() - 0.5) * 0.08);
         }
       }
       const depth = LOT_DEPTH - 0.5;
@@ -708,27 +766,6 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
     new THREE.MeshStandardMaterial({ color: 0x5a4f42, roughness: 1 }));
   addPrim(new THREE.BoxGeometry(coreW, 8.5, coreW), coreBucket, cx, 4.25, cz);
   obstacles.push({ x: cx, z: cz, hw: coreW / 2, hz: coreW / 2 });
-
-  // Merge every bucket and add to the scene.
-  let mergeOk = 0, mergeFail = 0;
-  for (const [, b] of buckets) {
-    if (!b.geos.length) continue;
-    let mergedGeo = null;
-    try {
-      mergedGeo = BufferGeometryUtils.mergeGeometries(b.geos, false);
-    } catch (err) {
-      if (typeof window !== 'undefined') window.__mergeErr = String(err.message).slice(0, 200);
-    }
-    if (!mergedGeo) { mergeFail++; continue; }
-    mergeOk++;
-    const mesh = new THREE.Mesh(mergedGeo, b.mat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    cityGroup.add(mesh);
-  }
-  if (typeof window !== 'undefined') {
-    window.__mergeStats = { ok: mergeOk, fail: mergeFail, misses: window.__kitMiss || {} };
-  }
 }
 
 export function buildCity(scene) {
@@ -736,6 +773,7 @@ export function buildCity(scene) {
   const cityGroup = new THREE.Group();
   scene.add(cityGroup);
   const m4 = new THREE.Matrix4();
+  staticBuckets.clear();
   // Shared lamp light-pool material (filled in by the street-lamp block below,
   // faded in/out by the main loop as night falls).
   const lampPoolMat = new THREE.MeshBasicMaterial({
@@ -763,18 +801,17 @@ export function buildCity(scene) {
   asphaltTexH.center.set(0.5, 0.5);
   const roadMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, map: asphaltTex, roughness: 0.94, metalness: 0 });
   const roadMatH = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, map: asphaltTexH, roughness: 0.94, metalness: 0 });
+  // All V roads merge into one mesh, all H roads into another (2 draws).
+  const roadVGeos = [], roadHGeos = [];
   for (const r of roads) {
-    const v = new THREE.Mesh(roadGeoV, roadMat);
-    v.rotation.x = -Math.PI / 2;
-    v.position.set(r, 0.02, 0);
-    v.receiveShadow = true;
-    cityGroup.add(v);
-    const h = new THREE.Mesh(roadGeoH, roadMatH);
-    h.rotation.x = -Math.PI / 2;
-    h.position.set(0, 0.02, r);
-    h.receiveShadow = true;
-    cityGroup.add(h);
+    roadVGeos.push(roadGeoV.clone().rotateX(-Math.PI / 2).translate(r, 0.02, 0));
+    roadHGeos.push(roadGeoH.clone().rotateX(-Math.PI / 2).translate(0, 0.02, r));
   }
+  const roadV = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(roadVGeos), roadMat);
+  const roadH = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(roadHGeos), roadMatH);
+  roadV.receiveShadow = true;
+  roadH.receiveShadow = true;
+  cityGroup.add(roadV, roadH);
 
   // --- Potholes (decals) ---
   {
@@ -839,29 +876,34 @@ export function buildCity(scene) {
   const sideGeoH = new THREE.BoxGeometry(inner, FH, FW);
   const curbGeoV = new THREE.BoxGeometry(FW + 0.25, FH * 0.5, inner);
   const curbGeoH = new THREE.BoxGeometry(inner, FH * 0.5, FW + 0.25);
-  for (let i = 0; i < roads.length - 1; i++) {
-    for (let j = 0; j < roads.length - 1; j++) {
-      const cx = (roads[i] + roads[i + 1]) / 2;
-      const cz = (roads[j] + roads[j + 1]) / 2;
-      const sides = [
-        [cx, cz - inner / 2 + FW / 2, sideGeoV, curbGeoV],
-        [cx, cz + inner / 2 - FW / 2, sideGeoV, curbGeoV],
-        [cx - inner / 2 + FW / 2, cz, sideGeoH, curbGeoH],
-        [cx + inner / 2 - FW / 2, cz, sideGeoH, curbGeoH],
-      ];
-      for (const [gx, gz, sg, cg] of sides) {
-        const s = new THREE.Mesh(sg, sg === sideGeoV ? sideMat : sideMatH);
-        s.position.set(gx, FH / 2, gz);
-        s.receiveShadow = true;
-        cityGroup.add(s);
-        const cb = new THREE.Mesh(cg, curbMat);
-        cb.position.set(gx, FH * 0.25, gz + (sg === sideGeoV ? (gz > cz ? 0.9 : -0.9) : 0));
-        cb.position.x += sg === sideGeoH ? (gx > cx ? 0.9 : -0.9) : 0;
-        cb.position.z += sg === sideGeoV ? 0 : 0;
-        cb.position.y = FH * 0.25;
-        cityGroup.add(cb);
+  {
+    // 8x8 blocks x 4 sides used to be 512 footpath+curb meshes; all curbs
+    // merge into one mesh, footpaths into two (one per orientation).
+    const sideVGeos = [], sideHGeos = [], curbGeos = [];
+    for (let i = 0; i < roads.length - 1; i++) {
+      for (let j = 0; j < roads.length - 1; j++) {
+        const cx = (roads[i] + roads[i + 1]) / 2;
+        const cz = (roads[j] + roads[j + 1]) / 2;
+        const sides = [
+          [cx, cz - inner / 2 + FW / 2, sideGeoV, curbGeoV, 0, -0.9],
+          [cx, cz + inner / 2 - FW / 2, sideGeoV, curbGeoV, 0, 0.9],
+          [cx - inner / 2 + FW / 2, cz, sideGeoH, curbGeoH, -0.9, 0],
+          [cx + inner / 2 - FW / 2, cz, sideGeoH, curbGeoH, 0.9, 0],
+        ];
+        for (const [gx, gz, sg, cg, cbx, cbz] of sides) {
+          const s = sg.clone().translate(gx, FH / 2, gz);
+          (sg === sideGeoV ? sideVGeos : sideHGeos).push(s);
+          curbGeos.push(cg.clone().translate(gx + cbx, FH * 0.25, gz + cbz));
+        }
       }
     }
+    const sideV = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(sideVGeos), sideMat);
+    const sideH = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(sideHGeos), sideMatH);
+    const curbs = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(curbGeos), curbMat);
+    sideV.receiveShadow = true;
+    sideH.receiveShadow = true;
+    curbs.receiveShadow = true;
+    cityGroup.add(sideV, sideH, curbs);
   }
 
   // --- Buildings ---
@@ -870,7 +912,10 @@ export function buildCity(scene) {
     tex: makeSignTexture(name, color),
     mat: new THREE.MeshBasicMaterial({ map: null }),
   }));
-  for (const s of signMats) s.mat = new THREE.MeshBasicMaterial({ map: s.tex });
+  for (const s of signMats) {
+    s.mat = new THREE.MeshBasicMaterial({ map: s.tex });
+    noShadowMats.add(s.mat);
+  }
   let signIdx = 0;
   const isCenter = (i) => i === Math.floor(roads.length / 2);
   // Blocks reserved for landmarks (built below, no generic houses)
@@ -904,31 +949,25 @@ export function buildCity(scene) {
         // Skyline character for the whole block
         const roll = rng();
         const [hLo, hHi] = roll < 0.35 ? [3.2, 6.2] : roll < 0.75 ? [4.2, 8.4] : [6.4, 12];
-        // Geometry buckets: facade-keyed + flat-colour clutter
-        const buckets = new Map();
+        // Geometry goes straight into the city-wide static merger — the
+        // ~74 generic blocks used to merge per block (~1000 meshes).
         const NEON = [0x40c4ff, 0xe040fb, 0xff9e80, 0x69f0ae];
-        const neonBkts = new Map();
-        const bucketFor = (key, mat) => {
-          if (!buckets.has(key)) buckets.set(key, { geos: [], mat });
-          return buckets.get(key);
-        };
         const addBox = (mat, x, y, z, w, h, d, ry = 0) => {
           const geo = new THREE.BoxGeometry(w, h, d);
           if (ry) geo.rotateY(ry);
           geo.translate(x, y, z);
-          bucketFor('geo_' + keyOf(mat), mat).geos.push(geo);
+          staticBucket(mat).geos.push(geo);
         };
-        const keyOf = (mat) => mat.uuid;
         const addCyl = (mat, x, y, z, r, h, seg = 10) => {
           const geo = new THREE.CylinderGeometry(r, r, h, seg);
           geo.translate(x, y, z);
-          bucketFor('geo_' + keyOf(mat), mat).geos.push(geo);
+          staticBucket(mat).geos.push(geo);
         };
         const house = (x, z, w, d, h, towardX, towardSign) => {
           const fi = Math.floor(rng() * FACADES.length);
           addBox(facadeMatFor(fi, w, h), x, h / 2, z, w, h, d);
           obstacles.push({ x, z, hw: w / 2, hz: d / 2 });
-          const clutterBkt = () => bucketFor('clutter', clutterMatFor(0x6b6560));
+          const clutterBkt = () => clutterMatFor(0x6b6560);
           // Setback top storey on taller houses (classic KTM step)
           if (h > 7 && rng() < 0.45) {
             const sw = w - 1.6, sd = d - 1.6, sh = 2.9;
@@ -938,10 +977,10 @@ export function buildCity(scene) {
           // Parapet ring on flat roofs
           if (h > 4 && rng() < 0.6) {
             const t = 0.14, ph = 0.55;
-            addBox(clutterBkt().mat, x, h + ph / 2, z - d / 2 + t / 2, w, ph, t);
-            addBox(clutterBkt().mat, x, h + ph / 2, z + d / 2 - t / 2, w, ph, t);
-            addBox(clutterBkt().mat, x - w / 2 + t / 2, h + ph / 2, z, t, ph, d - t * 2);
-            addBox(clutterBkt().mat, x + w / 2 - t / 2, h + ph / 2, z, t, ph, d - t * 2);
+            addBox(clutterBkt(), x, h + ph / 2, z - d / 2 + t / 2, w, ph, t);
+            addBox(clutterBkt(), x, h + ph / 2, z + d / 2 - t / 2, w, ph, t);
+            addBox(clutterBkt(), x - w / 2 + t / 2, h + ph / 2, z, t, ph, d - t * 2);
+            addBox(clutterBkt(), x + w / 2 - t / 2, h + ph / 2, z, t, ph, d - t * 2);
           }
           // Rooftop shed room (dark box with a lighter door face)
           if (h > 4.5 && rng() < 0.5) {
@@ -978,13 +1017,13 @@ export function buildCity(scene) {
           // Neon trim strips on some taller houses (night glow)
           if (h > 6 && rng() < 0.28) {
             const color = NEON[Math.floor(rng() * NEON.length)];
-            if (!neonBkts.has(color)) {
+            if (!neonMatCache.has(color)) {
               const nm = new THREE.MeshBasicMaterial({ color });
               nm.userData.base = color;
               neonMats.push(nm);
-              neonBkts.set(color, nm);
+              neonMatCache.set(color, nm);
             }
-            const nm = neonBkts.get(color);
+            const nm = neonMatCache.get(color);
             const ny = h * (0.55 + rng() * 0.3) + 0.1;
             addBox(nm, x, ny, z + d / 2 + 0.06, w * 0.96, 0.22, 0.1);
             addBox(nm, x, ny, z - d / 2 - 0.06, w * 0.96, 0.22, 0.1);
@@ -995,16 +1034,13 @@ export function buildCity(scene) {
               towardX ? z + (towardSign ? 1 : -1) * (w / 2 + 0.08) : z,
               towardX ? w * 0.9 : 0.15, 2.6, towardX ? 0.15 : d * 0.9);
             if (rng() < 0.5) {
-              const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), signMats[(i * 7 + j * 5 + Math.floor(rng() * SHOP_NAMES.length)) % signMats.length].mat);
+              const sMat = signMats[(i * 7 + j * 5 + Math.floor(rng() * SHOP_NAMES.length)) % signMats.length].mat;
               const out = (towardSign ? 1 : -1) * (towardX ? d / 2 + 0.2 : w / 2 + 0.2);
               if (towardX) {
-                sign.position.set(x, 3.1, z + out);
-                sign.rotation.y = towardSign ? 0 : Math.PI;
+                staticAdd(sMat, new THREE.PlaneGeometry(3.4, 0.85), x, 3.1, z + out, towardSign ? 0 : Math.PI);
               } else {
-                sign.position.set(x + out, 3.1, z);
-                sign.rotation.y = towardSign ? Math.PI / 2 : -Math.PI / 2;
+                staticAdd(sMat, new THREE.PlaneGeometry(3.4, 0.85), x + out, 3.1, z, towardSign ? Math.PI / 2 : -Math.PI / 2);
               }
-              cityGroup.add(sign);
             }
           }
         };
@@ -1034,15 +1070,6 @@ export function buildCity(scene) {
         if (rng() < 0.5) {
           house(cx + (rng() - 0.5) * 8, cz + (rng() - 0.5) * 8, 6 + rng() * 4, 6 + rng() * 4, 3.2 + rng() * 4, true, true);
         }
-        // Merge every bucket into a single mesh (few draw calls per block)
-        for (const { geos, mat } of buckets.values()) {
-          if (!geos.length) continue;
-          const merged = BufferGeometryUtils.mergeGeometries(geos.map((g) => g.toNonIndexed()));
-          const mesh = new THREE.Mesh(merged, mat);
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          cityGroup.add(mesh);
-        }
       }
     }
   }
@@ -1057,25 +1084,11 @@ export function buildCity(scene) {
     // Stepped mandala plinths: two square terraces + a rounded lotus ring
     for (let s = 0; s < 2; s++) {
       const w = 15 - s * 3.2;
-      const pl = new THREE.Mesh(new THREE.BoxGeometry(w, 0.65, w), stone);
-      pl.position.set(plaza, 0.33 + s * 0.65, plaza);
-      pl.castShadow = true;
-      pl.receiveShadow = true;
-      cityGroup.add(pl);
+      staticAdd(stone, new THREE.BoxGeometry(w, 0.65, w), plaza, 0.33 + s * 0.65, plaza);
     }
-    const lotus = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.6, 0.5, 24), stone);
-    lotus.position.set(plaza, 1.72, plaza);
-    lotus.castShadow = true;
-    lotus.receiveShadow = true;
-    cityGroup.add(lotus);
+    staticAdd(stone, new THREE.CylinderGeometry(5.2, 5.6, 0.5, 24), plaza, 1.72, plaza);
     // Whitewashed hemisphere dome
-    const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(4.3, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-      whitewash
-    );
-    dome.position.set(plaza, 1.95, plaza);
-    dome.castShadow = true;
-    cityGroup.add(dome);
+    staticAdd(whitewash, new THREE.SphereGeometry(4.3, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), plaza, 1.95, plaza);
     // Harmika: the gold cube with the painted eyes on each side face.
     // Eyes are drawn on a square canvas (white field, gold frame); the top
     // and bottom faces get plain gold so the cube reads as painted wood.
@@ -1123,21 +1136,11 @@ export function buildCity(scene) {
     for (let s = 0; s < 13; s++) {
       const t = s / 12;
       const r = 1.05 * (1 - t) + 0.2;
-      const step = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.14, 0.36, 12), gold);
-      step.position.set(plaza, 7.55 + s * 0.36, plaza);
-      step.castShadow = true;
-      cityGroup.add(step);
+      staticAdd(gold, new THREE.CylinderGeometry(r, r * 1.14, 0.36, 12), plaza, 7.55 + s * 0.36, plaza);
     }
-    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.1, 10), gold);
-    finial.position.set(plaza, spireTop + 0.5, plaza);
-    finial.castShadow = true;
-    cityGroup.add(finial);
+    staticAdd(gold, new THREE.ConeGeometry(0.4, 1.1, 10), plaza, spireTop + 0.5, plaza);
     // Prayer-flag garlands from the finial out to the plinth corners
-    const garlandColors = [0xb93a3a, 0xd9d5cb, 0x3f8552, 0xc99e32, 0x35608f];
-    const gMats = garlandColors.map((c) => new THREE.MeshLambertMaterial({
-      color: c, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.22,
-    }));
-    const lineMat2 = new THREE.LineBasicMaterial({ color: 0x2a2a30 });
+    // (flags + lines merge into the shared flag/line draws built below)
     const gGeo = new THREE.PlaneGeometry(0.55, 0.42);
     const top = new THREE.Vector3(plaza, spireTop + 0.85, plaza);
     for (let corner = 0; corner < 4; corner++) {
@@ -1153,16 +1156,14 @@ export function buildCity(scene) {
           top.z + (bot.z - top.z) * t
         ));
       }
-      cityGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat2));
+      pushLineSegs(pts);
       // Flags only on the outer half of the garland — near the spire they
       // overlap into a glitchy blue cluster on the gold steps.
       for (let f = 0; f < 4; f++) {
         const t = 0.42 + (f / 4) * 0.55;
         const p = pts[Math.round(t * n)];
-        const flag = new THREE.Mesh(gGeo, gMats[(corner * 2 + f) % gMats.length]);
-        flag.position.set(p.x, p.y - 0.23, p.z);
-        flag.rotation.y = Math.atan2(bot.x - top.x, bot.z - top.z);
-        cityGroup.add(flag);
+        staticAdd(flagMatFor(GARLAND_FLAG_COLORS[(corner * 2 + f) % GARLAND_FLAG_COLORS.length]),
+          gGeo.clone(), p.x, p.y - 0.23, p.z, Math.atan2(bot.x - top.x, bot.z - top.z));
       }
     }
   }
@@ -1187,12 +1188,9 @@ export function buildCity(scene) {
   {
     // Weathered cloth tones, lit by scene lights (unlit flags read as pasted
     // confetti in daylight and glow like beacons at night) with a faint
-    // self-glow so they still read after dark.
-    const FLAG_COLORS = [0x35608f, 0xd9d5cb, 0xb93a3a, 0x3f8552, 0xc99e32];
-    const flagMats = FLAG_COLORS.map((c) => new THREE.MeshLambertMaterial({
-      color: c, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.22,
-    }));
-    const lineMat = new THREE.LineBasicMaterial({ color: 0x2a2a30 });
+    // self-glow so they still read after dark. All quads merge per color
+    // into the shared flag buckets; lines join the single city LineSegments.
+    const flagMats = GARLAND_FLAG_COLORS.map((c) => flagMatFor(c));
     const flagGeo = new THREE.PlaneGeometry(0.5, 0.38);
     const spans = [];
     // Cross a street: 15m string from facade line to facade line (7.5m each
@@ -1216,14 +1214,12 @@ export function buildCity(scene) {
         const y = 5.4 - sag * Math.sin(Math.PI * t);
         pts.push(new THREE.Vector3(x0 + (x1 - x0) * t, y, z0 + (z1 - z0) * t));
       }
-      cityGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
+      pushLineSegs(pts);
       for (let f = 0; f < 7; f++) {
         const t = (f + 0.5) / 7;
         const p = pts[Math.round(t * n)];
-        const flag = new THREE.Mesh(flagGeo, flagMats[f % flagMats.length]);
-        flag.position.set(p.x, p.y - 0.21, p.z);
-        flag.rotation.y = Math.abs(x1 - x0) > Math.abs(z1 - z0) ? 0 : Math.PI / 2;
-        cityGroup.add(flag);
+        staticAdd(flagMats[f % flagMats.length], flagGeo.clone(), p.x, p.y - 0.21, p.z,
+          Math.abs(x1 - x0) > Math.abs(z1 - z0) ? 0 : Math.PI / 2);
       }
     }
   }
@@ -1239,53 +1235,30 @@ export function buildCity(scene) {
     // Stepped stone plinth (jagged mandala-style platforms)
     for (let s = 0; s < 3; s++) {
       const w = 16 - s * 3;
-      const pl = new THREE.Mesh(new THREE.BoxGeometry(w, 0.55, w), stoneMat);
-      pl.position.set(tx, 0.28 + s * 0.55, tz);
-      pl.castShadow = true;
-      pl.receiveShadow = true;
-      cityGroup.add(pl);
+      staticAdd(stoneMat, new THREE.BoxGeometry(w, 0.55, w), tx, 0.28 + s * 0.55, tz);
     }
     // Shrine body
-    const body = new THREE.Mesh(new THREE.BoxGeometry(6.5, 4, 6.5), brickMat);
-    body.position.set(tx, 3.8, tz);
-    body.castShadow = true;
-    cityGroup.add(body);
+    staticAdd(brickMat, new THREE.BoxGeometry(6.5, 4, 6.5), tx, 3.8, tz);
     // Doorway + lintel facing the street
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, 0.3), woodMat);
-    door.position.set(tx, 2.4, tz + 3.3);
-    cityGroup.add(door);
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 0.4), goldMat);
-    lintel.position.set(tx, 3.9, tz + 3.35);
-    cityGroup.add(lintel);
+    staticAdd(woodMat, new THREE.BoxGeometry(1.6, 2.6, 0.3), tx, 2.4, tz + 3.3);
+    staticAdd(goldMat, new THREE.BoxGeometry(2.6, 0.5, 0.4), tx, 3.9, tz + 3.35);
     // Three tiered roofs, shrinking, with gold ridges
+    const pagodaRoofMat = new THREE.MeshStandardMaterial({ color: 0x4a2c1a });
     for (let r = 0; r < 3; r++) {
       const size = 8.6 - r * 2.1;
       const yTop = 5.9 + r * 2.1;
-      const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(size, 1.5, 4),
-        new THREE.MeshStandardMaterial({ color: 0x4a2c1a })
-      );
-      roof.rotation.y = Math.PI / 4;
-      roof.position.set(tx, yTop, tz);
-      roof.castShadow = true;
-      cityGroup.add(roof);
-      const ridge = new THREE.Mesh(new THREE.TorusGeometry(size * 0.72, 0.14, 6, 4), goldMat);
-      ridge.rotation.x = Math.PI / 2;
-      ridge.rotation.z = Math.PI / 4;
-      ridge.position.set(tx, yTop - 0.35, tz);
-      cityGroup.add(ridge);
+      staticAdd(pagodaRoofMat, new THREE.ConeGeometry(size, 1.5, 4), tx, yTop, tz, Math.PI / 4);
+      const ridge = new THREE.TorusGeometry(size * 0.72, 0.14, 6, 4);
+      ridge.rotateZ(Math.PI / 4);
+      ridge.rotateX(Math.PI / 2);
+      ridge.translate(tx, yTop - 0.35, tz);
+      staticBucket(goldMat).geos.push(ridge);
     }
     // Golden finial
-    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.6, 8), goldMat);
-    finial.position.set(tx, 12.5, tz);
-    finial.castShadow = true;
-    cityGroup.add(finial);
+    staticAdd(goldMat, new THREE.ConeGeometry(0.5, 1.6, 8), tx, 12.5, tz);
     // Guardian lion-ish statues (abstract originals) flanking the steps
     for (const sx of [-1, 1]) {
-      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 0.9), stoneMat);
-      guard.position.set(tx + sx * 5.4, 1.9, tz + 7.2);
-      guard.castShadow = true;
-      cityGroup.add(guard);
+      staticAdd(stoneMat, new THREE.BoxGeometry(0.9, 1.2, 0.9), tx + sx * 5.4, 1.9, tz + 7.2);
     }
     obstacles.push({ x: tx, z: tz, hw: 8, hz: 8 });
   }
@@ -1296,21 +1269,10 @@ export function buildCity(scene) {
     const sz = (roads[GRID_N + 1] + roads[GRID_N + 2]) / 2;
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf7f3e8 });
     // Paved ring walkway
-    const ring = new THREE.Mesh(
-      new THREE.CylinderGeometry(9.5, 9.5, 0.25, 24),
-      new THREE.MeshStandardMaterial({ color: 0xb9b0a0 })
-    );
-    ring.position.set(sx, 0.12, sz);
-    ring.receiveShadow = true;
-    cityGroup.add(ring);
+    staticAdd(new THREE.MeshStandardMaterial({ color: 0xb9b0a0 }),
+      new THREE.CylinderGeometry(9.5, 9.5, 0.25, 24), sx, 0.12, sz);
     // Dome
-    const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(6, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-      whiteMat
-    );
-    dome.position.set(sx, 0.25, sz);
-    dome.castShadow = true;
-    cityGroup.add(dome);
+    staticAdd(whiteMat, new THREE.SphereGeometry(6, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), sx, 0.25, sz);
     // Harmika cube painted with watchful eyes (canvas texture, original art)
     const eyeCanvas = document.createElement('canvas');
     eyeCanvas.width = eyeCanvas.height = 128;
@@ -1357,21 +1319,13 @@ export function buildCity(scene) {
     harmika.castShadow = true;
     cityGroup.add(harmika);
     // Stepped golden spire
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(1.8, 7, 12), goldMat);
-    spire.position.set(sx, 12, sz);
-    spire.castShadow = true;
-    cityGroup.add(spire);
+    staticAdd(goldMat, new THREE.ConeGeometry(1.8, 7, 12), sx, 12, sz);
     // Prayer wheels around the walkway
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0xc9a227 });
     for (let w = 0; w < 12; w++) {
       const a = (w / 12) * Math.PI * 2;
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.5, 10), wheelMat);
-      wheel.position.set(sx + Math.cos(a) * 9, 1, sz + Math.sin(a) * 9);
-      wheel.castShadow = true;
-      cityGroup.add(wheel);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.8, 0.22), woodMat);
-      post.position.set(sx + Math.cos(a) * 9.4, 1.1, sz + Math.sin(a) * 9.4);
-      cityGroup.add(post);
+      staticAdd(wheelMat, new THREE.CylinderGeometry(0.5, 0.5, 1.5, 10), sx + Math.cos(a) * 9, 1, sz + Math.sin(a) * 9);
+      staticAdd(woodMat, new THREE.BoxGeometry(0.22, 1.8, 0.22), sx + Math.cos(a) * 9.4, 1.1, sz + Math.sin(a) * 9.4);
     }
     obstacles.push({ x: sx, z: sz, hw: 8, hz: 8 });
   }
@@ -1429,51 +1383,30 @@ export function buildCity(scene) {
     shrineGlow.userData.base = 0xffb347;
     neonMats.push(shrineGlow);
     for (const [sx, sz] of shrineSpots) {
-      const g = new THREE.Group();
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1, 2.6), stoneMat);
-      plinth.position.y = 0.5;
-      plinth.castShadow = true;
-      g.add(plinth);
-      const miniDome = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), stoneMat);
-      miniDome.position.y = 1;
-      miniDome.castShadow = true;
-      g.add(miniDome);
-      const miniSpire = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.9, 8), goldMat);
-      miniSpire.position.y = 2.2;
-      g.add(miniSpire);
+      staticAdd(stoneMat, new THREE.BoxGeometry(2.6, 1, 2.6), sx, 0.5, sz);
+      staticAdd(stoneMat, new THREE.SphereGeometry(1.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), sx, 1, sz);
+      staticAdd(goldMat, new THREE.ConeGeometry(0.25, 0.9, 8), sx, 2.2, sz);
       // Ever-burning oil lamp
-      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), shrineGlow);
-      flame.position.set(1.6, 1.3, 1.6);
-      g.add(flame);
-      g.position.set(sx, 0, sz);
-      cityGroup.add(g);
+      staticAdd(shrineGlow, new THREE.SphereGeometry(0.14, 8, 6), sx + 1.6, 1.3, sz + 1.6);
       obstacles.push({ x: sx, z: sz, hw: 1.4, hz: 1.4 });
     }
   }
 
   // --- Landmark: pagoda temple in one corner block ---
-  const tx = roads[GRID_N - 2] + SPACING / 2;
-  const tz = roads[GRID_N + 2] - SPACING / 2;
-  const temple = new THREE.Group();
-  temple.position.set(tx, 0, tz);
-  const tiers = 3;
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b3a2f });
-  const postMat = new THREE.MeshStandardMaterial({ color: 0x5a3a28 });
-  for (let t = 0; t < tiers; t++) {
-    const s = 9 - t * 2.4;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(s, 0.7, s), roofMat);
-    roof.position.y = 2 + t * 2.2;
-    temple.add(roof);
-    const peak = new THREE.Mesh(new THREE.ConeGeometry(s * 0.22, 1.2, 4), roofMat);
-    peak.position.y = 2.8 + t * 2.2;
-    temple.add(peak);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(s * 0.7, 1.5, s * 0.7), postMat);
-    body.position.y = 1.2 + t * 2.2;
-    temple.add(body);
+  {
+    const tx = roads[GRID_N - 2] + SPACING / 2;
+    const tz = roads[GRID_N + 2] - SPACING / 2;
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b3a2f });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x5a3a28 });
+    const tiers = 3;
+    for (let t = 0; t < tiers; t++) {
+      const s = 9 - t * 2.4;
+      staticAdd(roofMat, new THREE.BoxGeometry(s, 0.7, s), tx, 2 + t * 2.2, tz);
+      staticAdd(roofMat, new THREE.ConeGeometry(s * 0.22, 1.2, 4), tx, 2.8 + t * 2.2, tz);
+      staticAdd(postMat, new THREE.BoxGeometry(s * 0.7, 1.5, s * 0.7), tx, 1.2 + t * 2.2, tz);
+    }
+    obstacles.push({ x: tx, z: tz, hw: 5.5, hz: 5.5 });
   }
-  temple.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  cityGroup.add(temple);
-  obstacles.push({ x: tx, z: tz, hw: 5.5, hz: 5.5 });
 
   // --- Utility poles + tangled wires ---
   {
@@ -1604,6 +1537,37 @@ export function buildCity(scene) {
       inst.receiveShadow = true;
       cityGroup.add(inst);
     }
+  }
+
+  // --- City-wide static merge: one mesh per material for the whole city ---
+  // Every block / landmark / sign / flag baked geometry above into
+  // staticBuckets; merging once here keeps the static city in a few dozen
+  // draw calls (was ~2000 individual meshes).
+  let mergeOk = 0, mergeFail = 0;
+  for (const [, b] of staticBuckets) {
+    if (!b.geos.length) continue;
+    let mergedGeo = null;
+    try {
+      mergedGeo = BufferGeometryUtils.mergeGeometries(
+        b.geos.map((g) => (g.index ? g.toNonIndexed() : g)), false);
+    } catch (err) {
+      if (typeof window !== 'undefined') window.__mergeErr = String(err.message).slice(0, 200);
+    }
+    if (!mergedGeo) { mergeFail++; continue; }
+    mergeOk++;
+    const mesh = new THREE.Mesh(mergedGeo, b.mat);
+    mesh.castShadow = b.castShadow;
+    mesh.receiveShadow = true;
+    cityGroup.add(mesh);
+  }
+  // All decorative catenary lines (flag spans, garlands) as one draw.
+  if (cityLineSegs.length) {
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(cityLineSegs, 3));
+    cityGroup.add(new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0x2a2a30 })));
+  }
+  if (typeof window !== 'undefined') {
+    window.__mergeStats = { ok: mergeOk, fail: mergeFail, misses: window.__kitMiss || {} };
   }
 
   return { obstacles, buildingMats, neonMats, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza) };

@@ -93,6 +93,7 @@ export class StreetMarket {
       map: makeBulbTexture(), color: 0xffd68c, transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
     });
+    this._bulbPts = []; // world positions, gathered per stall below
 
     // Shared stall materials + per-stall geometry merging (few draws each)
     this.woodMat = new THREE.MeshStandardMaterial({ map: makePlankTexture('#8a5a33'), roughness: 0.9 });
@@ -103,6 +104,27 @@ export class StreetMarket {
     this.sackMat = new THREE.MeshStandardMaterial({ color: 0xc2ac83, roughness: 1 });
     this._priceTex = null;
     this._rows(scene, obstacles);
+
+    // All stall bulbs merged into one mesh, all halos into one Points draw.
+    const bulbGeos = [];
+    for (let i = 0; i < this._bulbPts.length; i += 3) {
+      bulbGeos.push(new THREE.SphereGeometry(0.055, 6, 5).translate(
+        this._bulbPts[i], this._bulbPts[i + 1], this._bulbPts[i + 2]));
+    }
+    const bulbs = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(bulbGeos), this.bulbMat);
+    scene.add(bulbs);
+    const haloGeo = new THREE.BufferGeometry();
+    haloGeo.setAttribute('position', new THREE.Float32BufferAttribute(
+      this._bulbPts.map((v, i) => (i % 3 === 2 ? v + 0.05 : v)), 3));
+    this.haloPoints = new THREE.Points(haloGeo, new THREE.PointsMaterial({
+      map: makeBulbTexture(), color: 0xffd68c, size: 0.5, sizeAttenuation: true,
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    this.haloPoints.renderOrder = 2;
+    scene.add(this.haloPoints);
+    if (this._priceGeos.length) {
+      scene.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(this._priceGeos), this._priceMat));
+    }
   }
 
   _rows(scene, obstacles) {
@@ -261,12 +283,19 @@ export class StreetMarket {
         Math.random() * 3, 0.65, 1, 1);
     }
 
-    // Price board leaning on the table front
-    const price = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), new THREE.MeshBasicMaterial({ map: this._priceTexture() }));
-    price.position.set(1.15, 0.62, 0.82);
-    price.rotation.x = -0.35;
-    price.rotation.y = Math.PI;
-    g.add(price);
+    // Price board leaning on the table front — baked into a shared
+    // city-wide merged mesh (one draw for all boards, one shared material).
+    if (!this._priceMat) {
+      this._priceMat = new THREE.MeshBasicMaterial({ map: this._priceTexture() });
+      this._priceGeos = [];
+    }
+    const pg = new THREE.PlaneGeometry(0.42, 0.3);
+    pg.rotateY(Math.PI);   // match mesh euler order XYZ: Y first, then X
+    pg.rotateX(-0.35);
+    pg.translate(1.15, 0.62, 0.82);
+    // into world space (stall group rotation/position)
+    pg.applyMatrix4(new THREE.Matrix4().makeRotationY(g.rotation.y).setPosition(x, 0, z));
+    this._priceGeos.push(pg);
 
     // Vendor behind the table (static posed human)
     const vendor = Assets.cloneBg(Math.random() < 0.5 ? 'Male_Standing' : 'Female_Standing');
@@ -276,15 +305,14 @@ export class StreetMarket {
     g.add(vendor);
     this.vendors.push({ fig: vendor, nextWave: Math.random() * 8 + 4 });
 
-    // String of bulbs along the canopy edge (night glow)
+    // String of bulbs along the canopy edge (night glow) — positions only;
+    // the bulbs and their halos merge into ONE mesh + ONE Points draw for
+    // the whole market (was 6 sphere meshes + 6 sprites per stall).
+    const ry = g.rotation.y;
+    const cs = Math.cos(ry), sn = Math.sin(ry);
     for (let b = 0; b < 6; b++) {
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), this.bulbMat);
-      bulb.position.set(-1.7 + b * 0.68, 2.24, 1.1);
-      g.add(bulb);
-      const halo = new THREE.Sprite(this.haloMat);
-      halo.scale.set(0.5, 0.5, 1);
-      halo.position.set(bulb.position.x, bulb.position.y, bulb.position.z + 0.05);
-      g.add(halo);
+      const bx = -1.7 + b * 0.68, bz = 1.1;
+      this._bulbPts.push(x + bx * cs + bz * sn, 2.24, z - bx * sn + bz * cs);
     }
 
     // Merge the static buckets
@@ -319,5 +347,6 @@ export class StreetMarket {
     // Bulbs glow at night
     this.bulbMat.color.setHex(0xffd68c).multiplyScalar(0.45 + nightFactor * 0.55);
     this.haloMat.opacity = nightFactor * 0.5;
+    this.haloPoints.material.opacity = nightFactor * 0.5;
   }
 }
