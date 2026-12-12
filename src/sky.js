@@ -60,6 +60,38 @@ export class Sky {
     this.stars = new THREE.Points(starGeo, starMat);
     dome.add(this.stars);
 
+    // Cumulus puffs: soft radial-blob sprites riding the dome. Flattened and
+    // layered so they read as cloud banks, not billboards.
+    const cloudTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      for (const [x, y, r] of [[70, 88, 44], [120, 74, 54], [178, 86, 46], [96, 96, 40], [150, 94, 44]]) {
+        const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+        g.addColorStop(0, 'rgba(255,255,255,0.85)');
+        g.addColorStop(0.6, 'rgba(250,251,255,0.4)');
+        g.addColorStop(1, 'rgba(250,251,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 128);
+      }
+      return new THREE.CanvasTexture(c);
+    })();
+    this.clouds = [];
+    for (let i = 0; i < 14; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: cloudTex, transparent: true, opacity: 0.5 + Math.random() * 0.25,
+        depthWrite: false, fog: false,
+      });
+      const s = new THREE.Sprite(mat);
+      const a = Math.random() * Math.PI * 2;
+      const elev = 0.18 + Math.random() * 0.38;
+      const r = 330 + Math.random() * 60;
+      s.position.set(Math.cos(a) * Math.cos(elev) * r, Math.sin(elev) * r, Math.sin(a) * Math.cos(elev) * r);
+      s.scale.set(90 + Math.random() * 90, 36 + Math.random() * 30, 1);
+      dome.add(s);
+      this.clouds.push(s);
+    }
+
     // Moon: soft cratered disc opposite the sun
     const moonTex = (() => {
       const c = document.createElement('canvas');
@@ -119,22 +151,31 @@ export class Sky {
       // the craggy detail. |sin| kinks at zero-crossings — that's the ridge.
       const ridgeLine = (a) => {
         const n =
-          0.5 * Math.abs(Math.sin(2 * a + seed)) +
+          0.44 * Math.abs(Math.sin(2 * a + seed)) +
           0.26 * Math.abs(Math.sin(5 * a + seed * 2.7)) +
-          0.14 * Math.abs(Math.sin(11 * a + seed * 5.1)) +
-          0.07 * Math.abs(Math.sin(23 * a + seed * 9.3)) +
-          0.03 * Math.abs(Math.sin(47 * a + seed * 13.7));
-        return Math.pow(n, 1.25); // deepen the valleys
+          0.16 * Math.abs(Math.sin(11 * a + seed * 5.1)) +
+          0.09 * Math.abs(Math.sin(23 * a + seed * 9.3)) +
+          0.05 * Math.abs(Math.sin(47 * a + seed * 13.7));
+        return Math.pow(n, 1.15); // deepen the valleys
       };
+      // Sun azimuth for face shading: mountains light up on one flank and
+      // fall into shadow on the other — the cue that sells mass.
+      const sunAz = seed * 0.7;
+      let prevH = null;
       for (let i = 0; i <= segs; i++) {
         const a = (i / segs) * Math.PI * 2;
         const hn = ridgeLine(a);
+        // slope sign vs the sun: rising toward it = lit, falling = shade
+        const slope = prevH === null ? 0 : hn - prevH;
+        prevH = hn;
+        const faceLight = 0.78 + 0.3 * Math.cos(a - sunAz) * slope * 26;
+        const lit = THREE.MathUtils.clamp(faceLight, 0.62, 1.1);
         const h = Math.max(height * 0.12, height * hn);
         const r = radius * (0.996 + 0.004 * Math.sin(a * 89 + seed));
         pos.push(Math.cos(a) * radius, -6, Math.sin(a) * radius);
         pos.push(Math.cos(a) * r, h, Math.sin(a) * r);
         // Rock blended toward haze; tops sit in the dust, bases stay dark
-        const cRock = base.clone().offsetHSL(0, 0, (hn - 0.5) * 0.06);
+        const cRock = base.clone().offsetHSL(0, 0, (hn - 0.5) * 0.06).multiplyScalar(lit);
         const cBase = cRock.clone().lerp(hz, haze * 0.55);
         const cTop = cRock.clone().lerp(hz, haze);
         // Snow above the snow line, broken up by an azimuthal dither
@@ -176,9 +217,12 @@ export class Sky {
     // Horizon warmer & paler; sunset warmth comes through daynight's tint
     this.domeUniforms.horizonColor.value.copy(skyColor).lerp(new THREE.Color(0xffe6c4), 0.35 * (1 - nightFactor)).lerp(new THREE.Color(0x2a3560), nightFactor * 0.4);
     this.dome.position.set(camera.position.x, 0, camera.position.z);
-    // Stars fade in with night; ridges sink deep into darkness
+    // Stars fade in with night; ridges sink deep into darkness; clouds dim
     this.stars.material.opacity = nightFactor * 0.9;
     const ridgeK = 1 - nightFactor * 0.92;
     for (const r of this.ridges) r.mesh.material.color.setScalar(ridgeK);
+    for (const c of this.clouds) {
+      c.material.color.setScalar(0.35 + (1 - nightFactor) * 0.65);
+    }
   }
 }

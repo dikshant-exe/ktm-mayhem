@@ -55,7 +55,7 @@ export class Races {
 
     // Start ring
     this.ring = new THREE.Mesh(
-      new THREE.TorusGeometry(3, 0.3, 8, 28),
+      new THREE.TorusGeometry(2.2, 0.22, 8, 24),
       new THREE.MeshToonMaterial({ color: 0xffd94d, emissive: 0xffd94d, emissiveIntensity: 1.3 })
     );
     this.ring.rotation.x = Math.PI / 2;
@@ -72,14 +72,14 @@ export class Races {
     ring.position.y = 0.3;
     this.cpMarker.add(ring);
     const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(CP_RADIUS * 0.7, CP_RADIUS * 0.85, 9, 18, 1, true),
+      new THREE.CylinderGeometry(CP_RADIUS * 0.45, CP_RADIUS * 0.55, 7, 16, 1, true),
       new THREE.MeshBasicMaterial({
-        color: 0x69f0ae, transparent: true, opacity: 0.22,
+        color: 0x69f0ae, transparent: true, opacity: 0.15,
         alphaMap: cpBeamAlpha(), blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide, depthWrite: false,
       })
     );
-    beam.position.y = 4.5;
+    beam.position.y = 3.6;
     this.cpMarker.add(beam);
     this.cpMarker.visible = false;
     scene.add(this.cpMarker);

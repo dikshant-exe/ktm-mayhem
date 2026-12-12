@@ -874,50 +874,55 @@ export function buildCity(scene) {
     dome.position.set(plaza, 1.95, plaza);
     dome.castShadow = true;
     cityGroup.add(dome);
-    // Harmika: the gold cube with the painted eyes on each face
+    // Harmika: the gold cube with the painted eyes on each side face.
+    // Eyes are drawn on a square canvas (white field, gold frame); the top
+    // and bottom faces get plain gold so the cube reads as painted wood.
     const eyeCanvas = document.createElement('canvas');
-    eyeCanvas.width = 128; eyeCanvas.height = 128;
+    eyeCanvas.width = 256; eyeCanvas.height = 256;
     {
       const ec = eyeCanvas.getContext('2d');
-      ec.fillStyle = '#c99a2e';
-      ec.fillRect(0, 0, 128, 128);
-      ec.fillStyle = '#f4e8ce';
-      ec.fillRect(6, 6, 116, 116);
-      // Two wisdom eyes over a curling nose (the Nepali '1')
-      ec.fillStyle = '#1d1d24';
-      for (const ex of [36, 92]) {
+      ec.fillStyle = '#f6ecd4';
+      ec.fillRect(0, 0, 256, 256);
+      ec.strokeStyle = '#c99a2e';
+      ec.lineWidth = 18;
+      ec.strokeRect(9, 9, 238, 238);
+      // Two wisdom eyes over the curling nose (the Nepali '1')
+      for (const ex of [86, 170]) {
+        ec.fillStyle = '#1d1d24';
         ec.beginPath();
-        ec.ellipse(ex, 48, 17, 11, 0, 0, Math.PI * 2);
+        ec.ellipse(ex, 108, 30, 19, 0, 0, Math.PI * 2);
         ec.fill();
-      }
-      ec.fillStyle = '#f4e8ce';
-      for (const ex of [36, 92]) {
+        ec.fillStyle = '#f6ecd4';
         ec.beginPath();
-        ec.ellipse(ex + 3, 47, 6, 4, 0, 0, Math.PI * 2);
+        ec.ellipse(ex + 6, 105, 10, 7, 0, 0, Math.PI * 2);
         ec.fill();
       }
       ec.strokeStyle = '#1d1d24';
-      ec.lineWidth = 7;
+      ec.lineWidth = 13;
       ec.beginPath();
-      ec.moveTo(64, 64);
-      ec.bezierCurveTo(52, 72, 52, 92, 64, 100);
-      ec.bezierCurveTo(76, 92, 76, 72, 64, 64);
+      ec.moveTo(128, 136);
+      ec.bezierCurveTo(106, 152, 106, 188, 128, 204);
+      ec.bezierCurveTo(150, 188, 150, 152, 128, 136);
       ec.stroke();
     }
     const eyeTex = new THREE.CanvasTexture(eyeCanvas);
     eyeTex.colorSpace = THREE.SRGBColorSpace;
-    const harmikaMat = new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.8 });
-    const harmika = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.9, 2.3), harmikaMat);
-    harmika.position.set(plaza, 6.55, plaza);
+    const harmikaSide = new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.8 });
+    const harmikaCap = new THREE.MeshStandardMaterial({ color: 0xc99a2e, roughness: 0.55, metalness: 0.3 });
+    const harmika = new THREE.Mesh(
+      new THREE.BoxGeometry(2.1, 1.8, 2.1),
+      [harmikaSide, harmikaSide, harmikaCap, harmikaCap, harmikaSide, harmikaSide]
+    );
+    harmika.position.set(plaza, 6.45, plaza);
     harmika.castShadow = true;
     cityGroup.add(harmika);
     // Golden spire: 13 tapering steps (the stages to enlightenment)
-    const spireTop = 13.2;
+    const spireTop = 12.4;
     for (let s = 0; s < 13; s++) {
       const t = s / 12;
-      const r = 1.5 * (1 - t) + 0.28;
-      const step = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.12, 0.44, 12), gold);
-      step.position.set(plaza, 7.75 + s * 0.42, plaza);
+      const r = 1.05 * (1 - t) + 0.2;
+      const step = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.14, 0.36, 12), gold);
+      step.position.set(plaza, 7.55 + s * 0.36, plaza);
       step.castShadow = true;
       cityGroup.add(step);
     }
@@ -932,7 +937,7 @@ export function buildCity(scene) {
     }));
     const lineMat2 = new THREE.LineBasicMaterial({ color: 0x2a2a30 });
     const gGeo = new THREE.PlaneGeometry(0.55, 0.42);
-    const top = new THREE.Vector3(plaza, spireTop + 1.0, plaza);
+    const top = new THREE.Vector3(plaza, spireTop + 0.85, plaza);
     for (let corner = 0; corner < 4; corner++) {
       const a = Math.PI / 4 + corner * Math.PI / 2;
       const bot = new THREE.Vector3(plaza + Math.cos(a) * 7.6, 1.4, plaza + Math.sin(a) * 7.6);
@@ -947,9 +952,12 @@ export function buildCity(scene) {
         ));
       }
       cityGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat2));
-      for (let f = 0; f < 6; f++) {
-        const p = pts[Math.round(((f + 0.5) / 6) * n)];
-        const flag = new THREE.Mesh(gGeo, gMats[(corner + f) % gMats.length]);
+      // Flags only on the outer half of the garland — near the spire they
+      // overlap into a glitchy blue cluster on the gold steps.
+      for (let f = 0; f < 4; f++) {
+        const t = 0.42 + (f / 4) * 0.55;
+        const p = pts[Math.round(t * n)];
+        const flag = new THREE.Mesh(gGeo, gMats[(corner * 2 + f) % gMats.length]);
         flag.position.set(p.x, p.y - 0.23, p.z);
         flag.rotation.y = Math.atan2(bot.x - top.x, bot.z - top.z);
         cityGroup.add(flag);

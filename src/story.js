@@ -43,7 +43,7 @@ function beamAlphaTexture() {
 function marker(color) {
   const g = new THREE.Group();
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(2.6, 0.3, 8, 28),
+    new THREE.TorusGeometry(1.5, 0.16, 8, 24),
     new THREE.MeshToonMaterial({ color })
   );
   ring.rotation.x = Math.PI / 2;
@@ -51,19 +51,19 @@ function marker(color) {
   g.add(ring);
   if (!beamAlpha) beamAlpha = beamAlphaTexture();
   const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.5, 1.9, 6.5, 18, 1, true),
+    new THREE.CylinderGeometry(0.8, 1.05, 5.2, 16, 1, true),
     new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity: 0.3, alphaMap: beamAlpha,
+      color, transparent: true, opacity: 0.18, alphaMap: beamAlpha,
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false,
     })
   );
-  beam.position.y = 3.6;
+  beam.position.y = 2.8;
   g.add(beam);
   const icon = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.5),
+    new THREE.OctahedronGeometry(0.32),
     new THREE.MeshToonMaterial({ color, emissive: color, emissiveIntensity: 1.5 })
   );
-  icon.position.y = 2.6;
+  icon.position.y = 1.9;
   g.add(icon);
   g.userData.icon = icon;
   g.userData.beam = beam;
@@ -257,7 +257,7 @@ export class Story {
     for (const m of [this.markerGiver, this.markerGoal]) {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = this._time * 2.2;
-      m.userData.icon.position.y = 2.6 + Math.sin(this._time * 3) * 0.25;
+      m.userData.icon.position.y = 1.9 + Math.sin(this._time * 3) * 0.25;
       m.userData.beam.material.opacity = 0.3 * THREE.MathUtils.clamp(1.15 - m.position.distanceTo(pos) / 90, 0.25, 1);
     }
 

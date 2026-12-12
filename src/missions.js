@@ -36,7 +36,7 @@ let beamAlpha = null;
 function buildMarker(color) {
   const g = new THREE.Group();
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(2.6, 0.3, 8, 28),
+    new THREE.TorusGeometry(1.5, 0.16, 8, 24),
     new THREE.MeshToonMaterial({ color })
   );
   ring.rotation.x = Math.PI / 2;
@@ -44,21 +44,21 @@ function buildMarker(color) {
   g.add(ring);
   if (!beamAlpha) beamAlpha = beamAlphaTexture();
   const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.5, 1.9, 6.5, 18, 1, true),
+    new THREE.CylinderGeometry(0.8, 1.05, 5.2, 16, 1, true),
     new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity: 0.35, alphaMap: beamAlpha,
+      color, transparent: true, opacity: 0.2, alphaMap: beamAlpha,
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false,
     })
   );
-  beam.position.y = 3.6;
+  beam.position.y = 2.8;
   g.add(beam);
   // Spinning diamond reads as "gameplay marker" — a plain cube read as a
   // mystery box glued to the skyline.
   const icon = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.5),
+    new THREE.OctahedronGeometry(0.32),
     new THREE.MeshToonMaterial({ color, emissive: color, emissiveIntensity: 1.5 })
   );
-  icon.position.y = 2.6;
+  icon.position.y = 1.9;
   g.add(icon);
   g.userData.icon = icon;
   g.userData.beam = beam;
@@ -123,7 +123,7 @@ export class Missions {
     for (const m of [this.pickup, this.dropoff]) {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = time * 2;
-      m.userData.icon.position.y = 2.6 + Math.sin(time * 3) * 0.25;
+      m.userData.icon.position.y = 1.9 + Math.sin(time * 3) * 0.25;
       // Fade the beam with distance so it never reads as a solid pasted block
       const d = m.position.distanceTo(playerPos);
       m.userData.beam.material.opacity = 0.35 * THREE.MathUtils.clamp(1.15 - d / 90, 0.25, 1);
