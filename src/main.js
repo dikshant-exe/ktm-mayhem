@@ -482,10 +482,25 @@ const _boomTmp = new THREE.Vector3();
 function updateCamera(dt) {
   const f = focus();
   let up = 3.4, back = 6;
-  if (state.driving) { up = state.vehicle.spec.camUp; back = state.vehicle.spec.camBack; }
+  let speed01 = 0;
+  if (state.driving) {
+    const v = state.vehicle;
+    speed01 = Math.min(1, v.speed / v.spec.maxSpeed);
+    // Boom stretches and drops as you speed up — reads as velocity
+    up = v.spec.camUp + speed01 * 0.5;
+    back = v.spec.camBack + speed01 * 3.2;
+  }
+  // FOV kick with speed
+  const targetFov = 62 + (state.driving ? speed01 * 11 : 0);
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
+    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.pow(0.08, dt));
+    camera.updateProjectionMatrix();
+  }
   const offset = new THREE.Vector3(0, up, -back).applyQuaternion(f.model.quaternion).add(f.pos);
   camPos.lerp(clipBoom(f.pos, offset), 1 - Math.pow(0.0008, dt));
-  const look = new THREE.Vector3(0, 1.4, 3).applyQuaternion(f.model.quaternion).add(f.pos);
+  // Look further ahead the faster you go
+  const ahead = state.driving ? 3 + speed01 * 6 : 3;
+  const look = new THREE.Vector3(0, 1.4, ahead).applyQuaternion(f.model.quaternion).add(f.pos);
   camTarget.lerp(look, 1 - Math.pow(0.0001, dt));
   camera.position.copy(camPos);
   if (shake > 0) {

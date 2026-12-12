@@ -21,6 +21,25 @@ function mat(color, emissive = 0, emissiveIntensity = 0) {
   return new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity, roughness: 0.6, metalness: 0.15 });
 }
 
+// Brand plate for the delivery case (original fake brand)
+function makeBrandTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#c8352b';
+  ctx.fillRect(0, 0, 128, 64);
+  ctx.strokeStyle = '#fff7e0';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(3, 3, 122, 58);
+  ctx.fillStyle = '#fff7e0';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('MAYHEM', 64, 28);
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('EXPRESS · 30 MIN', 64, 48);
+  return new THREE.CanvasTexture(c);
+}
+
 // ---------- shared model helpers ----------
 
 // Rear lights + front lamps placed from the model's bounding box, all sharing
@@ -200,14 +219,31 @@ export function buildScooterModel() {
   headlight.position.set(0, 0.14, 0.30);
   steerCol.add(headlight);
 
-  // Delivery box on the rear rack — low enough to see the rider over it.
-  const delBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.5), mat(0xffd23e));
-  delBox.position.set(0, 1.10, -0.55);
-  delBox.rotation.x = -0.05;
+  // Delivery box on the rear rack — rounded pressed-case shell with a
+  // branded back panel, low enough to see the rider over it.
+  const delBox = shell([
+    [-0.20, -0.21],
+    [0.06, -0.23, 0.20, -0.12],   // rounded bottom-right corner
+    [0.22, 0.10, 0.20, 0.21],     // rounded top-right corner
+    [-0.06, 0.23, -0.20, 0.13],   // rounded top-left corner
+    [-0.22, -0.08],
+  ], 0.46, mat(0xf2ead8));
+  delBox.position.set(0, 1.12, -0.56);
+  delBox.rotation.x = -0.04;
   group.add(delBox);
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.56), dark);
-  lid.position.set(0, 1.34, -0.55);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.07, 0.5), dark);
+  lid.position.set(0, 1.36, -0.56);
   group.add(lid);
+  // Brand plate on the back of the case
+  const brand = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.17), new THREE.MeshBasicMaterial({ map: makeBrandTexture() }));
+  brand.position.set(0, 1.16, -0.795);
+  brand.rotation.y = Math.PI;
+  group.add(brand);
+  // Chrome exhaust canister hugging the right side of the rear cowl
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.5, 10), chrome);
+  exhaust.rotation.x = Math.PI / 2 - 0.12;
+  exhaust.position.set(0.21, 0.32, -0.45);
+  group.add(exhaust);
   const tailMat = mat(0x5a1010, 0xff2a2a, 0.15);
   const tail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.05), tailMat);
   tail.position.set(0, 1.18, -0.81);
@@ -418,27 +454,27 @@ function collideCircleLocal(pos, radius, obstacles) {
 export const SPECS = {
   scooter: {
     label: 'Scooter', accel: 14, maxSpeed: 26, revMax: -6, steer: 2.2,
-    radius: 0.9, camBack: 9.5, camUp: 5.2, cruise: 7, lean: 1, twoWheeler: true,
+    radius: 0.9, camBack: 9.2, camUp: 4.3, cruise: 7, lean: 1, twoWheeler: true,
     build: buildScooterModel,
   },
   car: {
     label: 'Hatchback', accel: 11, maxSpeed: 30, revMax: -7, steer: 1.7,
-    radius: 1.6, camBack: 11, camUp: 6, cruise: 9, lean: 0.3, twoWheeler: false,
+    radius: 1.6, camBack: 10.5, camUp: 4.9, cruise: 9, lean: 0.3, twoWheeler: false,
     build: buildCarModel,
   },
   micro: {
     label: 'Microbus', accel: 8, maxSpeed: 24, revMax: -6, steer: 1.3,
-    radius: 2.6, camBack: 13.5, camUp: 7, cruise: 6.5, lean: 0.2, twoWheeler: false,
+    radius: 2.6, camBack: 12.5, camUp: 5.6, cruise: 6.5, lean: 0.2, twoWheeler: false,
     build: buildMicroModel,
   },
   tempo: {
     label: 'Tempo', accel: 10, maxSpeed: 22, revMax: -6, steer: 1.9,
-    radius: 1.5, camBack: 10, camUp: 6, cruise: 8, lean: 0.5, twoWheeler: false,
+    radius: 1.5, camBack: 9.8, camUp: 4.9, cruise: 8, lean: 0.5, twoWheeler: false,
     build: buildTempoModel,
   },
   police: {
     label: 'Police Cruiser', accel: 13, maxSpeed: 32, revMax: -8, steer: 1.9,
-    radius: 1.7, camBack: 11.5, camUp: 6, cruise: 9.5, lean: 0.35, twoWheeler: false,
+    radius: 1.7, camBack: 11, camUp: 5.1, cruise: 9.5, lean: 0.35, twoWheeler: false,
     build: buildPoliceModel,
   },
 };

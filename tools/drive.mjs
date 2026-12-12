@@ -11,8 +11,8 @@ const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 await page.goto('http://localhost:4173/', { waitUntil: 'load' });
-await page.waitForTimeout(2500);
-await page.click('#startBtn');
+await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+await page.evaluate(() => document.querySelector('#startBtn').click());
 await page.waitForTimeout(500);
 const atIdx = process.argv.indexOf('--at');
 if (atIdx > 0) {
