@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+const server = spawn('npx', ['vite', 'preview', '--port', '4176', '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => setTimeout(r, 2500));
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+page.on('pageerror', e => console.log('PAGEERROR:', e.message.slice(0, 500)));
+page.on('console', m => { if (m.type() === 'error') console.log('CONSOLE:', m.text().slice(0, 300)); });
+await page.goto('http://localhost:4176/', { waitUntil: 'load' });
+await page.waitForTimeout(30000);
+console.log('game?', await page.evaluate(() => !!window.__game));
+await browser.close(); server.kill(); process.exit(0);

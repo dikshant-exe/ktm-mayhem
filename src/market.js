@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { roads, ROAD_HALF } from './city.js';
 import { Assets } from './assets.js';
 
@@ -39,10 +40,32 @@ function makeStripeTexture(a, b) {
     ctx.closePath();
     ctx.fill();
   }
+  // Cloth grime so it doesn't read as plastic
+  for (let i = 0; i < 120; i++) {
+    ctx.fillStyle = `rgba(40,30,20,${Math.random() * 0.08})`;
+    ctx.fillRect(Math.random() * 64, Math.random() * 64, 3, 3);
+  }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(2, 1);
   return t;
+}
+
+function makePlankTexture(base) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 16) {
+    ctx.fillStyle = `rgba(0,0,0,${0.12 + Math.random() * 0.12})`;
+    ctx.fillRect(0, y + 13, 128, 3);
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`;
+      ctx.fillRect(Math.random() * 128, y + 2 + Math.random() * 10, 20 + Math.random() * 40, 1.5);
+    }
+  }
+  return new THREE.CanvasTexture(c);
 }
 
 function makeBulbTexture() {
@@ -70,6 +93,18 @@ export class StreetMarket {
       blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
     });
 
+    // Shared stall materials + per-stall geometry merging (few draws each)
+    this.woodMat = new THREE.MeshStandardMaterial({ map: makePlankTexture('#8a5a33'), roughness: 0.9 });
+    this.wood2Mat = new THREE.MeshStandardMaterial({ map: makePlankTexture('#a9713d'), roughness: 0.9 });
+    this.canopyMats = new Map();
+    this.goodsMats = new Map();
+    this.platterMat = new THREE.MeshStandardMaterial({ color: 0x588157, roughness: 0.9 });
+    this.sackMat = new THREE.MeshStandardMaterial({ color: 0xc2ac83, roughness: 1 });
+    this._priceTex = null;
+    this._rows(scene, obstacles);
+  }
+
+  _rows(scene, obstacles) {
     // Market rows: dense on the Thamel footpaths, one row in the west.
     // x/z are the stall line, `side` flips the canopy to face the street.
     const rows = [
@@ -97,74 +132,144 @@ export class StreetMarket {
     }
   }
 
+  _canopyMat(a, b) {
+    const key = a + b;
+    if (!this.canopyMats.has(key)) {
+      this.canopyMats.set(key, new THREE.MeshLambertMaterial({ map: makeStripeTexture(a, b), side: THREE.DoubleSide }));
+    }
+    return this.canopyMats.get(key);
+  }
+
+  _goodsMat(hex) {
+    if (!this.goodsMats.has(hex)) {
+      this.goodsMats.set(hex, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.75 }));
+    }
+    return this.goodsMats.get(hex);
+  }
+
+  _priceTexture() {
+    if (!this._priceTex) {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 48;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f4f0e6';
+      ctx.fillRect(0, 0, 64, 48);
+      ctx.fillStyle = '#333';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText('Rs', 6, 20);
+      ctx.font = 'bold 15px sans-serif';
+      ctx.fillText('80', 26, 21);
+      ctx.font = 'bold 14px sans-serif';
+      ctx.fillText('kg', 8, 40);
+      ctx.fillText('60', 28, 41);
+      this._priceTex = new THREE.CanvasTexture(c);
+    }
+    return this._priceTex;
+  }
+
   _stall(scene, obstacles, x, z, side, horiz = false) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = side > 0 ? 0 : Math.PI;
 
-    const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a33 });
-    const wood2 = new THREE.MeshStandardMaterial({ color: 0xa9713d });
+    // --- merged static parts, one mesh per material ---
+    const parts = new Map();
+    const add = (mat, geo, px, py, pz, ry = 0, sy = 1, sx = 1, sz = 1) => {
+      geo.scale(sx, sy, sz);
+      geo.rotateY(ry);
+      geo.translate(px, py, pz);
+      if (!parts.has(mat)) parts.set(mat, []);
+      parts.get(mat).push(geo.toNonIndexed());
+    };
+    const wood = this.woodMat, wood2 = this.wood2Mat;
 
-    // Table
-    const table = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.16, 1.4), wood2);
-    table.position.y = 0.78;
-    table.castShadow = true;
-    g.add(table);
-    for (const [px, pz] of [[-1.4, -0.6], [1.4, -0.6], [-1.4, 0.6], [1.4, 0.6]]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.8, 0.12), wood);
-      leg.position.set(px, 0.4, pz);
-      g.add(leg);
+    // Table: planked top on four legs + a lower shelf board
+    add(wood2, new THREE.BoxGeometry(3.0, 0.14, 1.4), 0, 0.82, 0);
+    add(wood, new THREE.BoxGeometry(2.8, 0.06, 1.2), 0, 0.35, 0);
+    for (const [px, pz] of [[-1.35, -0.55], [1.35, -0.55], [-1.35, 0.55], [1.35, 0.55]]) {
+      add(wood, new THREE.BoxGeometry(0.12, 0.8, 0.12), px, 0.4, pz);
     }
 
-    // Poles + striped canopy
+    // Poles + sagging striped canopy (canopy dips between the poles)
     const [ca, cb] = STALL_HUES[Math.floor(Math.random() * STALL_HUES.length)];
-    const canopyMat = new THREE.MeshLambertMaterial({ map: makeStripeTexture(ca, cb), side: THREE.DoubleSide });
-    const canopy = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.2), canopyMat);
-    canopy.rotation.x = -Math.PI / 2 + 0.16;
-    canopy.position.y = 2.35;
-    canopy.castShadow = true;
-    g.add(canopy);
-    for (const [px, pz] of [[-1.7, -0.9], [1.7, -0.9], [-1.7, 0.9], [1.7, 0.9]]) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.4, 6), wood);
-      pole.position.set(px, 1.2, pz);
-      pole.castShadow = true;
-      g.add(pole);
+    const canopyMat = this._canopyMat(ca, cb);
+    const canopyGeo = new THREE.PlaneGeometry(3.9, 2.3, 10, 6);
+    {
+      const pos = canopyGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const u = pos.getX(i) / 3.9 + 0.5, v = pos.getY(i) / 2.3 + 0.5;
+        const sag = Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
+        pos.setZ(i, pos.getZ(i) - sag * 0.22); // dip down between the poles
+      }
+      canopyGeo.computeVertexNormals();
+      canopyGeo.rotateX(-Math.PI / 2 + 0.14); // tilt down toward the street
+      canopyGeo.translate(0, 2.42, 0);
     }
+    add(canopyMat, canopyGeo, 0, 0, 0);
+    // Scalloped valance hanging off the street edge
+    const valGeo = new THREE.PlaneGeometry(3.9, 0.34, 14, 1);
+    {
+      const pos = valGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) < 0) pos.setY(i, -0.17 - Math.abs(Math.sin(Math.PI * (pos.getX(i) / 3.9 + 0.5) * 7)) * 0.13);
+      }
+      valGeo.translate(0, 2.34, 1.13);
+    }
+    add(canopyMat, valGeo, 0, 0, 0);
+    // Back cloth panel (blocks the footpath side)
+    add(canopyMat, new THREE.PlaneGeometry(3.6, 1.9, 8, 4), 0, 1.1, -1.15, 0, 1, 1, 1);
+    for (const [px, pz] of [[-1.8, -1.0], [1.8, -1.0], [-1.8, 1.05], [1.8, 1.05]]) {
+      add(wood, new THREE.CylinderGeometry(0.05, 0.06, 2.5, 6), px, 1.25, pz);
+    }
+    // Diagonal brace poles at the back
+    add(wood, new THREE.CylinderGeometry(0.04, 0.05, 2.9, 6), -1.55, 1.2, -0.9, 0.5, 1, 1, 1);
+    add(wood, new THREE.CylinderGeometry(0.04, 0.05, 2.9, 6), 1.55, 1.2, -0.9, -0.5);
 
-    // Goods on the table — a couple of piles + a crate
+    // Goods on the table: pyramidal piles on leaf platters + crates
     const picks = [...GOODS].sort(() => Math.random() - 0.5).slice(0, 3);
     let gx = -1.1;
     for (const item of picks) {
       if (item.kind === 'pile') {
-        const pileMat = new THREE.MeshStandardMaterial({ color: item.color });
-        for (let k = 0; k < 8; k++) {
-          const b = new THREE.Mesh(new THREE.SphereGeometry(item.r, 8, 6), pileMat);
-          b.position.set(
-            gx + (Math.random() - 0.5) * 0.7,
-            0.9 + Math.floor(k / 4) * item.r * 1.7,
-            -0.3 + (Math.random() - 0.5) * 0.7 + (k % 4) * item.r * 2.2
-          );
-          b.castShadow = true;
-          g.add(b);
+        const gm = this._goodsMat(item.color);
+        add(this.platterMat, new THREE.CylinderGeometry(0.42, 0.38, 0.03, 12), gx, 0.9, 0);
+        // 3-2-1 pyramid, slightly irregular like a real fruit heap
+        let n = 0;
+        for (const [ox, oy] of [[-0.13, -0.1], [0.13, -0.1], [0, 0.12], [-0.06, 0.06], [0.1, 0.04], [0, -0.02]]) {
+          add(gm, new THREE.SphereGeometry(item.r, 8, 6),
+            gx + ox + (Math.random() - 0.5) * 0.04,
+            0.93 + item.r * 0.8 + oy * 1.4 + (n >= 3 ? item.r * 0.9 : 0) + (n >= 5 ? item.r * 0.9 : 0),
+            oy * 1.6 + (Math.random() - 0.5) * 0.04);
+          n++;
         }
       } else {
-        const crate = new THREE.Mesh(new THREE.BoxGeometry(0.75, item.h, 0.75), wood);
-        crate.position.set(gx + 0.3, 0.86 + item.h / 2, 0.15);
-        crate.castShadow = true;
-        g.add(crate);
-        const contents = new THREE.Mesh(
-          new THREE.BoxGeometry(0.6, 0.16, 0.6),
-          new THREE.MeshStandardMaterial({ color: item.color })
-        );
-        contents.position.set(gx + 0.3, 0.86 + item.h + 0.08, 0.15);
-        g.add(contents);
+        add(wood2, new THREE.BoxGeometry(0.75, item.h, 0.75), gx + 0.3, 0.89 + item.h / 2, 0.1);
+        const gm = this._goodsMat(item.color);
+        for (let k = 0; k < 5; k++) {
+          add(gm, new THREE.SphereGeometry(0.09, 7, 5),
+            gx + 0.3 + (Math.random() - 0.5) * 0.5, 0.9 + item.h + 0.05, 0.1 + (Math.random() - 0.5) * 0.5);
+        }
       }
       gx += 1.0;
     }
 
-    // Vendor behind the table, idling (static posed human, occasionally waving)
+    // Gunny sacks slumped at the table base
+    const nsack = 1 + Math.floor(Math.random() * 2);
+    for (let s = 0; s < nsack; s++) {
+      add(this.sackMat, new THREE.SphereGeometry(0.32, 8, 6),
+        -1.2 + s * 2.2 + (Math.random() - 0.5) * 0.4, 0.22, -0.95 - Math.random() * 0.25,
+        Math.random() * 3, 0.65, 1, 1);
+    }
+
+    // Price board leaning on the table front
+    const price = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), new THREE.MeshBasicMaterial({ map: this._priceTexture() }));
+    price.position.set(1.15, 0.62, 0.82);
+    price.rotation.x = -0.35;
+    price.rotation.y = Math.PI;
+    g.add(price);
+
+    // Vendor behind the table (static posed human)
     const vendor = Assets.cloneBg(Math.random() < 0.5 ? 'Male_Standing' : 'Female_Standing');
-    vendor.position.set((Math.random() - 0.5) * 1.2, 0, -1.1);
+    vendor.position.set((Math.random() - 0.5) * 1.2, 0, -0.85);
     vendor.rotation.y = Math.PI; // face the street
     vendor.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = true; });
     g.add(vendor);
@@ -173,12 +278,20 @@ export class StreetMarket {
     // String of bulbs along the canopy edge (night glow)
     for (let b = 0; b < 6; b++) {
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), this.bulbMat);
-      bulb.position.set(-1.7 + b * 0.68, 2.22, 1.05);
+      bulb.position.set(-1.7 + b * 0.68, 2.24, 1.1);
       g.add(bulb);
       const halo = new THREE.Sprite(this.haloMat);
       halo.scale.set(0.5, 0.5, 1);
       halo.position.set(bulb.position.x, bulb.position.y, bulb.position.z + 0.05);
       g.add(halo);
+    }
+
+    // Merge the static buckets
+    for (const [mat, geos] of parts) {
+      const mesh = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(geos), mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      g.add(mesh);
     }
 
     scene.add(g);

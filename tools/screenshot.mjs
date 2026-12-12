@@ -21,11 +21,15 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
 await page.goto(`http://localhost:4173/${query}`, { waitUntil: 'load' });
-await page.waitForTimeout(1500);
 
-// Start the game
+// The main thread is blocked during loading/city-gen, so wait until the game
+// object is fully wired before clicking PLAY.
 const hasStart = await page.$('#startBtn');
-if (hasStart) { await page.click('#startBtn'); await page.waitForTimeout(400); }
+if (hasStart) {
+  await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+  await page.click('#startBtn', { force: true, timeout: 30000 });
+  await page.waitForTimeout(400);
+}
 
 // Let it simulate
 await page.waitForTimeout(waitSec * 1000);

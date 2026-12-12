@@ -16,8 +16,8 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', e => errors.push('pageerror: ' + e.message));
 await page.goto(`http://localhost:4173/?${q}`, { waitUntil: 'load' });
-await page.waitForTimeout(1500);
-await page.click('#startBtn');
+await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+await page.evaluate(() => document.querySelector("#startBtn").click());
 await page.waitForTimeout(300);
 await page.evaluate(([px, pz, h]) => {
   const g = window.__game;

@@ -11,63 +11,131 @@ export const WORLD_HALF = GRID_N * SPACING + 14;
 export const roads = [];
 for (let i = -GRID_N; i <= GRID_N; i++) roads.push(i * SPACING);
 
-// Facade variants (all canvas-painted, original art). Windows double as the
-// emissive map so DayNight can light them up at night.
-function makeFacadeTexture({ wall, brick, trim }) {
+// Facade variants (all canvas-painted, original art). One tile = 2 stories
+// x 4 window bays (~8m x 7m of wall) so window rows line up with real
+// storeys and read cleanly at distance. Windows double as the emissive map
+// so DayNight can light them up at night.
+function makeFacadeTexture({ wall, brick, trim, frame = null }) {
+  const W = 256, H = 256;
+  const STORY = 128;         // px per storey (3.5m)
   const c = document.createElement('canvas');
-  c.width = 128; c.height = 128;
+  c.width = W; c.height = H;
   const ctx = c.getContext('2d');
+  const shade = (hex, k) => {
+    const n = parseInt(hex.slice(1), 16);
+    const r = Math.min(255, Math.round(((n >> 16) & 255) * k));
+    const g = Math.min(255, Math.round(((n >> 8) & 255) * k));
+    const b = Math.min(255, Math.round((n & 255) * k));
+    return `rgb(${r},${g},${b})`;
+  };
   ctx.fillStyle = wall;
-  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(0, 0, W, H);
   if (brick) {
-    // Brick pattern
     ctx.fillStyle = brick;
-    const bw = 16, bh = 7;
-    for (let y = 0, row = 0; y < 128; y += bh, row++) {
-      for (let x = (row % 2 ? -bw / 2 : 0); x < 128; x += bw) {
+    const bw = 14, bh = 6;
+    for (let y = 0, row = 0; y < H; y += bh, row++) {
+      for (let x = (row % 2 ? -bw / 2 : 0); x < W; x += bw) {
         ctx.fillRect(x + 1, y + 1, bw - 2, bh - 2);
       }
     }
   } else {
-    // Plaster noise
-    for (let i = 0; i < 350; i++) {
+    for (let i = 0; i < 600; i++) {
       ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`;
-      ctx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
+      ctx.fillRect(Math.random() * W, Math.random() * H, 2, 2);
     }
   }
-  // Water-stain streaks from the eaves (very Kathmandu)
-  for (let i = 0; i < 7; i++) {
-    const x = Math.random() * 128;
-    ctx.fillStyle = 'rgba(30,30,40,0.10)';
-    ctx.fillRect(x, 0, 2 + Math.random() * 3, 20 + Math.random() * 40);
+  // Concrete frame: grey pilasters on the tile edges + slab bands between
+  // storeys (unfinished-rebar Kathmandu apartment look)
+  if (frame) {
+    ctx.fillStyle = frame;
+    ctx.fillRect(0, 0, 14, H);
+    ctx.fillRect(W - 14, 0, 14, H);
   }
-  // Window grid (4x4); windows are drawn dark, a few warm-lit
   const wins = [];
-  ctx.fillStyle = '#1e2636';
-  for (let wy = 0; wy < 4; wy++) {
-    for (let wx = 0; wx < 4; wx++) {
-      const x = 10 + wx * 30, y = 10 + wy * 30;
-      if ((wx + wy * 3) % 5 === 0) continue; // some bricked-up
-      ctx.fillStyle = '#1e2636';
-      ctx.fillRect(x, y, 18, 22);
+  for (let s = 0; s < 2; s++) {
+    const y0 = s * STORY;
+    // Slab band caps every storey (or concrete beam in frame mode)
+    ctx.fillStyle = frame || shade(wall, 0.82);
+    ctx.fillRect(0, y0, W, 9);
+    ctx.fillStyle = frame ? shade(frame, 1.15) : shade(wall, 1.06);
+    ctx.fillRect(0, y0 + 9, W, 2);
+    for (let b = 0; b < 4; b++) {
+      const x = 34 + b * 56;
+      const y = y0 + 30;
+      const roll = Math.random();
+      if (roll < 0.12) continue; // bricked-up opening
+      const ww = 30, wh = 66;
+      // Sill + drip stain under every opening
+      ctx.fillStyle = shade(wall, 0.72);
+      ctx.fillRect(x - 3, y + wh, ww + 6, 5);
+      ctx.fillStyle = 'rgba(40,40,50,0.13)';
+      ctx.fillRect(x + 2, y + wh + 5, 4, 10 + Math.random() * 26);
+      // Opening: dark glass, trim frame, occasional arch top
+      const arched = roll > 0.82;
+      ctx.fillStyle = '#202834';
+      if (arched) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + wh);
+        ctx.lineTo(x, y + ww / 2);
+        ctx.arc(x + ww / 2, y + ww / 2, ww / 2, Math.PI, 0);
+        ctx.lineTo(x + ww, y + wh);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillRect(x, y, ww, wh);
+      }
+      // Wooden shutters on some windows
+      if (roll > 0.45 && roll < 0.62) {
+        ctx.fillStyle = shade(trim, 0.85);
+        ctx.fillRect(x - 5, y, 6, wh);
+        ctx.fillRect(x + ww - 1, y, 6, wh);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        for (let l = y + 6; l < y + wh; l += 9) {
+          ctx.fillRect(x - 5, l, 6, 1.5);
+          ctx.fillRect(x + ww - 1, l, 6, 1.5);
+        }
+      }
       ctx.strokeStyle = trim;
-      ctx.strokeRect(x + 0.5, y + 0.5, 17, 21);
+      ctx.lineWidth = 3;
+      if (arched) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + wh);
+        ctx.lineTo(x, y + ww / 2);
+        ctx.arc(x + ww / 2, y + ww / 2, ww / 2, Math.PI, 0);
+        ctx.lineTo(x + ww, y + wh);
+        ctx.closePath();
+        ctx.stroke();
+      } else {
+        ctx.strokeRect(x, y, ww, wh);
+      }
       ctx.fillStyle = trim;
-      ctx.fillRect(x + 8, y, 2, 22);
-      wins.push([x + 9, y + 11]);
+      ctx.fillRect(x + ww / 2 - 1, y, 3, wh); // mullion
+      // Painted railing balcony on some first-storey windows
+      if (s === 0 && roll > 0.7) {
+        ctx.fillStyle = shade(trim, 0.9);
+        ctx.fillRect(x - 4, y + wh - 34, ww + 8, 4);
+        for (let p = x - 4; p <= x + ww + 4; p += 8) ctx.fillRect(p, y + wh - 30, 2, 26);
+      }
+      wins.push([x + ww / 2, y + wh / 2, ww, wh]);
     }
+  }
+  // Water-stain streaks from the slab edges (very Kathmandu)
+  for (let i = 0; i < 10; i++) {
+    const x = Math.random() * W;
+    ctx.fillStyle = 'rgba(30,30,40,0.10)';
+    ctx.fillRect(x, Math.floor(Math.random() * 2) * STORY, 2 + Math.random() * 3, 24 + Math.random() * 50);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  // Emissive map: same layout, only windows bright
+  // Emissive map: same layout, only window glass bright
   const e = document.createElement('canvas');
-  e.width = 128; e.height = 128;
+  e.width = W; e.height = H;
   const ec = e.getContext('2d');
   ec.fillStyle = '#000';
-  ec.fillRect(0, 0, 128, 128);
-  for (const [x, y] of wins) {
+  ec.fillRect(0, 0, W, H);
+  for (const [x, y, ww, wh] of wins) {
     ec.fillStyle = '#ffdf8a';
-    ec.fillRect(x - 9, y - 11, 18, 22);
+    ec.fillRect(x - ww / 2, y - wh / 2, ww, wh);
   }
   const et = new THREE.CanvasTexture(e);
   et.wrapS = et.wrapT = THREE.RepeatWrapping;
@@ -75,10 +143,14 @@ function makeFacadeTexture({ wall, brick, trim }) {
 }
 
 const FACADES = [
-  makeFacadeTexture({ wall: '#9c5a4a', brick: '#b56a52', trim: '#d9c8b4' }),  // exposed brick
-  makeFacadeTexture({ wall: '#c9b8a2', brick: null, trim: '#7a5c48' }),        // cream plaster
-  makeFacadeTexture({ wall: '#6d8a96', brick: null, trim: '#d9e2e8' }),        // slate blue
-  makeFacadeTexture({ wall: '#a89684', brick: '#97826b', trim: '#e8ddd0' }),   // dusty tan brick
+  makeFacadeTexture({ wall: '#9c5a4a', brick: '#b56a52', trim: '#d9c8b4' }),      // exposed brick
+  makeFacadeTexture({ wall: '#c9b8a2', trim: '#7a5c48' }),                        // cream plaster
+  makeFacadeTexture({ wall: '#6d8a96', trim: '#d9e2e8' }),                        // slate blue
+  makeFacadeTexture({ wall: '#a89684', brick: '#97826b', trim: '#e8ddd0' }),      // dusty tan brick
+  makeFacadeTexture({ wall: '#c98a6b', trim: '#f0e2cc' }),                        // salmon wash
+  makeFacadeTexture({ wall: '#d8b56a', trim: '#8a5a33' }),                        // ochre plaster
+  makeFacadeTexture({ wall: '#9fb48a', trim: '#e8e0c8' }),                        // pale green wash
+  makeFacadeTexture({ wall: '#b57a5e', brick: '#a56950', trim: '#ecd8bc', frame: '#9a9a94' }), // concrete frame
 ];
 
 // Ground-floor shutter strip (shops, garages) — separate low band mesh.
@@ -283,6 +355,35 @@ function buildingMaterial(facade) {
     emissiveMap: facade.emissiveMap,
     emissiveIntensity: 0.0,
   });
+}
+
+// Shared facade-material cache across ALL generic blocks, keyed by facade
+// variant + quantised texture repeat (one tile ≈ 8m wide, 7m = 2 storeys).
+// Keeps texture clones and draw-call material switches low city-wide.
+const facadeMatCache = new Map();
+function facadeMatFor(fi, w, h) {
+  const rx = Math.max(1, Math.min(3, Math.round(w / 8)));
+  const ry = Math.max(1, Math.min(2, Math.round(h / 7)));
+  const key = `${fi}_${rx}_${ry}`;
+  if (!facadeMatCache.has(key)) {
+    const facade = FACADES[fi];
+    const mat = buildingMaterial(facade);
+    mat.map = facade.map.clone();
+    mat.map.repeat.set(rx, ry);
+    mat.map.needsUpdate = true;
+    mat.emissiveMap = facade.emissiveMap; // window-glow canvas, same tile layout
+    buildingMats.push(mat);
+    facadeMatCache.set(key, mat);
+  }
+  return facadeMatCache.get(key);
+}
+const clutterMatCache = new Map();
+function clutterMatFor(hex) {
+  if (!clutterMatCache.has(hex)) {
+    const mat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.95 });
+    clutterMatCache.set(hex, mat);
+  }
+  return clutterMatCache.get(hex);
 }
 
 // Track materials so day/night can dial window glow.
@@ -764,7 +865,6 @@ export function buildCity(scene) {
   }
 
   // --- Buildings ---
-  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const shutterMat = new THREE.MeshStandardMaterial({ map: shutterTex, roughness: 0.85 });
   const signMats = SHOP_NAMES.map(([name, color]) => ({
     tex: makeSignTexture(name, color),
@@ -793,61 +893,115 @@ export function buildCity(scene) {
       }
       // Generic blocks: rows of adjoining houses around the perimeter (with
       // the odd gap as a driveway/courtyard), not scattered toy boxes.
+      // All static geometry merges into a few buckets per block — the
+      // skyline gets per-block character (low rows / mid mix / tall slabs)
+      // and Kathmandu rooftop clutter: water tanks, rooftop sheds with
+      // parapets, rebar stubs on unfinished tops, TV antennas.
       {
         const rng = mulberry32(i * 57 + j * 23 + 3);
         const inset = FOOTPATH_W + 0.4;
         const face = inner / 2 - inset;
-        // material cache keyed by facade + quantised texture repeat
-        const matCache = new Map();
-        const matFor = (fi, w, h) => {
-          const rx = Math.max(1, Math.round(w / 4));
-          const ry = Math.max(1, Math.round(h / 3.5));
-          const key = `${fi}_${rx}_${ry}`;
-          if (!matCache.has(key)) {
-            const facade = FACADES[fi];
-            const mat = buildingMaterial(facade);
-            mat.map = facade.map.clone();
-            mat.map.repeat.set(rx, ry);
-            mat.map.needsUpdate = true;
-            mat.emissiveMap = mat.map;
-            buildingMats.push(mat);
-            matCache.set(key, mat);
-          }
-          return matCache.get(key);
+        // Skyline character for the whole block
+        const roll = rng();
+        const [hLo, hHi] = roll < 0.35 ? [3.2, 6.2] : roll < 0.75 ? [4.2, 8.4] : [6.4, 12];
+        // Geometry buckets: facade-keyed + flat-colour clutter
+        const buckets = new Map();
+        const NEON = [0x40c4ff, 0xe040fb, 0xff9e80, 0x69f0ae];
+        const neonBkts = new Map();
+        const bucketFor = (key, mat) => {
+          if (!buckets.has(key)) buckets.set(key, { geos: [], mat });
+          return buckets.get(key);
+        };
+        const addBox = (mat, x, y, z, w, h, d, ry = 0) => {
+          const geo = new THREE.BoxGeometry(w, h, d);
+          if (ry) geo.rotateY(ry);
+          geo.translate(x, y, z);
+          bucketFor('geo_' + keyOf(mat), mat).geos.push(geo);
+        };
+        const keyOf = (mat) => mat.uuid;
+        const addCyl = (mat, x, y, z, r, h, seg = 10) => {
+          const geo = new THREE.CylinderGeometry(r, r, h, seg);
+          geo.translate(x, y, z);
+          bucketFor('geo_' + keyOf(mat), mat).geos.push(geo);
         };
         const house = (x, z, w, d, h, towardX, towardSign) => {
           const fi = Math.floor(rng() * FACADES.length);
-          const mesh = new THREE.Mesh(boxGeo, matFor(fi, w, h));
-          mesh.scale.set(w, h, d);
-          mesh.position.set(x, h / 2, z);
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          cityGroup.add(mesh);
+          addBox(facadeMatFor(fi, w, h), x, h / 2, z, w, h, d);
           obstacles.push({ x, z, hw: w / 2, hz: d / 2 });
-          // Roof clutter: black water tank (very Kathmandu)
-          if (h > 5 && rng() < 0.4) {
-            const tank = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.5, 0.5, 0.85, 10),
-              new THREE.MeshStandardMaterial({ color: 0x1f2226, roughness: 0.9 })
-            );
-            tank.position.set(x + (rng() - 0.5) * w * 0.5, h + 0.43, z + (rng() - 0.5) * d * 0.5);
-            tank.castShadow = true;
-            cityGroup.add(tank);
+          const clutterBkt = () => bucketFor('clutter', clutterMatFor(0x6b6560));
+          // Setback top storey on taller houses (classic KTM step)
+          if (h > 7 && rng() < 0.45) {
+            const sw = w - 1.6, sd = d - 1.6, sh = 2.9;
+            addBox(facadeMatFor(fi, sw, sh), x, h + sh / 2, z, sw, sh, sd);
+            h += sh;
+          }
+          // Parapet ring on flat roofs
+          if (h > 4 && rng() < 0.6) {
+            const t = 0.14, ph = 0.55;
+            addBox(clutterBkt().mat, x, h + ph / 2, z - d / 2 + t / 2, w, ph, t);
+            addBox(clutterBkt().mat, x, h + ph / 2, z + d / 2 - t / 2, w, ph, t);
+            addBox(clutterBkt().mat, x - w / 2 + t / 2, h + ph / 2, z, t, ph, d - t * 2);
+            addBox(clutterBkt().mat, x + w / 2 - t / 2, h + ph / 2, z, t, ph, d - t * 2);
+          }
+          // Rooftop shed room (dark box with a lighter door face)
+          if (h > 4.5 && rng() < 0.5) {
+            const shedMat = clutterMatFor(0x8d867e);
+            const sw = 1.8 + rng(), sd = 1.6 + rng() * 0.6;
+            const sx = x + (rng() - 0.5) * (w - sw - 0.6);
+            const sz = z + (rng() - 0.5) * (d - sd - 0.6);
+            addBox(shedMat, sx, h + 1.05, sz, sw, 2.1, sd);
+          }
+          // Black water tanks (very Kathmandu) — one or two
+          const tanks = h > 5 ? (rng() < 0.3 ? 2 : rng() < 0.75 ? 1 : 0) : 0;
+          for (let tk = 0; tk < tanks; tk++) {
+            addCyl(clutterMatFor(0x1f2226),
+              x + (rng() - 0.5) * w * 0.6, h + 0.45, z + (rng() - 0.5) * d * 0.6, 0.5, 0.9);
+          }
+          // Rebar stubs on unfinished tops
+          if (h > 5.5 && rng() < 0.3) {
+            const rustMat = clutterMatFor(0x6e4a3a);
+            const n = 3 + Math.floor(rng() * 4);
+            const bx = x + (rng() - 0.5) * w * 0.5;
+            const bz = z + (rng() - 0.5) * d * 0.5;
+            for (let r = 0; r < n; r++) {
+              addCyl(rustMat, bx + (rng() - 0.5) * 1.4, h + 0.35, bz + (rng() - 0.5) * 1.4, 0.03, 0.7, 4);
+            }
+          }
+          // TV antenna
+          if (h > 4 && rng() < 0.35) {
+            const darkMat = clutterMatFor(0x2a2d31);
+            const ax = x + (rng() - 0.5) * w * 0.5;
+            const az = z + (rng() - 0.5) * d * 0.5;
+            addCyl(darkMat, ax, h + 0.9, az, 0.035, 1.8, 4);
+            addCyl(darkMat, ax, h + 1.5, az, 0.35, 0.03, 4);
+          }
+          // Neon trim strips on some taller houses (night glow)
+          if (h > 6 && rng() < 0.28) {
+            const color = NEON[Math.floor(rng() * NEON.length)];
+            if (!neonBkts.has(color)) {
+              const nm = new THREE.MeshBasicMaterial({ color });
+              nm.userData.base = color;
+              neonMats.push(nm);
+              neonBkts.set(color, nm);
+            }
+            const nm = neonBkts.get(color);
+            const ny = h * (0.55 + rng() * 0.3) + 0.1;
+            addBox(nm, x, ny, z + d / 2 + 0.06, w * 0.96, 0.22, 0.1);
+            addBox(nm, x, ny, z - d / 2 - 0.06, w * 0.96, 0.22, 0.1);
           }
           // Ground-floor shutter band + occasional sign facing the street
           if (h > 5) {
-            const band = new THREE.Mesh(new THREE.BoxGeometry(towardX ? w * 0.9 : d * 0.9, 2.6, 0.15), shutterMat);
-            if (!towardX) band.rotation.y = Math.PI / 2;
-            const out = (towardSign ? 1 : -1) * (towardX ? d / 2 + 0.08 : w / 2 + 0.08);
-            band.position.set(towardX ? x : x + out, 1.3, towardX ? z + out : z);
-            cityGroup.add(band);
+            addBox(shutterMat, towardX ? x : x + (towardSign ? 1 : -1) * (d / 2 + 0.08), 1.3,
+              towardX ? z + (towardSign ? 1 : -1) * (w / 2 + 0.08) : z,
+              towardX ? w * 0.9 : 0.15, 2.6, towardX ? 0.15 : d * 0.9);
             if (rng() < 0.5) {
               const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), signMats[(i * 7 + j * 5 + Math.floor(rng() * SHOP_NAMES.length)) % signMats.length].mat);
+              const out = (towardSign ? 1 : -1) * (towardX ? d / 2 + 0.2 : w / 2 + 0.2);
               if (towardX) {
-                sign.position.set(x, 3.1, z + out + 0.12);
+                sign.position.set(x, 3.1, z + out);
                 sign.rotation.y = towardSign ? 0 : Math.PI;
               } else {
-                sign.position.set(x + out + 0.12, 3.1, z);
+                sign.position.set(x + out, 3.1, z);
                 sign.rotation.y = towardSign ? Math.PI / 2 : -Math.PI / 2;
               }
               cityGroup.add(sign);
@@ -869,7 +1023,7 @@ export function buildCity(scene) {
             if (w < 3) break;
             if (rng() < 0.14) { a += w + 2; continue; } // driveway gap
             const d = 5.5 + rng() * 2.5;
-            const h = 3.2 + rng() * 8.5;
+            const h = hLo + rng() * (hHi - hLo);
             const mid = a + w / 2;
             if (edge.ax === 'x') house(cx + mid, edge.lat, w, d, h, true, edge.towardSign);
             else house(edge.lat, cz + mid, d, w, h, false, edge.towardSign);
@@ -879,6 +1033,15 @@ export function buildCity(scene) {
         // Courtyard building in the middle sometimes
         if (rng() < 0.5) {
           house(cx + (rng() - 0.5) * 8, cz + (rng() - 0.5) * 8, 6 + rng() * 4, 6 + rng() * 4, 3.2 + rng() * 4, true, true);
+        }
+        // Merge every bucket into a single mesh (few draw calls per block)
+        for (const { geos, mat } of buckets.values()) {
+          if (!geos.length) continue;
+          const merged = BufferGeometryUtils.mergeGeometries(geos.map((g) => g.toNonIndexed()));
+          const mesh = new THREE.Mesh(merged, mat);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          cityGroup.add(mesh);
         }
       }
     }
@@ -1213,26 +1376,8 @@ export function buildCity(scene) {
     obstacles.push({ x: sx, z: sz, hw: 8, hz: 8 });
   }
 
-  // --- Neon accents on some facades (night glow) ---
-  {
-    const NEON = [0x40c4ff, 0xe040fb, 0xff9e80, 0x69f0ae];
-    for (const mesh of cityGroup.children) {
-      if (!mesh.isMesh || mesh.geometry !== boxGeo || Math.random() > 0.3) continue;
-      const color = NEON[Math.floor(Math.random() * NEON.length)];
-      const stripMat = new THREE.MeshBasicMaterial({ color });
-      stripMat.userData.base = color;
-      neonMats.push(stripMat);
-      const w = mesh.scale.x, d = mesh.scale.z, h = mesh.scale.y;
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.22, 0.1), stripMat);
-      strip.position.copy(mesh.position);
-      strip.position.y = h * (0.6 + Math.random() * 0.3) + 0.1;
-      strip.position.z += d / 2 + 0.06;
-      cityGroup.add(strip);
-      const strip2 = strip.clone();
-      strip2.position.z -= d + 0.12;
-      cityGroup.add(strip2);
-    }
-  }
+  // --- Neon accents (night glow) are baked into the generic-block buckets
+  // during house creation below; Thamel blocks add their own signs. ---
 
   // --- Street lamps at intersection corners ---
   {

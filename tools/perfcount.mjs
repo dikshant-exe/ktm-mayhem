@@ -5,8 +5,8 @@ await new Promise(r => setTimeout(r, 2500));
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 await page.goto('http://localhost:4173/', { waitUntil: 'load' });
-await page.waitForTimeout(1500);
-await page.click('#startBtn', { timeout: 90000 });
+await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+await page.evaluate(() => document.querySelector('#startBtn').click());
 await page.waitForTimeout(10000);
 // capture draw calls by disabling autoReset for one frame
 const out = await page.evaluate(() => new Promise(res => {

@@ -1,73 +1,228 @@
 import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Baa's chai stall: stop next to it for a moment to take a chai break.
 // Refreshes your drift combo and pays a small bonus.
+// An open-front street tea stall — corrugated tin roof on wooden posts,
+// plank back and sides, counter with a glass pastry case, kettle on a
+// gas stove, shelves of jars, a bench of tumblers, red LPG cylinder,
+// hand-painted signboard and a string of bulbs. All original procedural
+// geometry, merged into a few draw calls.
+
+function makePlankTexture(base, gap) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 16) {
+    // plank shading + grain
+    ctx.fillStyle = `rgba(0,0,0,${0.10 + Math.random() * 0.12})`;
+    ctx.fillRect(0, y + 13, 128, 3);
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`;
+      ctx.fillRect(Math.random() * 128, y + 2 + Math.random() * 10, 20 + Math.random() * 40, 1.5);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  void gap;
+  return t;
+}
+
+function makeTinTexture(base) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 128, 128);
+  for (let x = 0; x < 128; x += 16) {
+    ctx.fillStyle = 'rgba(255,255,255,0.13)';
+    ctx.fillRect(x, 0, 5, 128);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(x + 10, 0, 4, 128);
+  }
+  // rust streaks
+  for (let i = 0; i < 10; i++) {
+    ctx.fillStyle = `rgba(140,80,40,${0.12 + Math.random() * 0.2})`;
+    ctx.fillRect(Math.random() * 128, Math.random() * 100, 2 + Math.random() * 4, 10 + Math.random() * 26);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 1.5);
+  return t;
+}
+
+function makeSignTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#14532b';
+  ctx.fillRect(0, 0, 256, 64);
+  ctx.strokeStyle = '#f4c430';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 248, 56);
+  ctx.fillStyle = '#fff7e0';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText("BAA'S CHIYA PASAL", 128, 30);
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillStyle = '#f4c430';
+  ctx.fillText('MILK TEA · KHAAJA · PUFF', 128, 52);
+  const t = new THREE.CanvasTexture(c);
+  return t;
+}
 
 export class ChaiStop {
   constructor(scene, obstacles, pos) {
-    this.pos = pos;
+    this.pos = pos.clone();
     this.dwell = 0;
     this.cooldown = 0;
     this.onChai = null; // () => void
 
     const g = new THREE.Group();
     g.position.copy(pos);
-    const wood = new THREE.MeshStandardMaterial({ color: 0x7a5230 });
-    const stall = new THREE.Mesh(new THREE.BoxGeometry(4, 2.2, 2.2), wood);
-    stall.position.y = 1.1;
-    g.add(stall);
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.3, 2.6), new THREE.MeshStandardMaterial({ color: 0x9c6b3f }));
-    counter.position.y = 1.0;
-    g.add(counter);
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.15, 3.2), new THREE.MeshStandardMaterial({ color: 0xd62828 }));
-    awning.position.set(0, 2.6, 0.4);
-    awning.rotation.x = -0.18;
-    g.add(awning);
-    // Kettle + glasses
-    const kettle = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd9d9d9 }));
-    kettle.position.set(1, 1.9, 0.6);
-    g.add(kettle);
-    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.5, 6), new THREE.MeshStandardMaterial({ color: 0xd9d9d9 }));
-    spout.position.set(1.3, 2.0, 0.6);
-    spout.rotation.z = -0.8;
-    g.add(spout);
-    for (const gx of [-0.6, -1.1]) {
-      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.25, 8), new THREE.MeshStandardMaterial({ color: 0xf7e8d0 }));
-      glass.position.set(gx, 1.35, 0.7);
-      g.add(glass);
+    // Open front (+Z local) faces the plaza centre to the south-east
+    g.rotation.y = 3 * Math.PI / 4;
+
+    // ---- shared materials ----
+    const woodMat = new THREE.MeshStandardMaterial({ map: makePlankTexture('#7a5230'), roughness: 0.9 });
+    const wood2Mat = new THREE.MeshStandardMaterial({ map: makePlankTexture('#96683c'), roughness: 0.9 });
+    const tinMat = new THREE.MeshStandardMaterial({ map: makeTinTexture('#8a9096'), roughness: 0.6, metalness: 0.35 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.8 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.35, metalness: 0.7 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0xa8ccd4, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.3 });
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xc23b22, roughness: 0.7 });
+
+    // ---- merged static geometry per material ----
+    const parts = new Map(); // mat -> geometries
+    const add = (mat, geo, x, y, z, ry = 0, rx = 0) => {
+      geo.rotateX(rx);
+      geo.rotateY(ry);
+      geo.translate(x, y, z);
+      if (!parts.has(mat)) parts.set(mat, []);
+      parts.get(mat).push(geo.toNonIndexed());
+    };
+
+    // Posts: two tall front, two shorter back
+    const W = 3.6, D = 2.4, POST = 0.12;
+    for (const [px, pz, ph] of [[-W / 2 + 0.1, D / 2 - 0.1, 2.5], [W / 2 - 0.1, D / 2 - 0.1, 2.5], [-W / 2 + 0.1, -D / 2 + 0.1, 2.3], [W / 2 - 0.1, -D / 2 + 0.1, 2.3]]) {
+      add(woodMat, new THREE.BoxGeometry(POST, ph, POST), px, ph / 2, pz);
     }
-    // Signboard
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(3, 0.7, 0.15), new THREE.MeshStandardMaterial({ color: 0x14532b, emissive: 0x14532b, emissiveIntensity: 0.4 }));
-    sign.position.set(0, 2.2, 1.3);
+    // Corrugated tin roof, sloping down toward the street
+    add(tinMat, new THREE.BoxGeometry(W + 0.5, 0.06, D + 0.7), 0, 2.62, 0, 0, -0.16);
+    // Back wall planks + one side wall
+    add(woodMat, new THREE.BoxGeometry(W, 2.1, 0.08), 0, 1.05, -D / 2 + 0.02);
+    add(woodMat, new THREE.BoxGeometry(0.08, 2.1, D), -W / 2 + 0.02, 1.05, 0);
+    // Counter across the front: plank face + worktop
+    add(wood2Mat, new THREE.BoxGeometry(W, 0.95, 0.6), 0, 0.48, D / 2 - 0.35);
+    add(steelMat, new THREE.BoxGeometry(W + 0.1, 0.05, 0.7), 0, 0.98, D / 2 - 0.35);
+    // Back shelf with a rail of glasses
+    add(wood2Mat, new THREE.BoxGeometry(W - 0.4, 0.05, 0.35), 0, 1.5, -D / 2 + 0.3);
+    add(wood2Mat, new THREE.BoxGeometry(W - 0.4, 0.05, 0.35), 0, 1.95, -D / 2 + 0.3);
+    for (let i = 0; i < 5; i++) {
+      add(glassMat, new THREE.CylinderGeometry(0.055, 0.045, 0.16, 8), -1.2 + i * 0.6, 2.06, -D / 2 + 0.3);
+      add(glassMat, new THREE.CylinderGeometry(0.07, 0.06, 0.2, 8), -1.0 + i * 0.5, 1.6, -D / 2 + 0.3);
+    }
+    // Glass pastry case on the counter (biscuits + raski inside)
+    add(steelMat, new THREE.BoxGeometry(1.1, 0.55, 0.5), 1.0, 1.28, D / 2 - 0.35);
+    add(glassMat, new THREE.BoxGeometry(1.0, 0.42, 0.42), 1.0, 1.3, D / 2 - 0.35);
+    for (let i = 0; i < 4; i++) {
+      add(new THREE.MeshStandardMaterial({ color: 0xd9a05b, roughness: 0.8 }),
+        new THREE.BoxGeometry(0.16, 0.1, 0.16), 0.65 + i * 0.22, 1.16, D / 2 - 0.35);
+      add(new THREE.MeshStandardMaterial({ color: 0x8c5a33, roughness: 0.85 }),
+        new THREE.BoxGeometry(0.16, 0.1, 0.16), 0.75 + i * 0.22, 1.16 + 0.12, D / 2 - 0.33);
+    }
+    // Gas stove box + kettle + handle + big spoons
+    add(darkMat, new THREE.BoxGeometry(0.7, 0.18, 0.5), -0.9, 1.09, D / 2 - 0.35);
+    const kettle = new THREE.Group();
+    const kettleBody = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), steelMat);
+    kettleBody.scale.set(1, 0.8, 1);
+    kettleBody.castShadow = true;
+    kettle.add(kettleBody);
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.3, 8), steelMat);
+    spout.position.set(0.22, 0.12, 0);
+    spout.rotation.z = -0.9;
+    kettle.add(spout);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 6, 12, Math.PI), darkMat);
+    handle.position.set(-0.18, 0.1, 0);
+    handle.rotation.z = Math.PI / 2;
+    kettle.add(handle);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.05, 10), steelMat);
+    lid.position.y = 0.19;
+    kettle.add(lid);
+    kettle.position.set(-0.9, 1.32, D / 2 - 0.35);
+    g.add(kettle);
+    // Red LPG cylinder at the side
+    add(redMat, new THREE.CylinderGeometry(0.18, 0.18, 0.6, 12), W / 2 - 0.35, 0.32, -D / 2 + 0.4);
+    add(redMat, new THREE.CylinderGeometry(0.05, 0.05, 0.12, 8), W / 2 - 0.35, 0.68, -D / 2 + 0.4);
+    // Bench along the other side with tumblers
+    add(woodMat, new THREE.BoxGeometry(0.5, 0.1, 1.6), -W / 2 + 0.4, 0.42, 0.2);
+    for (const [bx, bz] of [[-W / 2 + 0.4, -0.4], [-W / 2 + 0.4, 0.2], [-W / 2 + 0.4, 0.8]]) {
+      add(woodMat, new THREE.BoxGeometry(0.44, 0.36, 0.08), bx, 0.18, bz);
+    }
+    for (let i = 0; i < 3; i++) {
+      add(glassMat, new THREE.CylinderGeometry(0.05, 0.04, 0.14, 8), -W / 2 + 0.4 + (i - 1) * 0.12, 0.55, 0.2 + (i - 1) * 0.35);
+    }
+    // Crate of empty glasses under the counter
+    add(wood2Mat, new THREE.BoxGeometry(0.6, 0.35, 0.45), 0.4, 0.2, D / 2 - 0.9);
+
+    // Signboard above the front roof line (faces the street, local +Z)
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), new THREE.MeshBasicMaterial({ map: makeSignTexture() }));
+    sign.position.set(0, 2.95, D / 2 + 0.3);
     g.add(sign);
-    // Steam puffs
+    const signBack = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.7, 0.08), woodMat);
+    signBack.position.set(0, 2.95, D / 2 + 0.22);
+    g.add(signBack);
+
+    // String of bulbs under the front roof edge
+    this.bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd68c });
+    this.bulbMat.userData.base = 0xffd68c;
+    for (let b = 0; b < 6; b++) {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), this.bulbMat);
+      bulb.position.set(-W / 2 + 0.3 + b * ((W - 0.6) / 5), 2.42, D / 2 + 0.22);
+      g.add(bulb);
+    }
+
+    // Steam puffs above the kettle spout
     this.steam = [];
     for (let i = 0; i < 3; i++) {
       const p = new THREE.Mesh(
-        new THREE.SphereGeometry(0.14, 6, 5),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 })
+        new THREE.SphereGeometry(0.13, 6, 5),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false })
       );
-      p.position.set(1, 2.2, 0.6);
       g.add(p);
       this.steam.push(p);
     }
+
+    // Merge all static parts into one mesh per material
+    for (const [mat, geos] of parts) {
+      const mesh = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(geos), mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      g.add(mesh);
+    }
+
     this.group = g;
     scene.add(g);
-    obstacles.push({ x: pos.x, z: pos.z, hw: 2.2, hz: 1.4 });
+    // Group-local kettle spout position for the steam puffs (puffs are
+    // children of the group, so they must stay in local space)
+    this.kettleLocal = new THREE.Vector3(-0.72, 1.45, D / 2 - 0.35);
+    obstacles.push({ x: pos.x, z: pos.z, hw: 2.1, hz: 1.6 });
     this.sign = sign;
   }
 
   update(dt, playerPos, scooter, time) {
     this.cooldown = Math.max(0, this.cooldown - dt);
-    // Steam animation
+    // Steam animation from the kettle spout
+    const kp = this.kettleLocal;
     this.steam.forEach((p, i) => {
       const k = (time * 0.5 + i / 3) % 1;
-      p.position.y = 2.2 + k * 1.2;
-      p.material.opacity = 0.5 * (1 - k);
-      p.scale.setScalar(0.8 + k * 1.5);
+      p.position.set(kp.x + 0.18 + Math.sin(time * 2 + i) * 0.05, kp.y + 0.1 + k * 1.1, kp.z);
+      p.material.opacity = 0.45 * (1 - k);
+      p.scale.setScalar(0.7 + k * 1.6);
     });
-    // Night glow on the sign (day/night dials global building mats; this one is standalone)
-    // — kept at a constant cozy glow.
+    // (Bulb material is unlit — reads as glowing in shade and after dark.)
 
     const near = Math.hypot(playerPos.x - this.pos.x, playerPos.z - this.pos.z) < 7;
     if (near && scooter.speed < 0.8 && this.cooldown <= 0) {
