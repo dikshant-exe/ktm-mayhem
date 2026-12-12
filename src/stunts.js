@@ -13,7 +13,7 @@ export class Ramp {
     this.pos = new THREE.Vector3(x, 0, z);
     this.angle = angleY;         // facing (launch direction)
     const geo = new THREE.BoxGeometry(RAMP_W, 0.4, RAMP_LEN);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ color: 0xc95d2c }));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xc95d2c }));
     mesh.position.set(x, RAMP_H / 2, z);
     mesh.rotation.y = angleY;
     mesh.rotation.x = 0; // tilt handled via vertex trick below: use a wedge

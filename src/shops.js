@@ -44,7 +44,7 @@ export class Shops {
       g.position.copy(pos);
 
       // Little open-front workshop
-      const wallMat = new THREE.MeshToonMaterial({ color: 0x8a8178 });
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x8a8178 });
       const back = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 0.4), wallMat);
       back.position.set(0, 1.5, -1.6);
       g.add(back);
@@ -54,7 +54,7 @@ export class Shops {
       const sideR = sideL.clone();
       sideR.position.x = 2.5;
       g.add(sideR);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.3, 3.6), new THREE.MeshToonMaterial({ color: def.color }));
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.3, 3.6), new THREE.MeshStandardMaterial({ color: def.color }));
       roof.position.set(0, 3.1, -0.2);
       g.add(roof);
       roof.castShadow = back.castShadow = sideL.castShadow = sideR.castShadow = true;
@@ -71,7 +71,7 @@ export class Shops {
       // Drive-in ring on the road side
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(3, 0.25, 8, 28),
-        new THREE.MeshToonMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.5 })
+        new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.5 })
       );
       ring.rotation.x = Math.PI / 2;
       ring.position.y = 0.25;

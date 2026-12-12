@@ -10,14 +10,14 @@ export class TrafficLights {
   constructor(scene) {
     this.t = Math.random() * CYCLE;
 
-    const poleMat = new THREE.MeshToonMaterial({ color: 0x333a45 });
-    this.nsMat = new THREE.MeshToonMaterial({ color: 0x2ecc71, emissive: 0x2ecc71, emissiveIntensity: 0.9 });
-    this.ewMat = new THREE.MeshToonMaterial({ color: 0xe74c3c, emissive: 0xe74c3c, emissiveIntensity: 0.9 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x333a45 });
+    this.nsMat = new THREE.MeshStandardMaterial({ color: 0x2ecc71, emissive: 0x2ecc71, emissiveIntensity: 0.9 });
+    this.ewMat = new THREE.MeshStandardMaterial({ color: 0xe74c3c, emissive: 0xe74c3c, emissiveIntensity: 0.9 });
 
     const poleGeo = new THREE.CylinderGeometry(0.09, 0.12, 3.2, 6);
     const lampGeo = new THREE.SphereGeometry(0.26, 10, 8);
     // Signal-head housing behind both lenses (visible day & night)
-    const boxMat = new THREE.MeshToonMaterial({ color: 0x1f242b });
+    const boxMat = new THREE.MeshStandardMaterial({ color: 0x1f242b });
     const boxGeo = new THREE.BoxGeometry(0.55, 1.7, 0.3);
     for (const rx of roads) {
       for (const rz of roads) {

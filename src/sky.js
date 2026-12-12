@@ -66,10 +66,12 @@ export class Sky {
       const c = document.createElement('canvas');
       c.width = 256; c.height = 128;
       const ctx = c.getContext('2d');
-      for (const [x, y, r] of [[70, 82, 36], [120, 70, 42], [178, 80, 38], [96, 88, 32], [150, 86, 34]]) {
+      // Overlapping soft blobs with long falloffs; the base sits on a wide
+      // low-alpha floor so the puff has no readable outline.
+      for (const [x, y, r] of [[70, 82, 44], [120, 70, 52], [178, 80, 44], [96, 88, 40], [150, 86, 42]]) {
         const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-        g.addColorStop(0, 'rgba(255,255,255,0.85)');
-        g.addColorStop(0.6, 'rgba(250,251,255,0.4)');
+        g.addColorStop(0, 'rgba(255,255,255,0.32)');
+        g.addColorStop(0.45, 'rgba(250,251,255,0.16)');
         g.addColorStop(1, 'rgba(250,251,255,0)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, 256, 128);
@@ -77,17 +79,17 @@ export class Sky {
       return new THREE.CanvasTexture(c);
     })();
     this.clouds = [];
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 10; i++) {
       const mat = new THREE.SpriteMaterial({
-        map: cloudTex, transparent: true, opacity: 0.5 + Math.random() * 0.25,
+        map: cloudTex, transparent: true, opacity: 0.55 + Math.random() * 0.25,
         depthWrite: false, fog: false,
       });
       const s = new THREE.Sprite(mat);
       const a = Math.random() * Math.PI * 2;
-      const elev = 0.18 + Math.random() * 0.38;
+      const elev = 0.3 + Math.random() * 0.3;
       const r = 330 + Math.random() * 60;
       s.position.set(Math.cos(a) * Math.cos(elev) * r, Math.sin(elev) * r, Math.sin(a) * Math.cos(elev) * r);
-      s.scale.set(90 + Math.random() * 90, 36 + Math.random() * 30, 1);
+      s.scale.set(70 + Math.random() * 60, 26 + Math.random() * 18, 1);
       dome.add(s);
       this.clouds.push(s);
     }

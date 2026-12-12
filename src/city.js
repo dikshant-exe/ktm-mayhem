@@ -276,7 +276,7 @@ export function makeSignTexture(name, color) {
 }
 
 function buildingMaterial(facade) {
-  return new THREE.MeshToonMaterial({
+  return new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: facade.map,
     emissive: 0xffdf8a,
@@ -765,7 +765,7 @@ export function buildCity(scene) {
 
   // --- Buildings ---
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  const shutterMat = new THREE.MeshToonMaterial({ map: shutterTex });
+  const shutterMat = new THREE.MeshStandardMaterial({ map: shutterTex, roughness: 0.85 });
   const signMats = SHOP_NAMES.map(([name, color]) => ({
     tex: makeSignTexture(name, color),
     mat: new THREE.MeshBasicMaterial({ map: null }),
@@ -791,55 +791,94 @@ export function buildCity(scene) {
         buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inner, mulberry32(i * 31 + j * 17 + 7), neonMats);
         continue;
       }
-      const n = 2 + Math.floor(Math.random() * 3);
-      for (let b = 0; b < n; b++) {
-        const w = 5 + Math.random() * 7;
-        const d = 5 + Math.random() * 7;
-        const h = 4 + Math.random() * 11;
-        const x = cx + (Math.random() - 0.5) * (inner - w - 8);
-        const z = cz + (Math.random() - 0.5) * (inner - d - 8);
-        const facade = FACADES[Math.floor(Math.random() * FACADES.length)];
-        const mat = buildingMaterial(facade);
-        mat.map = facade.map.clone();
-        mat.map.repeat.set(Math.max(1, Math.round(w / 4)), Math.max(1, Math.round(h / 4)));
-        mat.map.needsUpdate = true;
-        mat.emissiveMap = mat.map;
-        // Share the emissive intensity control via a per-material emissiveMap;
-        // DayNight dials buildingMats emissiveIntensity.
-        buildingMats.push(mat);
-        const mesh = new THREE.Mesh(boxGeo, mat);
-        mesh.scale.set(w, h, d);
-        mesh.position.set(x, h / 2, z);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        cityGroup.add(mesh);
-        obstacles.push({ x, z, hw: w / 2, hz: d / 2 });
-
-        // Ground-floor shutter band facing the nearest road
-        if (h > 5) {
-          const band = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 2.6, 0.15), shutterMat);
-          // Face the block edge (toward the road)
-          const towardX = Math.abs(x - cx) < Math.abs(z - cz);
-          if (towardX) {
-            band.position.set(x, 1.3, z + (z > cz ? d / 2 + 0.08 : -d / 2 - 0.08));
-          } else {
-            band.rotation.y = Math.PI / 2;
-            band.position.set(x + (x > cx ? w / 2 + 0.08 : -w / 2 - 0.08), 1.3, z);
+      // Generic blocks: rows of adjoining houses around the perimeter (with
+      // the odd gap as a driveway/courtyard), not scattered toy boxes.
+      {
+        const rng = mulberry32(i * 57 + j * 23 + 3);
+        const inset = FOOTPATH_W + 0.4;
+        const face = inner / 2 - inset;
+        // material cache keyed by facade + quantised texture repeat
+        const matCache = new Map();
+        const matFor = (fi, w, h) => {
+          const rx = Math.max(1, Math.round(w / 4));
+          const ry = Math.max(1, Math.round(h / 3.5));
+          const key = `${fi}_${rx}_${ry}`;
+          if (!matCache.has(key)) {
+            const facade = FACADES[fi];
+            const mat = buildingMaterial(facade);
+            mat.map = facade.map.clone();
+            mat.map.repeat.set(rx, ry);
+            mat.map.needsUpdate = true;
+            mat.emissiveMap = mat.map;
+            buildingMats.push(mat);
+            matCache.set(key, mat);
           }
-          cityGroup.add(band);
-
-          // Occasional shop sign above the shutters
-          if (signIdx < signMats.length && Math.random() < 0.5) {
-            const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), signMats[signIdx++].mat);
-            if (towardX) {
-              sign.position.set(x, 3.2, z + (z > cz ? d / 2 + 0.2 : -d / 2 - 0.2));
-              sign.rotation.y = z > cz ? 0 : Math.PI;
-            } else {
-              sign.position.set(x + (x > cx ? w / 2 + 0.2 : -w / 2 - 0.2), 3.2, z);
-              sign.rotation.y = x > cx ? Math.PI / 2 : -Math.PI / 2;
+          return matCache.get(key);
+        };
+        const house = (x, z, w, d, h, towardX, towardSign) => {
+          const fi = Math.floor(rng() * FACADES.length);
+          const mesh = new THREE.Mesh(boxGeo, matFor(fi, w, h));
+          mesh.scale.set(w, h, d);
+          mesh.position.set(x, h / 2, z);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          cityGroup.add(mesh);
+          obstacles.push({ x, z, hw: w / 2, hz: d / 2 });
+          // Roof clutter: black water tank (very Kathmandu)
+          if (h > 5 && rng() < 0.4) {
+            const tank = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.5, 0.5, 0.85, 10),
+              new THREE.MeshStandardMaterial({ color: 0x1f2226, roughness: 0.9 })
+            );
+            tank.position.set(x + (rng() - 0.5) * w * 0.5, h + 0.43, z + (rng() - 0.5) * d * 0.5);
+            tank.castShadow = true;
+            cityGroup.add(tank);
+          }
+          // Ground-floor shutter band + occasional sign facing the street
+          if (h > 5) {
+            const band = new THREE.Mesh(new THREE.BoxGeometry(towardX ? w * 0.9 : d * 0.9, 2.6, 0.15), shutterMat);
+            if (!towardX) band.rotation.y = Math.PI / 2;
+            const out = (towardSign ? 1 : -1) * (towardX ? d / 2 + 0.08 : w / 2 + 0.08);
+            band.position.set(towardX ? x : x + out, 1.3, towardX ? z + out : z);
+            cityGroup.add(band);
+            if (rng() < 0.5) {
+              const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), signMats[(i * 7 + j * 5 + Math.floor(rng() * SHOP_NAMES.length)) % signMats.length].mat);
+              if (towardX) {
+                sign.position.set(x, 3.1, z + out + 0.12);
+                sign.rotation.y = towardSign ? 0 : Math.PI;
+              } else {
+                sign.position.set(x + out + 0.12, 3.1, z);
+                sign.rotation.y = towardSign ? Math.PI / 2 : -Math.PI / 2;
+              }
+              cityGroup.add(sign);
             }
-            cityGroup.add(sign);
           }
+        };
+        // Perimeter rows: along the two X edges and two Z edges of the block
+        const edges = [
+          { ax: 'x', lat: cz - face, towardSign: false },   // south row faces -Z
+          { ax: 'x', lat: cz + face, towardSign: true },    // north row faces +Z
+          { ax: 'z', lat: cx - face, towardSign: false },   // west row faces -X
+          { ax: 'z', lat: cx + face, towardSign: true },    // east row faces +X
+        ];
+        for (const edge of edges) {
+          let a = -face + 1;
+          while (a < face - 2) {
+            let w = 4.5 + rng() * 4.5;
+            if (a + w > face - 1) w = face - 1 - a;
+            if (w < 3) break;
+            if (rng() < 0.14) { a += w + 2; continue; } // driveway gap
+            const d = 5.5 + rng() * 2.5;
+            const h = 3.2 + rng() * 8.5;
+            const mid = a + w / 2;
+            if (edge.ax === 'x') house(cx + mid, edge.lat, w, d, h, true, edge.towardSign);
+            else house(edge.lat, cz + mid, d, w, h, false, edge.towardSign);
+            a += w;
+          }
+        }
+        // Courtyard building in the middle sometimes
+        if (rng() < 0.5) {
+          house(cx + (rng() - 0.5) * 8, cz + (rng() - 0.5) * 8, 6 + rng() * 4, 6 + rng() * 4, 3.2 + rng() * 4, true, true);
         }
       }
     }
@@ -1027,10 +1066,10 @@ export function buildCity(scene) {
   }
 
   // --- Landmarks: pagoda temple (west) + eyes-stupa (east) ---
-  const stoneMat = new THREE.MeshToonMaterial({ color: 0x8f8574 });
-  const brickMat = new THREE.MeshToonMaterial({ color: 0x9b4a2f });
-  const woodMat = new THREE.MeshToonMaterial({ color: 0x5e3a22 });
-  const goldMat = new THREE.MeshToonMaterial({ color: 0xd4a017 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8f8574 });
+  const brickMat = new THREE.MeshStandardMaterial({ color: 0x9b4a2f });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x5e3a22 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a017 });
   {
     const tx = (roads[1] + roads[2]) / 2;
     const tz = (roads[1] + roads[2]) / 2;
@@ -1061,7 +1100,7 @@ export function buildCity(scene) {
       const yTop = 5.9 + r * 2.1;
       const roof = new THREE.Mesh(
         new THREE.ConeGeometry(size, 1.5, 4),
-        new THREE.MeshToonMaterial({ color: 0x4a2c1a })
+        new THREE.MeshStandardMaterial({ color: 0x4a2c1a })
       );
       roof.rotation.y = Math.PI / 4;
       roof.position.set(tx, yTop, tz);
@@ -1092,11 +1131,11 @@ export function buildCity(scene) {
   {
     const sx = (roads[4] + roads[5]) / 2;
     const sz = (roads[4] + roads[5]) / 2;
-    const whiteMat = new THREE.MeshToonMaterial({ color: 0xf7f3e8 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf7f3e8 });
     // Paved ring walkway
     const ring = new THREE.Mesh(
       new THREE.CylinderGeometry(9.5, 9.5, 0.25, 24),
-      new THREE.MeshToonMaterial({ color: 0xb9b0a0 })
+      new THREE.MeshStandardMaterial({ color: 0xb9b0a0 })
     );
     ring.position.set(sx, 0.12, sz);
     ring.receiveShadow = true;
@@ -1149,7 +1188,7 @@ export function buildCity(scene) {
     const eyeTex = new THREE.CanvasTexture(eyeCanvas);
     const harmika = new THREE.Mesh(
       new THREE.BoxGeometry(3.6, 2.6, 3.6),
-      new THREE.MeshToonMaterial({ map: eyeTex })
+      new THREE.MeshStandardMaterial({ map: eyeTex })
     );
     harmika.position.set(sx, 7.4, sz);
     harmika.castShadow = true;
@@ -1160,7 +1199,7 @@ export function buildCity(scene) {
     spire.castShadow = true;
     cityGroup.add(spire);
     // Prayer wheels around the walkway
-    const wheelMat = new THREE.MeshToonMaterial({ color: 0xc9a227 });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0xc9a227 });
     for (let w = 0; w < 12; w++) {
       const a = (w / 12) * Math.PI * 2;
       const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.5, 10), wheelMat);
@@ -1198,7 +1237,7 @@ export function buildCity(scene) {
   // --- Street lamps at intersection corners ---
   {
     const lampPoleGeo = new THREE.CylinderGeometry(0.08, 0.11, 5.4, 6);
-    const lampPoleMat = new THREE.MeshToonMaterial({ color: 0x3a4148 });
+    const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x3a4148 });
     const lampHeadGeo = new THREE.BoxGeometry(0.7, 0.2, 0.35);
     const lampPts = [];
     for (const rx of roads) {
@@ -1237,8 +1276,8 @@ export function buildCity(scene) {
       [roads[3] - 14, roads[2] + 14],
       [roads[2] + 14, roads[3] - 14],
     ];
-    const stoneMat = new THREE.MeshToonMaterial({ color: 0xd8d2c4 });
-    const goldMat = new THREE.MeshToonMaterial({ color: 0xd4a017 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c4 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a017 });
     const shrineGlow = new THREE.MeshBasicMaterial({ color: 0xffb347 });
     shrineGlow.userData.base = 0xffb347;
     neonMats.push(shrineGlow);
@@ -1271,8 +1310,8 @@ export function buildCity(scene) {
   const temple = new THREE.Group();
   temple.position.set(tx, 0, tz);
   const tiers = 3;
-  const roofMat = new THREE.MeshToonMaterial({ color: 0x8b3a2f });
-  const postMat = new THREE.MeshToonMaterial({ color: 0x5a3a28 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b3a2f });
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x5a3a28 });
   for (let t = 0; t < tiers; t++) {
     const s = 9 - t * 2.4;
     const roof = new THREE.Mesh(new THREE.BoxGeometry(s, 0.7, s), roofMat);
@@ -1292,7 +1331,7 @@ export function buildCity(scene) {
   // --- Utility poles + tangled wires ---
   {
     const poleGeo = new THREE.CylinderGeometry(0.09, 0.12, 7, 6);
-    const poleMat = new THREE.MeshToonMaterial({ color: 0x5a4638 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x5a4638 });
     const armGeo = new THREE.BoxGeometry(1.6, 0.08, 0.08);
     const polePts = [];
     for (const rx of roads) {

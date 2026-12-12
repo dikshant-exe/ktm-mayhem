@@ -161,9 +161,9 @@ export class PoliceSystem {
 
     const g = new THREE.Group();
     const stripe = barrierTexture();
-    const boardMat = new THREE.MeshToonMaterial({ map: stripe });
-    const darkMat = new THREE.MeshToonMaterial({ color: 0x2c3138 });
-    const flagMat = new THREE.MeshToonMaterial({ color: 0xd62828, emissive: 0xd62828, emissiveIntensity: 0.35 });
+    const boardMat = new THREE.MeshStandardMaterial({ map: stripe });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x2c3138 });
+    const flagMat = new THREE.MeshStandardMaterial({ color: 0xd62828, emissive: 0xd62828, emissiveIntensity: 0.35 });
 
     // Spike strip across the full road width (local z = along the road)
     const strip = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.1, 1.1), darkMat);

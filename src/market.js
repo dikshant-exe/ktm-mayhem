@@ -102,8 +102,8 @@ export class StreetMarket {
     g.position.set(x, 0, z);
     g.rotation.y = side > 0 ? 0 : Math.PI;
 
-    const wood = new THREE.MeshToonMaterial({ color: 0x8a5a33 });
-    const wood2 = new THREE.MeshToonMaterial({ color: 0xa9713d });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a33 });
+    const wood2 = new THREE.MeshStandardMaterial({ color: 0xa9713d });
 
     // Table
     const table = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.16, 1.4), wood2);
@@ -136,7 +136,7 @@ export class StreetMarket {
     let gx = -1.1;
     for (const item of picks) {
       if (item.kind === 'pile') {
-        const pileMat = new THREE.MeshToonMaterial({ color: item.color });
+        const pileMat = new THREE.MeshStandardMaterial({ color: item.color });
         for (let k = 0; k < 8; k++) {
           const b = new THREE.Mesh(new THREE.SphereGeometry(item.r, 8, 6), pileMat);
           b.position.set(
@@ -154,7 +154,7 @@ export class StreetMarket {
         g.add(crate);
         const contents = new THREE.Mesh(
           new THREE.BoxGeometry(0.6, 0.16, 0.6),
-          new THREE.MeshToonMaterial({ color: item.color })
+          new THREE.MeshStandardMaterial({ color: item.color })
         );
         contents.position.set(gx + 0.3, 0.86 + item.h + 0.08, 0.15);
         g.add(contents);

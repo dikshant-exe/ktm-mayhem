@@ -12,32 +12,32 @@ export class ChaiStop {
 
     const g = new THREE.Group();
     g.position.copy(pos);
-    const wood = new THREE.MeshToonMaterial({ color: 0x7a5230 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x7a5230 });
     const stall = new THREE.Mesh(new THREE.BoxGeometry(4, 2.2, 2.2), wood);
     stall.position.y = 1.1;
     g.add(stall);
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.3, 2.6), new THREE.MeshToonMaterial({ color: 0x9c6b3f }));
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.3, 2.6), new THREE.MeshStandardMaterial({ color: 0x9c6b3f }));
     counter.position.y = 1.0;
     g.add(counter);
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.15, 3.2), new THREE.MeshToonMaterial({ color: 0xd62828 }));
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.15, 3.2), new THREE.MeshStandardMaterial({ color: 0xd62828 }));
     awning.position.set(0, 2.6, 0.4);
     awning.rotation.x = -0.18;
     g.add(awning);
     // Kettle + glasses
-    const kettle = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshToonMaterial({ color: 0xd9d9d9 }));
+    const kettle = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd9d9d9 }));
     kettle.position.set(1, 1.9, 0.6);
     g.add(kettle);
-    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.5, 6), new THREE.MeshToonMaterial({ color: 0xd9d9d9 }));
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.5, 6), new THREE.MeshStandardMaterial({ color: 0xd9d9d9 }));
     spout.position.set(1.3, 2.0, 0.6);
     spout.rotation.z = -0.8;
     g.add(spout);
     for (const gx of [-0.6, -1.1]) {
-      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.25, 8), new THREE.MeshToonMaterial({ color: 0xf7e8d0 }));
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.25, 8), new THREE.MeshStandardMaterial({ color: 0xf7e8d0 }));
       glass.position.set(gx, 1.35, 0.7);
       g.add(glass);
     }
     // Signboard
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(3, 0.7, 0.15), new THREE.MeshToonMaterial({ color: 0x14532b, emissive: 0x14532b, emissiveIntensity: 0.4 }));
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(3, 0.7, 0.15), new THREE.MeshStandardMaterial({ color: 0x14532b, emissive: 0x14532b, emissiveIntensity: 0.4 }));
     sign.position.set(0, 2.2, 1.3);
     g.add(sign);
     // Steam puffs
