@@ -91,7 +91,16 @@ Car stealing, police chases, explosions, story missions.
       cash and advances (chai-run verified end to end; all types covered
       by the def table: goto/deliver/jack/speed/survive/race/wreck).
 
-## Phase 6 — UI, phone performance, bug fixing. Then expand the city at the same quality.
+## Phase 6 — UI, phone performance, bug fixing. Then expand the city at the same quality. (IN PROGRESS)
+- [x] Phone perf: culling + coarse populations (see PERF notes below).
+- [x] Bug hunt: 40s random-input free-drive — no page errors, no NaNs.
+- [x] Guide arrow slimmed + raised out of the play view.
+- [x] City expanded 7x7 -> 9x9 (~370m across) at the same builder quality;
+      all centre-relative features remapped, draw calls hold ~9.4k/frame.
+- Known follow-ups: 22M tris/frame is heavy for real phones (next levers:
+  outer-block clutter reduction, vehicle GLB material merging); real-GPU
+  profiling still needed; story campaign only end-to-end-tested to
+  chapter 2 (slow-mo headless makes the rest impractical to auto-run).
 
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
