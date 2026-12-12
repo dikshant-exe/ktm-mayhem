@@ -78,8 +78,17 @@ Smooth driving, camera, collisions, animation, sound.
 - [x] Animation: ped walk/run clips, rider Sitting pose, wheel spin + steer,
       scooter lean. Night scenes no longer too dark (verified Dec 2026).
 
-## Phase 5 — Action
+## Phase 5 — Action (DONE)
 Car stealing, police chases, explosions, story missions.
+- [x] Car stealing: E enters nearest vehicle, jack notify feeds story.
+- [x] Police chases: wanted stars, spawns, nakabandi roadblocks, busted
+      state; cruisers now route the street grid (Manhattan waypoints) and
+      charge direct inside 25m — was straight-line grinding into blocks.
+- [x] Explosions: fireball + shockwave + smoke pool, splash-damage chain
+      reactions (verified: 3-car blast chain wrecks the player's car too).
+- [x] Story: 7-chapter campaign, giver/dialog/objective/reward cycle pays
+      cash and advances (chai-run verified end to end; all types covered
+      by the def table: goto/deliver/jack/speed/survive/race/wreck).
 
 ## Phase 6 — UI, phone performance, bug fixing. Then expand the city at the same quality.
 
