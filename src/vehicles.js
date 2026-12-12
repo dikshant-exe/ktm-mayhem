@@ -106,78 +106,111 @@ function kenneyWheel(color = 'wheel-default') {
   return w;
 }
 
-// Delivery scooter: extruded body profile, real wheels, rigged rider in the
-// Sitting clip, yellow delivery box on the rack.
+// Delivery scooter: extruded side-profile shells (real scooter silhouette,
+// not blobs), real wheels, rigged rider in the Sitting clip, delivery box.
 export function buildScooterModel() {
   const group = new THREE.Group();
   const paint = mat(SCOOTER_COLORS[Math.floor(Math.random() * SCOOTER_COLORS.length)]);
   const dark = mat(0x222229);
   const chrome = mat(0xc9d0da);
 
-  // Rear cowl: a fat teardrop bulging over the rear wheel.
-  const cowl = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 16), paint);
-  cowl.scale.set(0.78, 0.78, 1.05);
-  cowl.position.set(0, 0.58, -0.28);
-  group.add(cowl);
+  // Extrude a closed 2D profile (x = forward, y = up) into a shell of the
+  // given width, bevelled so the edges read as pressed steel.
+  const shell = (pts, width, material) => {
+    const s = new THREE.Shape();
+    s.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i];
+      if (p.length === 4) s.quadraticCurveTo(p[0], p[1], p[2], p[3]);
+      else s.lineTo(p[0], p[1]);
+    }
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth: width - 0.07, bevelEnabled: true, bevelThickness: 0.035,
+      bevelSize: 0.035, bevelSegments: 3, curveSegments: 14,
+    });
+    // Shape x (forward) -> world z; extrude depth -> world x (lateral)
+    geo.rotateY(-Math.PI / 2);
+    geo.translate(width / 2, 0, 0);
+    return new THREE.Mesh(geo, material);
+  };
 
-  // Floorboard: low skid deck running to the front.
-  const floor = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.62, 6, 12), paint);
-  floor.rotation.x = Math.PI / 2;
-  floor.scale.set(1.25, 1, 0.8);
-  floor.position.set(0, 0.36, 0.28);
+  // Rear body: rump sweeping from the tail up over the wheel to the seat lip.
+  const rear = shell([
+    [-0.72, 0.30],
+    [-0.80, 0.48, -0.76, 0.62],   // rounded tail
+    [-0.52, 0.86, -0.22, 0.84],   // cowl crest
+    [-0.10, 0.72, 0.02, 0.58],    // down to the seat lip
+    [0.10, 0.40],                 // under-seat dip
+    [0.06, 0.24],
+    [-0.55, 0.24],
+  ], 0.36, paint);
+  group.add(rear);
+
+  // Floorboard: flat pressed deck joining body and leg shield.
+  const floor = shell([
+    [0.02, 0.24],
+    [0.72, 0.30, 0.86, 0.52],     // kicks up into the shield
+    [0.44, 0.38],
+    [0.06, 0.38],
+  ], 0.40, paint);
   group.add(floor);
 
-  // Front apron: curved shield sweeping up from the floorboard.
-  const apron = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.46, 0.72, 14, 1, false, Math.PI * 0.7, Math.PI * 0.6), paint);
-  apron.rotation.set(0.22, 0, 0);
-  apron.position.set(0, 0.72, 0.72);
-  group.add(apron);
+  // Front leg shield: S-curve slab sweeping up to the handlebar base.
+  const shield = shell([
+    [0.62, 0.50],
+    [0.86, 0.72, 0.90, 0.98],     // belly out, then up
+    [0.86, 1.26, 0.72, 1.32],     // rounded top
+    [0.60, 1.24],
+    [0.52, 0.98, 0.56, 0.72],     // inner curve
+  ], 0.30, paint);
+  group.add(shield);
 
-  // Seat: wide scooter saddle.
-  const seat = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.42, 6, 12), mat(0x3a2a20));
+  // Seat: flat scooter saddle on the body.
+  const seat = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.38, 6, 12), mat(0x33241c));
   seat.rotation.x = Math.PI / 2;
-  seat.scale.set(1.3, 1, 0.75);
-  seat.position.set(0, 0.94, -0.38);
+  seat.scale.set(1.35, 1, 0.8);
+  seat.position.set(0, 0.92, -0.36);
   group.add(seat);
 
-  // Steering column, bar, grips, round headlamp.
+  // Steering column, bar, grips, round headlamp in a painted cowl.
   const steerCol = new THREE.Group();
-  steerCol.position.set(0, 0.88, 0.66);
+  steerCol.position.set(0, 0.95, 0.70);
   group.add(steerCol);
-  const colMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.46, 10), chrome);
-  colMesh.rotation.x = 0.4;
-  colMesh.position.y = 0.1;
+  const colMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.34, 10), chrome);
+  colMesh.rotation.x = 0.5;
+  colMesh.position.y = 0.08;
   steerCol.add(colMesh);
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.82, 8), chrome);
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.78, 8), chrome);
   bar.rotation.z = Math.PI / 2;
-  bar.position.y = 0.32;
+  bar.position.y = 0.26;
   steerCol.add(bar);
-  for (const sx of [-0.4, 0.4]) {
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.14, 8), mat(0x3a2a20));
+  for (const sx of [-0.38, 0.38]) {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.13, 8), mat(0x33241c));
     grip.rotation.z = Math.PI / 2;
-    grip.position.set(sx, 0.32, 0);
+    grip.position.set(sx, 0.26, 0);
     steerCol.add(grip);
   }
-  const lampRing = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.12, 14), paint);
-  lampRing.rotation.x = Math.PI / 2 - 0.4;
-  lampRing.position.set(0, 0.18, 0.28);
+  const lampRing = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.12, 14), paint);
+  lampRing.rotation.x = Math.PI / 2 - 0.35;
+  lampRing.position.set(0, 0.14, 0.26);
   steerCol.add(lampRing);
-  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), mat(0xfff3b0, 0xffc94d, 0.4));
+  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), mat(0xfff3b0, 0xffc94d, 0.4));
   headlight.scale.set(1, 1, 0.55);
-  headlight.position.set(0, 0.18, 0.32);
+  headlight.position.set(0, 0.14, 0.30);
   steerCol.add(headlight);
 
-  // Delivery box on the rear rack.
-  const delBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.56), mat(0xffd23e));
-  delBox.position.set(0, 1.22, -0.52);
+  // Delivery box on the rear rack — low enough to see the rider over it.
+  const delBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.5), mat(0xffd23e));
+  delBox.position.set(0, 1.10, -0.55);
   delBox.rotation.x = -0.05;
   group.add(delBox);
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.09, 0.62), dark);
-  lid.position.set(0, 1.52, -0.52);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.56), dark);
+  lid.position.set(0, 1.34, -0.55);
   group.add(lid);
   const tailMat = mat(0x5a1010, 0xff2a2a, 0.15);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.05), tailMat);
-  tail.position.set(0, 1.36, -0.81);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.05), tailMat);
+  tail.position.set(0, 1.18, -0.81);
   group.add(tail);
 
   // Wheels (real Kenney wheels) — front one steers.

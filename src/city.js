@@ -107,7 +107,7 @@ function makeAsphaltTexture() {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#6e6e78';
+  ctx.fillStyle = '#61616b';
   ctx.fillRect(0, 0, 256, 256);
   // Aggregate speckle — two passes, fine and coarse
   for (let i = 0; i < 2600; i++) {
@@ -699,8 +699,8 @@ export function buildCity(scene) {
   }
 
   // --- Center lane dashes (instanced) ---
-  const dashGeo = new THREE.PlaneGeometry(0.35, 2.2);
-  const dashMat = new THREE.MeshBasicMaterial({ color: 0xf5f5f0 });
+  const dashGeo = new THREE.PlaneGeometry(0.28, 2.0);
+  const dashMat = new THREE.MeshBasicMaterial({ color: 0xe6e0cc });
   const perRoad = Math.ceil(len / 5) + 2;
   const dashCount = roads.length * 2 * perRoad;
   const dashes = new THREE.InstancedMesh(dashGeo, dashMat, dashCount);
@@ -845,60 +845,113 @@ export function buildCity(scene) {
     }
   }
 
-  // --- Landmark: stupa in central plaza ---
+  // --- Landmark: eyes stupa in central plaza (Boudha-style, original art) ---
   const plaza = roads[Math.floor(roads.length / 2)] + SPACING / 2; // between center roads
-  const stupaBase = 8;
-  const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(5, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshToonMaterial({ color: 0xfaf6ee })
-  );
-  dome.position.set(plaza, 0.6, plaza);
-  dome.castShadow = true;
-  cityGroup.add(dome);
-  const baseCyl = new THREE.Mesh(
-    new THREE.CylinderGeometry(stupaBase, stupaBase + 0.6, 1.2, 20),
-    new THREE.MeshToonMaterial({ color: 0xf0e9da })
-  );
-  baseCyl.position.set(plaza, 0.6, plaza);
-  baseCyl.castShadow = true;
-  cityGroup.add(baseCyl);
-  const spire = new THREE.Mesh(
-    new THREE.ConeGeometry(1.4, 6, 10),
-    new THREE.MeshToonMaterial({ color: 0xd4a017 })
-  );
-  spire.position.set(plaza, 6.5, plaza);
-  spire.castShadow = true;
-  cityGroup.add(spire);
-  // Prayer-flag garland strung from the harmika out to the dome edge
+  const stupaBase = 7;
   {
+    const whitewash = new THREE.MeshStandardMaterial({ color: 0xf2ecdd, roughness: 0.92 });
+    const stone = new THREE.MeshStandardMaterial({ color: 0xd8cdb8, roughness: 0.95 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xd4a017, roughness: 0.35, metalness: 0.6 });
+    // Stepped mandala plinths: two square terraces + a rounded lotus ring
+    for (let s = 0; s < 2; s++) {
+      const w = 15 - s * 3.2;
+      const pl = new THREE.Mesh(new THREE.BoxGeometry(w, 0.65, w), stone);
+      pl.position.set(plaza, 0.33 + s * 0.65, plaza);
+      pl.castShadow = true;
+      pl.receiveShadow = true;
+      cityGroup.add(pl);
+    }
+    const lotus = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.6, 0.5, 24), stone);
+    lotus.position.set(plaza, 1.72, plaza);
+    lotus.castShadow = true;
+    lotus.receiveShadow = true;
+    cityGroup.add(lotus);
+    // Whitewashed hemisphere dome
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(4.3, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+      whitewash
+    );
+    dome.position.set(plaza, 1.95, plaza);
+    dome.castShadow = true;
+    cityGroup.add(dome);
+    // Harmika: the gold cube with the painted eyes on each face
+    const eyeCanvas = document.createElement('canvas');
+    eyeCanvas.width = 128; eyeCanvas.height = 128;
+    {
+      const ec = eyeCanvas.getContext('2d');
+      ec.fillStyle = '#c99a2e';
+      ec.fillRect(0, 0, 128, 128);
+      ec.fillStyle = '#f4e8ce';
+      ec.fillRect(6, 6, 116, 116);
+      // Two wisdom eyes over a curling nose (the Nepali '1')
+      ec.fillStyle = '#1d1d24';
+      for (const ex of [36, 92]) {
+        ec.beginPath();
+        ec.ellipse(ex, 48, 17, 11, 0, 0, Math.PI * 2);
+        ec.fill();
+      }
+      ec.fillStyle = '#f4e8ce';
+      for (const ex of [36, 92]) {
+        ec.beginPath();
+        ec.ellipse(ex + 3, 47, 6, 4, 0, 0, Math.PI * 2);
+        ec.fill();
+      }
+      ec.strokeStyle = '#1d1d24';
+      ec.lineWidth = 7;
+      ec.beginPath();
+      ec.moveTo(64, 64);
+      ec.bezierCurveTo(52, 72, 52, 92, 64, 100);
+      ec.bezierCurveTo(76, 92, 76, 72, 64, 64);
+      ec.stroke();
+    }
+    const eyeTex = new THREE.CanvasTexture(eyeCanvas);
+    eyeTex.colorSpace = THREE.SRGBColorSpace;
+    const harmikaMat = new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.8 });
+    const harmika = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.9, 2.3), harmikaMat);
+    harmika.position.set(plaza, 6.55, plaza);
+    harmika.castShadow = true;
+    cityGroup.add(harmika);
+    // Golden spire: 13 tapering steps (the stages to enlightenment)
+    const spireTop = 13.2;
+    for (let s = 0; s < 13; s++) {
+      const t = s / 12;
+      const r = 1.5 * (1 - t) + 0.28;
+      const step = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.12, 0.44, 12), gold);
+      step.position.set(plaza, 7.75 + s * 0.42, plaza);
+      step.castShadow = true;
+      cityGroup.add(step);
+    }
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.1, 10), gold);
+    finial.position.set(plaza, spireTop + 0.5, plaza);
+    finial.castShadow = true;
+    cityGroup.add(finial);
+    // Prayer-flag garlands from the finial out to the plinth corners
     const garlandColors = [0xb93a3a, 0xd9d5cb, 0x3f8552, 0xc99e32, 0x35608f];
     const gMats = garlandColors.map((c) => new THREE.MeshLambertMaterial({
       color: c, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.22,
     }));
     const lineMat2 = new THREE.LineBasicMaterial({ color: 0x2a2a30 });
     const gGeo = new THREE.PlaneGeometry(0.55, 0.42);
-    const top = new THREE.Vector3(plaza, 5.2, plaza);
-    const ringPts = 16;
-    for (let i = 0; i < ringPts; i++) {
-      const a0 = (i / ringPts) * Math.PI * 2;
-      const a1 = ((i + 1) / ringPts) * Math.PI * 2;
-      const bot = new THREE.Vector3(plaza + Math.cos((a0 + a1) / 2) * 5.6, 1.1, plaza + Math.sin((a0 + a1) / 2) * 5.6);
+    const top = new THREE.Vector3(plaza, spireTop + 1.0, plaza);
+    for (let corner = 0; corner < 4; corner++) {
+      const a = Math.PI / 4 + corner * Math.PI / 2;
+      const bot = new THREE.Vector3(plaza + Math.cos(a) * 7.6, 1.4, plaza + Math.sin(a) * 7.6);
       const pts = [];
-      const n = 6;
+      const n = 9;
       for (let s = 0; s <= n; s++) {
         const t = s / n;
         pts.push(new THREE.Vector3(
           top.x + (bot.x - top.x) * t,
-          top.y + (bot.y - top.y) * t - 0.35 * Math.sin(Math.PI * t),
+          top.y + (bot.y - top.y) * t - 0.9 * Math.sin(Math.PI * t),
           top.z + (bot.z - top.z) * t
         ));
       }
       cityGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat2));
-      for (let f = 0; f < 4; f++) {
-        const p = pts[Math.round(((f + 0.5) / 4) * n)];
-        const flag = new THREE.Mesh(gGeo, gMats[(i + f) % gMats.length]);
+      for (let f = 0; f < 6; f++) {
+        const p = pts[Math.round(((f + 0.5) / 6) * n)];
+        const flag = new THREE.Mesh(gGeo, gMats[(corner + f) % gMats.length]);
         flag.position.set(p.x, p.y - 0.23, p.z);
-        flag.rotation.y = -((a0 + a1) / 2) + Math.PI / 2;
+        flag.rotation.y = Math.atan2(bot.x - top.x, bot.z - top.z);
         cityGroup.add(flag);
       }
     }
@@ -907,9 +960,13 @@ export function buildCity(scene) {
 
   // Paved temple-square slab under the whole plaza block (no grass lawn)
   {
+    const plazaTex = makePavingTexture();
+    plazaTex.repeat.set(inner / 3.2, inner / 3.2);
+    plazaTex.rotation = 0.35;
+    plazaTex.center.set(0.5, 0.5);
     const plazaPave = new THREE.Mesh(
       new THREE.BoxGeometry(inner, 0.1, inner),
-      new THREE.MeshStandardMaterial({ color: 0x96876f, roughness: 1 })
+      new THREE.MeshStandardMaterial({ color: 0xc9bfa9, map: plazaTex, roughness: 1 })
     );
     plazaPave.position.set(plaza, 0.02, plaza);
     plazaPave.receiveShadow = true;
