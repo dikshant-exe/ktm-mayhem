@@ -98,12 +98,33 @@ export class PoliceSystem {
     if (j >= 0) this.cruisers.splice(j, 1);
   }
 
+  // Manhattan waypoint: the next street-grid point that brings a cruiser
+  // closer to the target without driving through block interiors. Within
+  // ~25m (usually same street) they drop the waypoints and charge directly.
+  _navPoint(v, t) {
+    const nearRoad = (p) => roads.reduce((a, r) => Math.abs(r - p) < Math.abs(a - p) ? r : a, roads[0]);
+    const rx = nearRoad(v.pos.x), rz = nearRoad(v.pos.z);
+    const trx = nearRoad(t.x), trz = nearRoad(t.z);
+    const lane = ROAD_HALF + 2.2;
+    const onX = Math.abs(v.pos.x - rx) < lane; // riding an x=const street
+    const onZ = Math.abs(v.pos.z - rz) < lane; // riding a z=const street
+    if (onX && onZ) {
+      // At an intersection: turn onto the axis with the longer leg to run
+      return Math.abs(trx - rx) > Math.abs(trz - rz) ? { x: trx, z: rz } : { x: rx, z: trz };
+    }
+    if (onX) return { x: rx, z: trz };   // follow the z street toward target's cross street
+    if (onZ) return { x: trx, z: rz };   // follow the x street toward target's cross street
+    return { x: rx, z: rz };             // off the grid: head for the nearest corner
+  }
+
   _chase(v, dt, targetPos, targetDriving) {
     // Steer toward an intercepted point ahead of the target
     const tv = targetDriving ? targetDriving.vel : null;
     const lead = tv ? this._tmpB.copy(tv).multiplyScalar(0.4) : this._tmpB.set(0, 0, 0);
-    const aimX = targetPos.x + lead.x;
-    const aimZ = targetPos.z + lead.z;
+    const dist0 = Math.hypot(targetPos.x - v.pos.x, targetPos.z - v.pos.z);
+    const nav = dist0 < 25 ? targetPos : this._navPoint(v, targetPos);
+    const aimX = nav.x + lead.x;
+    const aimZ = nav.z + lead.z;
     const dx = aimX - v.pos.x;
     const dz = aimZ - v.pos.z;
     const dist = Math.hypot(dx, dz);

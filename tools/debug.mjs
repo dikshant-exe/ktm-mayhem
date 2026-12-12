@@ -9,8 +9,8 @@ const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
 page.on('pageerror', (e) => console.log('PAGEERROR:', e.message));
 await page.goto('http://localhost:4174/', { waitUntil: 'load' });
 page.on('console', (m) => { if (m.text().includes('tick error')) console.log('TICKERR:', m.text().slice(0, 300)); });
-await page.waitForTimeout(800);
-await page.click('#startBtn');
+await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+await page.evaluate(() => document.querySelector('#startBtn').click());
 await page.waitForTimeout(300);
 
 const setup = await page.evaluate(() => {
@@ -46,6 +46,7 @@ const after = await page.evaluate(() => {
     stars: g.police.stars,
     cruisers: g.police.cruisers.length,
     dist: g.police.cruisers[0] ? +g.police.cruisers[0].pos.distanceTo(g.focus().pos).toFixed(1) : null,
+    cruiserSpeed: g.police.cruisers[0] ? +g.police.cruisers[0].speed.toFixed(1) : null,
     mySpeed: g.state.vehicle ? +g.state.vehicle.speed.toFixed(1) : null,
     posFinite: Number.isFinite(g.focus().pos.x + g.focus().pos.z),
   };
