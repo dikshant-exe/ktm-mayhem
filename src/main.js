@@ -39,13 +39,14 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Filmic tone mapping — without it the strong sun+hemi clip pale facades to white
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.28;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87c5eb);
-scene.fog = new THREE.Fog(0x87c5eb, 60, 320);
+// Haze: valley dust hanging over the streets, clear near, milky far
+scene.fog = new THREE.Fog(0x9db8c8, 70, 470);
 
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 900);
 
@@ -53,9 +54,14 @@ const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerH
 const post = createPost(renderer, scene, camera, { coarse: isCoarse });
 post.setPixelRatio(renderer.getPixelRatio());
 
-const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x8a7a5a, 1.0);
+const hemi = new THREE.HemisphereLight(0xbfd8ef, 0x9a8464, 1.0);
+// Shadowless fill from the opposite quadrant — city canyons live on ambient
+const fill = new THREE.DirectionalLight(0xcfe0f2, 0.35);
+fill.position.set(-50, 40, -30);
+scene.add(fill);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff2cc, 1.4);
+// Warm dust-tinted sun (Kathmandu sits in a hazy bowl); daynight tunes hue
+const sun = new THREE.DirectionalLight(0xffe3bb, 1.4);
 sun.position.set(40, 60, 20);
 sun.castShadow = true;
 sun.shadow.mapSize.set(isCoarse ? 1024 : 2048, isCoarse ? 1024 : 2048);
@@ -81,13 +87,94 @@ const sky = new Sky(scene);
   if (btn) btn.textContent = original;
 }
 const WORLD = { half: WORLD_HALF };
+// Kathmandu valley floor: dusty tan dirt, patchy dry grass, scattered grit.
+// One tiled detail texture + one huge soft blotch overlay to kill the tiling.
+function makeGroundDetailTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#967f5f';
+  ctx.fillRect(0, 0, 512, 512);
+  // Dry-grass patches (olive, ragged edges via many small stamps)
+  for (let i = 0; i < 220; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512;
+    const r = 6 + Math.random() * 26;
+    const g = 96 + Math.random() * 34;
+    ctx.fillStyle = `rgba(${g - 18},${g + 8},${g - 42},${0.1 + Math.random() * 0.16})`;
+    for (let s = 0; s < 14; s++) {
+      ctx.beginPath();
+      ctx.ellipse(x + (Math.random() - 0.5) * r * 2, y + (Math.random() - 0.5) * r * 2, r * (0.3 + Math.random() * 0.5), r * (0.2 + Math.random() * 0.4), Math.random() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // Bare dirt sweeps
+  for (let i = 0; i < 120; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512;
+    ctx.fillStyle = `rgba(${168 + Math.random() * 24},${148 + Math.random() * 18},${112 + Math.random() * 16},${0.08 + Math.random() * 0.14})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 10 + Math.random() * 34, 6 + Math.random() * 22, Math.random() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Grit + small stones
+  for (let i = 0; i < 2400; i++) {
+    const v = 90 + Math.random() * 90;
+    ctx.fillStyle = `rgba(${v},${v - 8},${v - 26},${0.12 + Math.random() * 0.2})`;
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1.6);
+  }
+  for (let i = 0; i < 240; i++) {
+    const v = 120 + Math.random() * 60;
+    ctx.fillStyle = `rgba(${v},${v - 10},${v - 30},${0.3 + Math.random() * 0.3})`;
+    const x = Math.random() * 512, y = Math.random() * 512;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 1 + Math.random() * 2.2, 1 + Math.random() * 1.8, Math.random() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+function makeGroundMacroTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#8a8070';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 60; i++) {
+    const dark = Math.random() < 0.5;
+    const v = dark ? 60 + Math.random() * 30 : 130 + Math.random() * 30;
+    ctx.fillStyle = `rgba(${v},${v - 6},${v - 22},${0.12 + Math.random() * 0.14})`;
+    ctx.beginPath();
+    ctx.ellipse(Math.random() * 256, Math.random() * 256, 20 + Math.random() * 60, 16 + Math.random() * 50, Math.random() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const groundTex = makeGroundDetailTexture();
+groundTex.repeat.set(14, 14);
+const groundMat = new THREE.MeshStandardMaterial({ color: 0xdacfc0, map: groundTex, roughness: 1 });
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(WORLD.half * 2 + 40, WORLD.half * 2 + 40),
-  new THREE.MeshToonMaterial({ color: 0x8f8874 })
+  groundMat
 );
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
+// Macro blotch overlay (slightly above, additive-multiply blend, no tiling read)
+const macroTex = makeGroundMacroTexture();
+macroTex.repeat.set(2, 2);
+const macroGround = new THREE.Mesh(
+  new THREE.PlaneGeometry(WORLD.half * 2 + 40, WORLD.half * 2 + 40),
+  new THREE.MeshBasicMaterial({ map: macroTex, transparent: true, opacity: 0.5, blending: THREE.MultiplyBlending, depthWrite: false })
+);
+macroGround.rotation.x = -Math.PI / 2;
+macroGround.position.y = 0.008;
+macroGround.renderOrder = 1;
+scene.add(macroGround);
 const city = buildCity(scene);
 const trafficLights = new TrafficLights(scene);
 const smoke = new SmokePool(scene);
@@ -144,13 +231,17 @@ vehicles.onDestroy = (v) => {
 };
 
 // ---------- Player (Kaju) + his scooter ----------
+// Spawn on the street by the temple square, inside the dense district —
+// the first frame should sell Thamel, not an empty dirt lot on the ring road.
+// Facing north: across the street is the plaza, the stupa and the mountains.
+const playerStart = new THREE.Vector3(23, 0, 44.5);
 const startScooter = new Vehicle('scooter', 'parked');
-const playerStart = new THREE.Vector3(roads[0] + ROAD_HALF + 2.5, 0, 4);
-startScooter.parkAt(playerStart.clone().add(new THREE.Vector3(-1.6, 0, 0)), Math.PI / 2);
+startScooter.parkAt(new THREE.Vector3(25.6, 0, 44.5), Math.PI);
 scene.add(startScooter.mesh);
 vehicles.vehicles.push(startScooter);
 
 const player = new Player(scene, playerStart);
+player.placeAt(playerStart, Math.PI);
 
 // ---------- Game state ----------
 const state = { cash: 0, score: 0, started: false, driving: false, vehicle: null };
@@ -694,8 +785,8 @@ function step(dt) {
         scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 18, monsoon.rain * 0.9);
         scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 110, monsoon.rain * 0.9);
       } else {
-        scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 60, 1 - Math.pow(0.3, dt));
-        scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 220, 1 - Math.pow(0.3, dt));
+        scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 70, 1 - Math.pow(0.3, dt));
+        scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 470, 1 - Math.pow(0.3, dt));
       }
     }
     headlightLight.intensity = dayNight.nightFactor * 60;

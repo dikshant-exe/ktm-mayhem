@@ -104,39 +104,50 @@ export class Sky {
     this.sunDisc.scale.setScalar(55);
     scene.add(this.sunDisc);
 
-    // Mountain ring: two layers of jagged ridges with snow caps
+    // Mountain ring: layered ridgelines with atmospheric perspective.
+    // Near layers are dark valley-rim hills; far layers climb into hazy blue
+    // and carry the snow line. Ridge profiles are sums of |sin| octaves with
+    // integer frequencies so the ring closes seamlessly.
     this.ridges = [];
-    const mkRidge = (radius, height, color, snow, seed) => {
-      const segs = 64;
+    const mkRidge = ({ radius, height, color, haze, hazeColor, snow, seed, segs = 220 }) => {
       const pos = [];
       const cols = [];
-      const snowCols = [];
       const base = new THREE.Color(color);
-      const cap = new THREE.Color(snow);
+      const hz = new THREE.Color(hazeColor);
+      const cap = new THREE.Color(0xeef1f6).lerp(hz, haze * 0.35);
+      // Ridged profile in [0,1]: low octaves give the massifs, high octaves
+      // the craggy detail. |sin| kinks at zero-crossings — that's the ridge.
+      const ridgeLine = (a) => {
+        const n =
+          0.5 * Math.abs(Math.sin(2 * a + seed)) +
+          0.26 * Math.abs(Math.sin(5 * a + seed * 2.7)) +
+          0.14 * Math.abs(Math.sin(11 * a + seed * 5.1)) +
+          0.07 * Math.abs(Math.sin(23 * a + seed * 9.3)) +
+          0.03 * Math.abs(Math.sin(47 * a + seed * 13.7));
+        return Math.pow(n, 1.25); // deepen the valleys
+      };
       for (let i = 0; i <= segs; i++) {
         const a = (i / segs) * Math.PI * 2;
-        const jag = (Math.sin(i * 1.7 + seed) * 0.5 + Math.sin(i * 4.3 + seed * 2) * 0.3 + Math.sin(i * 9.1 + seed * 3) * 0.2);
-        const h = height * (0.55 + 0.45 * Math.abs(jag));
-        pos.push(Math.cos(a) * radius, 0, Math.sin(a) * radius);
-        pos.push(Math.cos(a) * radius * 0.995, h, Math.sin(a) * radius * 0.995);
-        const c = base.clone().offsetHSL(0, 0, (jag * 0.03));
-        cols.push(c.r, c.g, c.b, c.r, c.g, c.b);
-        const sc = cap.clone().offsetHSL(0, 0, jag * 0.02);
-        snowCols.push(c.r, c.g, c.b, sc.r, sc.g, sc.b);
+        const hn = ridgeLine(a);
+        const h = Math.max(height * 0.12, height * hn);
+        const r = radius * (0.996 + 0.004 * Math.sin(a * 89 + seed));
+        pos.push(Math.cos(a) * radius, -6, Math.sin(a) * radius);
+        pos.push(Math.cos(a) * r, h, Math.sin(a) * r);
+        // Rock blended toward haze; tops sit in the dust, bases stay dark
+        const cRock = base.clone().offsetHSL(0, 0, (hn - 0.5) * 0.06);
+        const cBase = cRock.clone().lerp(hz, haze * 0.55);
+        const cTop = cRock.clone().lerp(hz, haze);
+        // Snow above the snow line, broken up by an azimuthal dither
+        const dither = 0.5 * Math.abs(Math.sin(a * 31 + seed)) + 0.3 * Math.abs(Math.sin(a * 71 + seed * 3.1));
+        const snowK = snow > 0
+          ? THREE.MathUtils.smoothstep(hn, snow + dither * 0.16 - 0.08, snow + dither * 0.16 + 0.14)
+          : 0;
+        const cSnowTop = cTop.clone().lerp(cap, snowK);
+        cols.push(cBase.r, cBase.g, cBase.b, cSnowTop.r, cSnowTop.g, cSnowTop.b);
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      // Manual per-vertex colors + snow line above 65% height
-      const mixed = [];
-      for (let i = 0; i < pos.length / 3; i++) {
-        const y = pos[i * 3 + 1];
-        const k = Math.min(1, Math.max(0, (y / height - 0.62) * 2.6));
-        const cr = cols[i * 3] * (1 - k) + snowCols[i * 3] * k;
-        const cg = cols[i * 3 + 1] * (1 - k) + snowCols[i * 3 + 1] * k;
-        const cb = cols[i * 3 + 2] * (1 - k) + snowCols[i * 3 + 2] * k;
-        mixed.push(cr, cg, cb);
-      }
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(mixed, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
       const idx = [];
       for (let i = 0; i < segs; i++) {
         const a = i * 2, b = i * 2 + 1, c2 = i * 2 + 2, d = i * 2 + 3;
@@ -145,14 +156,18 @@ export class Sky {
       geo.setIndex(idx);
       const mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.y = -2;
       scene.add(mesh);
       this.ridges.push({ mesh, base });
       return mesh;
     };
-    mkRidge(360, 60, 0x5a6b8c, 0xf2f5ff, 1.3);
-    mkRidge(390, 88, 0x475a7d, 0xeef2fc, 4.7);
-    mkRidge(415, 120, 0x39496b, 0xffffff, 8.1);
+    // Valley rim hills — dark, greenish, close
+    mkRidge({ radius: 295, height: 30, color: 0x55584a, haze: 0.32, hazeColor: 0xaebfc9, snow: 0, seed: 2.2 });
+    // Mid ranges — blue-gray, hazy
+    mkRidge({ radius: 335, height: 62, color: 0x5e6b82, haze: 0.42, hazeColor: 0xaebfc9, snow: 0.82, seed: 5.9 });
+    // High ranges — occasional snowfields
+    mkRidge({ radius: 372, height: 105, color: 0x687690, haze: 0.52, hazeColor: 0xb4c4cf, snow: 0.62, seed: 9.4 });
+    // Himalayan backdrop — massive, snow-capped, pale with distance
+    mkRidge({ radius: 406, height: 168, color: 0x7c8aa4, haze: 0.58, hazeColor: 0xbcccd6, snow: 0.42, seed: 14.1, segs: 300 });
   }
 
   // Called after DayNight/Monsoon update. skyColor = scene.background.

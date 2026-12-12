@@ -197,6 +197,50 @@ export const Assets = {
       this.city[f] = deepCloneFree(normalize(gltf.scene, {}));
     }
 
+    // The Megakit colormap bakes dark maroon bricks; Thamel facades read as
+    // soot under a strong sun. Re-paint the shared texture brighter once, so
+    // every module (they share materials) lifts together.
+    {
+      const brightened = new Map();
+      for (const t of Object.values(this.city)) {
+        t.traverse((o) => {
+          if (!o.isMesh) return;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) {
+            if (!m.map || brightened.has(m.map)) continue;
+            const img = m.map.image;
+            if (!img || !img.width) continue;
+            const c = document.createElement('canvas');
+            c.width = img.width; c.height = img.height;
+            const ctx = c.getContext('2d');
+            ctx.filter = 'brightness(1.5) saturate(0.92)';
+            ctx.drawImage(img, 0, 0);
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = m.map.colorSpace;
+            tex.wrapS = m.map.wrapS;
+            tex.wrapT = m.map.wrapT;
+            tex.flipY = m.map.flipY;
+            tex.name = (m.map.name || 'kit') + '_bright';
+            brightened.set(m.map, tex);
+          }
+        });
+        t.traverse((o) => {
+          if (!o.isMesh) return;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (let i = 0; i < mats.length; i++) {
+            const m = mats[i];
+            if (m.map && brightened.has(m.map)) {
+              const repl = m.clone();
+              repl.map = brightened.get(m.map);
+              mats[i] = repl;
+              if (Array.isArray(o.material)) o.material[i] = repl;
+              else o.material = repl;
+            }
+          }
+        });
+      }
+    }
+
     // Nature kit trees (Quaternius, CC0) — normalized to a 7m street tree.
     for (const [f, gltf] of await loadAll(NATURE_FILES, 'assets/models/nature/')) {
       this.trees.push(normalize(gltf.scene, { targetHeight: 7 }));

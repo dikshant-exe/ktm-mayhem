@@ -55,10 +55,13 @@ export class DayNight {
     // Sun light direction (offset applied from the player position by main)
     this.sunOffset = new THREE.Vector3(Math.cos(ang) * 60, Math.max(this.sunHeight, 0.05) * 70 + 8, 24);
     this.sun.position.copy(this.sunOffset);
-    this.sun.intensity = 0.15 + daylight * 1.35;
-    this.hemi.intensity = 0.42 + daylight * 0.8;
-    this.hemi.color.setHex(0xbfe3ff).lerp(new THREE.Color(0x2a3560), this._night);
-    if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color);
+    this.sun.intensity = 0.15 + daylight * 1.5;
+    // Low sun cuts through dust: deep amber at dawn/dusk, near-white at noon
+    const sunWarmth = 1 - THREE.MathUtils.clamp(this.sunHeight * 1.8, 0, 1);
+    this.sun.color.setHex(0xfff1dc).lerp(new THREE.Color(0xffb066), sunWarmth * 0.85);
+    this.hemi.intensity = 0.55 + daylight * 1.35;
+    this.hemi.color.setHex(0xbfd8ef).lerp(new THREE.Color(0x2a3560), this._night);
+    if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color).lerp(new THREE.Color(0x3a2f26), this._night * 0.6);
 
     // Sky: blend night -> sunset -> day
     const c = this._c.copy(SKY_NIGHT).lerp(SKY_DAY, daylight);

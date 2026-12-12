@@ -100,38 +100,109 @@ function makeShutterTexture() {
 }
 const shutterTex = makeShutterTexture();
 
-// Asphalt with speckle + cracks + tar patches.
+// Asphalt: fine aggregate, wheel-track polishing (the two lanes shine while
+// the centre weathers grey), cracks, tar patches and dusty edges. The V axis
+// of the texture runs along travel direction; callers repeat it per road.
 function makeAsphaltTexture() {
   const c = document.createElement('canvas');
-  c.width = 128; c.height = 128;
+  c.width = 256; c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#43434e';
-  ctx.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 900; i++) {
-    const g = 40 + Math.random() * 45;
-    ctx.fillStyle = `rgba(${g},${g},${g + 8},${0.25 + Math.random() * 0.3})`;
-    ctx.fillRect(Math.random() * 128, Math.random() * 128, 1.6, 1.6);
+  ctx.fillStyle = '#6e6e78';
+  ctx.fillRect(0, 0, 256, 256);
+  // Aggregate speckle — two passes, fine and coarse
+  for (let i = 0; i < 2600; i++) {
+    const g = 88 + Math.random() * 58;
+    ctx.fillStyle = `rgba(${g},${g},${g + 9},${0.2 + Math.random() * 0.35})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.4, 1.4);
   }
-  // Cracks
-  ctx.strokeStyle = 'rgba(25,25,32,0.5)';
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 500; i++) {
+    const g = 62 + Math.random() * 48;
+    ctx.fillStyle = `rgba(${g},${g},${g + 6},${0.18 + Math.random() * 0.28})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 2.6, 2.6);
+  }
+  // Wheel tracks: polished (darker + slightly oily) bands where tyres run.
+  // Road half is 5m mapped across the texture width; lanes sit at ±2.2m.
+  const laneCenter = (u) => 128 + u * 110;
+  for (const u of [-0.44, 0.44]) {
+    const g = ctx.createRadialGradient(laneCenter(u), 128, 4, laneCenter(u), 128, 74);
+    g.addColorStop(0, 'rgba(28,28,34,0.36)');
+    g.addColorStop(0.6, 'rgba(30,30,36,0.18)');
+    g.addColorStop(1, 'rgba(30,30,36,0)');
+    ctx.fillStyle = g;
+    ctx.save();
+    ctx.translate(laneCenter(u), 128);
+    ctx.scale(1, 256 / 148);
     ctx.beginPath();
-    let x = Math.random() * 128, y = Math.random() * 128;
+    ctx.arc(0, 0, 74, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Weathered chalky centre strip + dusty road edges
+  const centre = ctx.createLinearGradient(0, 0, 256, 0);
+  centre.addColorStop(0, 'rgba(150,142,120,0.22)');
+  centre.addColorStop(0.12, 'rgba(150,142,120,0.05)');
+  centre.addColorStop(0.42, 'rgba(150,142,120,0)');
+  centre.addColorStop(0.58, 'rgba(150,142,120,0)');
+  centre.addColorStop(0.88, 'rgba(150,142,120,0.05)');
+  centre.addColorStop(1, 'rgba(150,142,120,0.22)');
+  ctx.fillStyle = centre;
+  ctx.fillRect(0, 0, 256, 256);
+  // Cracks
+  ctx.strokeStyle = 'rgba(24,24,30,0.26)';
+  for (let i = 0; i < 7; i++) {
+    ctx.lineWidth = 0.8 + Math.random() * 1.4;
+    ctx.beginPath();
+    let x = Math.random() * 256, y = Math.random() * 256;
     ctx.moveTo(x, y);
-    for (let s = 0; s < 5; s++) {
-      x += (Math.random() - 0.5) * 30;
-      y += (Math.random() - 0.5) * 30;
+    for (let s = 0; s < 6; s++) {
+      x += (Math.random() - 0.5) * 55;
+      y += (Math.random() - 0.5) * 55;
       ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
-  // Tar patch
-  ctx.fillStyle = 'rgba(30,30,38,0.4)';
+  // Tar patch + repair seam
+  ctx.fillStyle = 'rgba(28,28,36,0.45)';
   ctx.beginPath();
-  ctx.ellipse(40 + Math.random() * 50, 40 + Math.random() * 50, 12 + Math.random() * 10, 8 + Math.random() * 8, Math.random() * 3, 0, Math.PI * 2);
+  ctx.ellipse(40 + Math.random() * 170, 40 + Math.random() * 170, 16 + Math.random() * 14, 10 + Math.random() * 9, Math.random() * 3, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = 'rgba(60,60,68,0.5)';
+  ctx.fillRect(0, 120 + Math.random() * 60, 256, 7);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// Rough paving slabs for footpaths (2.4m wide strips).
+function makePavingTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#a8a498';
+  ctx.fillRect(0, 0, 128, 128);
+  // Slab grid with grime in the joints
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 4; x++) {
+      const v = 158 + Math.random() * 26;
+      ctx.fillStyle = `rgb(${v},${v - 4},${v - 14})`;
+      ctx.fillRect(x * 32 + 1.5, y * 32 + 1.5, 29, 29);
+    }
+  }
+  for (let i = 0; i < 700; i++) {
+    ctx.fillStyle = `rgba(50,48,44,${Math.random() * 0.16})`;
+    ctx.fillRect(Math.random() * 128, Math.random() * 128, 1.5, 1.5);
+  }
+  ctx.fillStyle = 'rgba(96,84,64,0.18)';
+  for (let i = 0; i < 26; i++) {
+    ctx.beginPath();
+    ctx.ellipse(Math.random() * 128, Math.random() * 128, 3 + Math.random() * 7, 2 + Math.random() * 5, Math.random() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
@@ -346,7 +417,7 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
       for (let k = 0; k < c.count; k++) {
         let r = c.getX(k), g = c.getY(k), b = c.getZ(k);
         if (desat) {
-          const l = Math.min(0.62, 0.3 * r + 0.59 * g + 0.11 * b);
+          const l = Math.min(0.85, 0.3 * r + 0.59 * g + 0.11 * b);
           r = g = b = l;
         }
         if (tint) {
@@ -386,18 +457,18 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
         const srcNonIdx = geo.index ? geo.toNonIndexed() : geo;
         for (const g of geo.groups) {
           const mat = mats[Math.min(g.materialIndex, mats.length - 1)];
-          const s = normalizeGeo(sliceRange(srcNonIdx, g.start, g.count), m, mat.map ? tint : tint, !mat.map);
+          const s = normalizeGeo(sliceRange(srcNonIdx, g.start, g.count), m, tint, true);
           ensureBucket(bucketKeyForMat(mat), () => mat.map
             ? texBucket.mat
-            : new THREE.MeshStandardMaterial({ color: mat.color.clone().multiplyScalar(0.55), vertexColors: true, roughness: 0.95 }))
+            : new THREE.MeshStandardMaterial({ color: mat.color.clone().multiplyScalar(1.05), vertexColors: true, roughness: 0.95 }))
             .geos.push(s);
         }
       } else {
         const key = bucketKeyForMat(mats[0]);
         ensureBucket(key, () => mats[0].map
           ? texBucket.mat
-          : new THREE.MeshStandardMaterial({ color: mats[0].color.clone().multiplyScalar(0.55), vertexColors: true, roughness: 0.95 }))
-          .geos.push(normalizeGeo(geo, m, tint, !mats[0].map));
+          : new THREE.MeshStandardMaterial({ color: mats[0].color.clone().multiplyScalar(1.05), vertexColors: true, roughness: 0.95 }))
+          .geos.push(normalizeGeo(geo, m, tint, true));
       }
     });
   };
@@ -446,7 +517,7 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
       const stories = 2 + Math.floor(rng() * 4); // 6-15m tall
       // Painted plaster tints — Thamel facades are rarely bare
       const tint = new THREE.Color(LOT_TINTS[Math.floor(rng() * LOT_TINTS.length)])
-        .multiplyScalar(0.92 + rng() * 0.12);
+        .multiplyScalar(1.1 + rng() * 0.35);
       const { parts, height } = planLot(mods, stories, rng);
       const wPos = (mIdx) => {
         const a = -face + (mIdx + 0.5) * spacing;
@@ -575,19 +646,29 @@ export function buildCity(scene) {
   });
 
   // --- Roads (asphalt textured) ---
+  // One texture per direction: the repeat rides the geometry's length axis,
+  // so V roads tile along Z and H roads along X (a shared texture left the
+  // horizontal roads stretched into flat gray).
   const asphaltTex = makeAsphaltTexture();
-  const roadMat = new THREE.MeshToonMaterial({ color: 0xbbbbbb, map: asphaltTex });
+  const asphaltTexH = asphaltTex.clone();
+  asphaltTexH.needsUpdate = true;
   const len = roads[roads.length - 1] - roads[0] + ROAD_HALF * 2;
   const roadGeoV = new THREE.PlaneGeometry(ROAD_HALF * 2, len);
   const roadGeoH = new THREE.PlaneGeometry(len, ROAD_HALF * 2);
-  asphaltTex.repeat.set(1, len / 14);
+  asphaltTex.repeat.set(1, len / 12);
+  asphaltTexH.repeat.set(1, len / 12);
+  // The H geometry's long axis is X, i.e. the U coordinate — rotate the UVs.
+  asphaltTexH.rotation = Math.PI / 2;
+  asphaltTexH.center.set(0.5, 0.5);
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: asphaltTex, roughness: 0.94, metalness: 0 });
+  const roadMatH = new THREE.MeshStandardMaterial({ color: 0xffffff, map: asphaltTexH, roughness: 0.94, metalness: 0 });
   for (const r of roads) {
     const v = new THREE.Mesh(roadGeoV, roadMat);
     v.rotation.x = -Math.PI / 2;
     v.position.set(r, 0.02, 0);
     v.receiveShadow = true;
     cityGroup.add(v);
-    const h = new THREE.Mesh(roadGeoH, roadMat);
+    const h = new THREE.Mesh(roadGeoH, roadMatH);
     h.rotation.x = -Math.PI / 2;
     h.position.set(0, 0.02, r);
     h.receiveShadow = true;
@@ -642,9 +723,16 @@ export function buildCity(scene) {
   cityGroup.add(dashes);
 
   // --- Raised footpaths with curb ---
-  const sideMat = new THREE.MeshToonMaterial({ color: 0x9a9a92 });
-  const curbMat = new THREE.MeshToonMaterial({ color: 0x7e7e78 });
   const inner = SPACING - ROAD_HALF * 2; // block size
+  const pavingTex = makePavingTexture();
+  pavingTex.repeat.set(1, inner / 4.6);
+  const pavingTexH = pavingTex.clone();
+  pavingTexH.needsUpdate = true;
+  pavingTexH.rotation = Math.PI / 2;
+  pavingTexH.center.set(0.5, 0.5);
+  const sideMat = new THREE.MeshStandardMaterial({ color: 0xd8d4c8, map: pavingTex, roughness: 0.96 });
+  const sideMatH = new THREE.MeshStandardMaterial({ color: 0xd8d4c8, map: pavingTexH, roughness: 0.96 });
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0x8a887f, roughness: 0.9 });
   const FH = 0.22, FW = FOOTPATH_W;
   const sideGeoV = new THREE.BoxGeometry(FW, FH, inner);
   const sideGeoH = new THREE.BoxGeometry(inner, FH, FW);
@@ -661,7 +749,7 @@ export function buildCity(scene) {
         [cx + inner / 2 - FW / 2, cz, sideGeoH, curbGeoH],
       ];
       for (const [gx, gz, sg, cg] of sides) {
-        const s = new THREE.Mesh(sg, sideMat);
+        const s = new THREE.Mesh(sg, sg === sideGeoV ? sideMat : sideMatH);
         s.position.set(gx, FH / 2, gz);
         s.receiveShadow = true;
         cityGroup.add(s);
@@ -1267,7 +1355,7 @@ export function buildCity(scene) {
     }
   }
 
-  return { obstacles, buildingMats, neonMats, roadMat, lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza) };
+  return { obstacles, buildingMats, neonMats, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza) };
 }
 
 // Circle vs AABB push-out. Mutates pos. Returns collision normal or null.

@@ -60,10 +60,11 @@ function puddleShapeTexture(seed = 1) {
 }
 
 export class WeatherFX {
-  constructor(scene, { roadMat, roads, roadHalf }) {
+  constructor(scene, { roadMat, roadMats, roads, roadHalf }) {
     this.scene = scene;
-    this.roadMat = roadMat;
-    this.dryRoad = roadMat ? roadMat.color.clone() : null;
+    // All asphalt materials share the wet/dry tint (V + H road meshes)
+    this.roadMats = roadMats || (roadMat ? [roadMat] : []);
+    this.dryRoad = this.roadMats.length ? this.roadMats[0].color.clone() : null;
     this.wetRoad = new THREE.Color(0x707a86);
 
     // --- Puddles: scattered along roads, fade in with rain ---
@@ -151,13 +152,13 @@ export class WeatherFX {
   // rain: 0..1 monsoon intensity; sunHeight: -1..1 (for morning mist)
   update(dt, playerPos, rain, sunHeight) {
     // Wet-road darkening (dries out slowly after the rain stops)
-    if (this.roadMat) {
+    if (this.roadMats.length) {
       this._wet = THREE.MathUtils.clamp(
         (this._wet || 0) + (rain > 0.1 ? dt * 0.5 : -dt * 0.08),
         0,
         1
       );
-      this.roadMat.color.lerpColors(this.dryRoad, this.wetRoad, this._wet);
+      for (const m of this.roadMats) m.color.lerpColors(this.dryRoad, this.wetRoad, this._wet);
     }
 
     // Puddle opacity: needs actual rain, dries out gradually too
