@@ -36,7 +36,7 @@ wires, crowds, a temple square. No empty grass.
       fixed pickup marker stuck at world origin.
 - Known leftovers carried into Phase 3: night scene too dark, mountains flat.
 
-## Phase 3 — Look (IN PROGRESS)
+## Phase 3 — Look (DONE)
 Warm lighting, soft shadows, ambient occlusion, bloom, color grading, haze,
 believable mountains.
 - [x] Warm elevation-tinted sun + shadowless fill + stronger hemi; ACES 1.28
@@ -50,13 +50,24 @@ believable mountains.
 - [x] Marker beams slimmed + proximity-faded (were milk-glass towers)
 - [x] Kerbside parking rows + traffic actually visible (VehicleSystem.add
       never attached meshes to the scene — traffic was invisible)
-- [ ] Distant generic blocks: repetitive white boxes, need variety
-- [ ] Market/chai stalls: crude boxes up close
-- PERF BASELINE (for phase 6): ~55k draw calls, ~20M tris/frame in the
-  scene as of Dec 2026 (headless SwiftShader measures ~2.5s/frame; real GPU
-  numbers needed). Vehicles invisible-until-added bug hid this. Biggest
-  contributors: 100 vehicles × multi-part GLBs, 665 skinned meshes
-  (peds 310 + scooter riders), prayer flags / stalls as individual meshes.
+- [x] Distant generic blocks: per-block skyline character (low rows / mid
+      mix / tall slabs), story-aligned facade textures (1 tile = 2 storeys
+      × 4 bays with slab bands, sills, shutters, arches, concrete-frame
+      variant), rooftop clutter (tanks, sheds, parapets, rebar, antennas),
+      setback top storeys; geometry merged per block
+- [x] Market/chai stalls: sagging canopies + valances, plank tables, fruit
+      pyramids on platters, crates + gunny sacks, price boards; chai stop
+      rebuilt as an open-front chiya pasal (tin roof, counter, glass case,
+      kettle + LPG, shelf jars, painted sign, steam)
+- Phase 3 verdict Dec 2026: warm light, haze, mountains, ground/roads all
+  pass at street level. Weak spots left for polish passes: night scenes
+  still too dark, the yellow race arrow is oversized, player scooter still
+  reads blobby from behind.
+- PERF BASELINE (for phase 6): ~37.6k draw calls, ~18.5M tris/frame after
+  the block merge (was ~55k). (headless SwiftShader; real GPU numbers
+  needed). Biggest remaining contributors: ~80 vehicles × multi-part GLBs,
+  572 skinned meshes (peds + scooter riders), prayer flags, sign planes,
+  stall bulb/halo sprites.
 
 ## Phase 4 — Feel
 Smooth driving, camera, collisions, animation, sound.
