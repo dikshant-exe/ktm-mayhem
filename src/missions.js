@@ -74,14 +74,14 @@ export class Missions {
     this.dropoff = buildMarker(0x4caf50);
     scene.add(this.pickup, this.dropoff);
 
-    // Guide arrow above the scooter
+    // Guide arrow above the scooter (kept slim — a cue, not a billboard)
     this.arrow = new THREE.Group();
     const arrowMat = new THREE.MeshToonMaterial({ color: 0xffd94d, emissive: 0xffd94d, emissiveIntensity: 0.4 });
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 1.1), arrowMat);
-    shaft.position.z = 0.25;
-    const head = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.8, 4), arrowMat);
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.11, 0.9), arrowMat);
+    shaft.position.z = 0.2;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.65, 4), arrowMat);
     head.rotation.x = Math.PI / 2;
-    head.position.z = 1.1;
+    head.position.z = 0.95;
     this.arrow.add(shaft, head);
     this.arrow.visible = false;
     scene.add(this.arrow);
@@ -151,7 +151,7 @@ export class Missions {
     const t = this.state === 'toPickup' ? this.pickupPos : this.dropPos;
     // Arrow: hover above player, point at target
     if (t) {
-      this.arrow.position.set(playerPos.x, 3.4 + Math.sin(time * 4) * 0.15, playerPos.z);
+      this.arrow.position.set(playerPos.x, 4.6 + Math.sin(time * 4) * 0.15, playerPos.z);
       const ang = Math.atan2(t.x - playerPos.x, t.z - playerPos.z);
       this.arrow.rotation.y = ang;
     }
