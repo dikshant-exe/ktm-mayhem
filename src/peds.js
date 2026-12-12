@@ -163,13 +163,22 @@ export class Peds {
 
   update(dt, time, playerPos, playerSpeed) {
     for (const p of this.peds) {
+      const d2 = (p.pos.x - playerPos.x) ** 2 + (p.pos.z - playerPos.z) ** 2;
+      // Far peds: skip skinning + rendering entirely (walk continues on
+      // resume; routes keep them sane when they come back into range)
+      const vis = d2 < 100 * 100;
+      if (p.model.visible !== vis) p.model.visible = vis;
+      if (!vis) continue;
       // Fast vehicle bearing down -> jump aside
-      if (playerSpeed > 8 && p.pos.distanceTo(playerPos) < 4.5 && p.fleeTimer <= 0) {
+      if (playerSpeed > 8 && d2 < 4.5 * 4.5 && p.fleeTimer <= 0) {
         p.scatterFrom(playerPos);
       }
       p.update(dt);
     }
     for (const d of this.dogs) {
+      const vis = d.pos.distanceToSquared(playerPos) < 100 * 100;
+      if (d.model.visible !== vis) d.model.visible = vis;
+      if (!vis) continue;
       if (playerSpeed > 10 && d.pos.distanceTo(playerPos) < 4) d.scatterFrom(playerPos);
       d.update(dt);
     }

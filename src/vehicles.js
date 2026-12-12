@@ -943,9 +943,14 @@ export class VehicleSystem {
     // the system only drives the AI traffic. Distant AI recycles near the
     // player so streets stay busy anywhere in the city.
     for (const v of this.vehicles) {
-      if (v.mode !== 'ai') continue;
+      // Distance-hide far traffic: keep the AI simulating so streets stay
+      // coherent, but skip the draw + shadow cost beyond view distance.
       const dx = v.pos.x - playerPos.x, dz = v.pos.z - playerPos.z;
-      if (dx * dx + dz * dz > 165 * 165) {
+      const d2 = dx * dx + dz * dz;
+      const vis = d2 < 150 * 150;
+      if (v.mesh.visible !== vis) v.mesh.visible = vis;
+      if (v.mode !== 'ai') continue;
+      if (d2 > 165 * 165) {
         v.relocateNear(playerPos);
         continue;
       }

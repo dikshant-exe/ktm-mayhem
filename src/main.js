@@ -65,10 +65,12 @@ const sun = new THREE.DirectionalLight(0xffe3bb, 1.4);
 sun.position.set(40, 60, 20);
 sun.castShadow = true;
 sun.shadow.mapSize.set(isCoarse ? 1024 : 2048, isCoarse ? 1024 : 2048);
-sun.shadow.camera.left = -95;
-sun.shadow.camera.right = 95;
-sun.shadow.camera.top = 95;
-sun.shadow.camera.bottom = -95;
+// Tighter shadow frustum: distant buildings lose contact shadows but haze
+// and the horizon hide the cutoff, and the shadow pass stays cheap.
+sun.shadow.camera.left = -62;
+sun.shadow.camera.right = 62;
+sun.shadow.camera.top = 62;
+sun.shadow.camera.bottom = -62;
 sun.shadow.camera.near = 10;
 sun.shadow.camera.far = 220;
 sun.shadow.bias = -0.0006;
@@ -178,10 +180,11 @@ scene.add(macroGround);
 const city = buildCity(scene);
 const trafficLights = new TrafficLights(scene);
 const smoke = new SmokePool(scene);
-const vehicles = new VehicleSystem(scene, { count: 30, parked: 28, lights: trafficLights, smoke });
+// Phones: less traffic to simulate + draw
+const vehicles = new VehicleSystem(scene, { count: isCoarse ? 18 : 30, parked: isCoarse ? 16 : 28, lights: trafficLights, smoke });
 const explosions = new ExplosionPool(scene);
 const cows = new Cows(scene, city.obstacles, 9);
-const peds = new Peds(scene, city.obstacles, 44, 10);
+const peds = new Peds(scene, city.obstacles, isCoarse ? 24 : 44, isCoarse ? 6 : 10);
 const stunts = new Stunts(scene);
 const races = new Races(scene, vehicles, city.obstacles);
 

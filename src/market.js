@@ -83,6 +83,7 @@ function makeBulbTexture() {
 export class StreetMarket {
   constructor(scene, obstacles) {
     this.vendors = [];
+    this.groups = [];
     this._time = 0;
 
     // Shared night-bulb material (main loop fades it in with nightFactor)
@@ -295,11 +296,18 @@ export class StreetMarket {
     }
 
     scene.add(g);
+    this.groups.push(g);
     obstacles.push(horiz ? { x, z, hw: 1.0, hz: 1.7 } : { x, z, hw: 1.7, hz: 1.0 });
   }
 
   update(dt, pos, nightFactor = 0) {
     this._time += dt;
+    // Distance-hide far stalls (whole group: mesh, vendor, bulbs, halos)
+    for (const g of this.groups) {
+      const dx = g.position.x - pos.x, dz = g.position.z - pos.z;
+      const vis = dx * dx + dz * dz < 110 * 110;
+      if (g.visible !== vis) g.visible = vis;
+    }
     // Vendors: the occasional wave at passers-by
     for (const v of this.vendors) {
       v.nextWave -= dt;
