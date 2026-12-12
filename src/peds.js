@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Assets } from './assets.js';
-import { roads, ROAD_HALF, collideCircle } from './city.js';
+import { roads, ROAD_HALF, GRID_N, collideCircle } from './city.js';
 
 // Sidewalk life: rigged pedestrians strolling the footpaths and an animated
 // street dog. Peds scatter (and switch to a run clip) when a horn blares or
@@ -31,7 +31,7 @@ class Ped {
   _newRoute(randomPos = false) {
     this.vertical = Math.random() < 0.5;
     // Central roads bordering the Thamel blocks
-    const central = [roads[2], roads[3], roads[4]];
+    const central = [roads[GRID_N - 1], roads[GRID_N], roads[GRID_N + 1]];
     const line = this.core && Math.random() < 0.8
       ? central[Math.floor(Math.random() * central.length)]
       : roads[Math.floor(Math.random() * roads.length)];

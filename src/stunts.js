@@ -70,10 +70,10 @@ export class Stunts {
   constructor(scene) {
     // A few ramps around town, pointed along open road
     this.ramps = [
-      new Ramp(scene, roads[2], roads[2] + 8, 0),
-      new Ramp(scene, roads[1] + 6, roads[3], Math.PI / 2),
-      new Ramp(scene, roads[4], roads[1] - 6, Math.PI),
-      new Ramp(scene, roads[0] - 8, roads[3] + 4, -Math.PI / 2),
+      new Ramp(scene, roads[3], roads[3] + 8, 0),
+      new Ramp(scene, roads[2] + 6, roads[4], Math.PI / 2),
+      new Ramp(scene, roads[5], roads[2] - 6, Math.PI),
+      new Ramp(scene, roads[1] - 8, roads[4] + 4, -Math.PI / 2),
     ];
     this.airTime = 0;
     this.airStartPos = null;

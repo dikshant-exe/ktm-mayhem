@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { roads, ROAD_HALF } from './city.js';
+import { roads, ROAD_HALF, GRID_N } from './city.js';
 import { Assets } from './assets.js';
 
 // Asan Sabji Bazaar & Newa Handicraft Haat — open-air street markets.
@@ -116,7 +116,7 @@ export class StreetMarket {
       { x: -38, z0: -ROAD_HALF - 1.6, z1: -8, side: 1, horiz: true },
       { x: 8, z0: ROAD_HALF + 1.6, z1: 38, side: -1, horiz: true },
       // West quarter market street
-      { x: roads[2] - ROAD_HALF - 1.6, z0: roads[2] + 8, z1: roads[2] + 36, side: -1 },
+      { x: roads[GRID_N - 1] - ROAD_HALF - 1.6, z0: roads[GRID_N - 1] + 8, z1: roads[GRID_N - 1] + 36, side: -1 },
     ];
 
     for (const row of rows) {

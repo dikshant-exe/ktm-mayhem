@@ -33,9 +33,9 @@ export class Shops {
     this._time = 0;
 
     const spots = [
-      shopSpot(roads[1], -SPACING_HALF() + 10, 1),
-      shopSpot(roads[2] - 8, SPACING_HALF() * 2 + 6, -1),
-      shopSpot(roads[3], -SPACING_HALF() * 2 - 6, 1),
+      shopSpot(roads[2], -SPACING_HALF() + 10, 1),
+      shopSpot(roads[3] - 8, SPACING_HALF() * 2 + 6, -1),
+      shopSpot(roads[4], -SPACING_HALF() * 2 - 6, 1),
     ];
 
     SHOP_DEFS.forEach((def, i) => {

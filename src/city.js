@@ -5,7 +5,7 @@ import { Assets } from './assets.js';
 // City layout: square grid of roads. Roads every SPACING units, centered on 0.
 export const SPACING = 46;
 export const ROAD_HALF = 5;      // road width/2
-export const GRID_N = 3;         // road lines from -GRID_N..GRID_N
+export const GRID_N = 4;         // road lines from -GRID_N..GRID_N
 export const WORLD_HALF = GRID_N * SPACING + 14;
 
 export const roads = [];
@@ -874,9 +874,9 @@ export function buildCity(scene) {
   let signIdx = 0;
   const isCenter = (i) => i === Math.floor(roads.length / 2);
   // Blocks reserved for landmarks (built below, no generic houses)
-  const landmarkBlocks = new Set(['1,1', '4,4']);
+  const landmarkBlocks = new Set(['2,2', '5,5']);
   // The four blocks around the central plaza are the dense Thamel district
-  const thamelBlocks = new Set(['2,3', '3,2', '4,3', '3,4']);
+  const thamelBlocks = new Set(['3,4', '4,3', '5,4', '4,5']);
   for (let i = 0; i < roads.length - 1; i++) {
     for (let j = 0; j < roads.length - 1; j++) {
       const cx = (roads[i] + roads[i + 1]) / 2;
@@ -1234,8 +1234,8 @@ export function buildCity(scene) {
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x5e3a22 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a017 });
   {
-    const tx = (roads[1] + roads[2]) / 2;
-    const tz = (roads[1] + roads[2]) / 2;
+    const tx = (roads[GRID_N - 2] + roads[GRID_N - 1]) / 2;
+    const tz = (roads[GRID_N - 2] + roads[GRID_N - 1]) / 2;
     // Stepped stone plinth (jagged mandala-style platforms)
     for (let s = 0; s < 3; s++) {
       const w = 16 - s * 3;
@@ -1292,8 +1292,8 @@ export function buildCity(scene) {
 
   // --- Landmark: whitewashed eyes-stupa with prayer wheels (east) ---
   {
-    const sx = (roads[4] + roads[5]) / 2;
-    const sz = (roads[4] + roads[5]) / 2;
+    const sx = (roads[GRID_N + 1] + roads[GRID_N + 2]) / 2;
+    const sz = (roads[GRID_N + 1] + roads[GRID_N + 2]) / 2;
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf7f3e8 });
     // Paved ring walkway
     const ring = new THREE.Mesh(
@@ -1417,9 +1417,11 @@ export function buildCity(scene) {
   // --- Small shrines scattered around the blocks ---
   {
     const shrineSpots = [
-      [roads[1] + 14, roads[1] + 14],
-      [roads[3] - 14, roads[2] + 14],
-      [roads[2] + 14, roads[3] - 14],
+      [roads[GRID_N - 2] + 14, roads[GRID_N - 2] + 14],
+      [roads[GRID_N] - 14, roads[GRID_N - 1] + 14],
+      [roads[GRID_N - 1] + 14, roads[GRID_N] - 14],
+      [roads[GRID_N + 1] + 14, roads[GRID_N + 1] - 14],
+      [roads[GRID_N + 2] - 14, roads[GRID_N + 1] + 14],
     ];
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c4 });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a017 });
@@ -1450,8 +1452,8 @@ export function buildCity(scene) {
   }
 
   // --- Landmark: pagoda temple in one corner block ---
-  const tx = roads[1] + SPACING / 2;
-  const tz = roads[roads.length - 2] - SPACING / 2;
+  const tx = roads[GRID_N - 2] + SPACING / 2;
+  const tz = roads[GRID_N + 2] - SPACING / 2;
   const temple = new THREE.Group();
   temple.position.set(tx, 0, tz);
   const tiers = 3;
@@ -1549,8 +1551,8 @@ export function buildCity(scene) {
   // Instanced per (geometry, material) so ~80 trees cost a handful of draws.
   {
     const isCenter = (i) => i === Math.floor(roads.length / 2);
-    const landmarkBlocks = new Set(['1,1', '4,4']);
-    const thamelBlocks = new Set(['2,3', '3,2', '4,3', '3,4']);
+    const landmarkBlocks = new Set(['2,2', '5,5']);
+    const thamelBlocks = new Set(['3,4', '4,3', '5,4', '4,5']);
     const placements = [];
     for (let i = 0; i < roads.length - 1; i++) {
       for (let j = 0; j < roads.length - 1; j++) {
