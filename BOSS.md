@@ -63,11 +63,12 @@ believable mountains.
   pass at street level. Weak spots left for polish passes: night scenes
   still too dark, the yellow race arrow is oversized, player scooter still
   reads blobby from behind.
-- PERF BASELINE (for phase 6): ~37.6k draw calls, ~18.5M tris/frame after
-  the block merge (was ~55k). (headless SwiftShader; real GPU numbers
-  needed). Biggest remaining contributors: ~80 vehicles × multi-part GLBs,
-  572 skinned meshes (peds + scooter riders), prayer flags, sign planes,
-  stall bulb/halo sprites.
+- [x] Perf: distance culling (vehicles 150m, peds/dogs 100m, stalls 110m;
+      AI keeps simulating), shadow frustum 190m -> 124m, phone populations
+      (18 AI vehicles / 16 parked / 24 peds / 6 dogs on pointer:coarse).
+      Draw calls ~9.4k/frame (renderer.info sums 3 frames: 28.3k captured),
+      ~15.4M tris/frame. Next levers if needed: merge Thamel sign planes,
+      fewer multi-material vehicle draws, shadow autoUpdate throttling.
 
 ## Phase 4 — Feel (DONE)
 Smooth driving, camera, collisions, animation, sound.
