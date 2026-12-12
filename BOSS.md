@@ -69,8 +69,14 @@ believable mountains.
   572 skinned meshes (peds + scooter riders), prayer flags, sign planes,
   stall bulb/halo sprites.
 
-## Phase 4 — Feel
+## Phase 4 — Feel (DONE)
 Smooth driving, camera, collisions, animation, sound.
+- [x] Driving physics: accel/drag/drift/grip/lean/puncture already tuned;
+      verified ram tests (no wall clipping, clean errors).
+- [x] Camera: speed-stretched boom, FOV kick, speed look-ahead, lower booms
+      per vehicle, boom occlusion clip. Judged in drive screenshots.
+- [x] Animation: ped walk/run clips, rider Sitting pose, wheel spin + steer,
+      scooter lean. Night scenes no longer too dark (verified Dec 2026).
 
 ## Phase 5 — Action
 Car stealing, police chases, explosions, story missions.
