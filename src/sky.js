@@ -60,18 +60,17 @@ export class Sky {
     this.stars = new THREE.Points(starGeo, starMat);
     dome.add(this.stars);
 
-    // Cumulus puffs: soft radial-blob sprites riding the dome. Flattened and
-    // layered so they read as cloud banks, not billboards.
+    // Cumulus puffs: soft radial-blob sprites riding the dome. Distinct
+    // lumpy blobs with clear space between them — five uniform blobs at
+    // equal alpha covered the whole quad and read as pale rectangles.
     const cloudTex = (() => {
       const c = document.createElement('canvas');
       c.width = 256; c.height = 128;
       const ctx = c.getContext('2d');
-      // Overlapping soft blobs with long falloffs; the base sits on a wide
-      // low-alpha floor so the puff has no readable outline.
-      for (const [x, y, r] of [[70, 82, 44], [120, 70, 52], [178, 80, 44], [96, 88, 40], [150, 86, 42]]) {
+      for (const [x, y, r, a] of [[64, 88, 34, 0.30], [118, 72, 40, 0.26], [176, 86, 32, 0.30], [142, 96, 26, 0.20]]) {
         const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-        g.addColorStop(0, 'rgba(255,255,255,0.32)');
-        g.addColorStop(0.45, 'rgba(250,251,255,0.16)');
+        g.addColorStop(0, `rgba(255,255,255,${a})`);
+        g.addColorStop(0.5, `rgba(250,251,255,${a * 0.45})`);
         g.addColorStop(1, 'rgba(250,251,255,0)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, 256, 128);
@@ -81,15 +80,15 @@ export class Sky {
     this.clouds = [];
     for (let i = 0; i < 10; i++) {
       const mat = new THREE.SpriteMaterial({
-        map: cloudTex, transparent: true, opacity: 0.55 + Math.random() * 0.25,
+        map: cloudTex, transparent: true, opacity: 0.4 + Math.random() * 0.22,
         depthWrite: false, fog: false,
       });
       const s = new THREE.Sprite(mat);
       const a = Math.random() * Math.PI * 2;
-      const elev = 0.3 + Math.random() * 0.3;
+      const elev = 0.18 + Math.random() * 0.24;
       const r = 330 + Math.random() * 60;
       s.position.set(Math.cos(a) * Math.cos(elev) * r, Math.sin(elev) * r, Math.sin(a) * Math.cos(elev) * r);
-      s.scale.set(70 + Math.random() * 60, 26 + Math.random() * 18, 1);
+      s.scale.set(90 + Math.random() * 70, 22 + Math.random() * 12, 1);
       dome.add(s);
       this.clouds.push(s);
     }

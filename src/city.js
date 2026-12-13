@@ -1263,14 +1263,19 @@ export function buildCity(scene) {
     harmika.position.set(plaza, 6.6, plaza);
     harmika.castShadow = true;
     cityGroup.add(harmika);
-    // Golden spire: 13 tapering steps (the stages to enlightenment)
+    // Golden spire: 13 tapering steps (the stages to enlightenment). Narrow
+    // discs stacked with the next step's wider base visible between them —
+    // one merged cone read as a party hat; separated rings read as a spire.
     const spireTop = 12.4;
+    staticAdd(gold, new THREE.CylinderGeometry(1.5, 1.7, 0.22, 20), plaza, 7.5, plaza); // umbrella ring
     for (let s = 0; s < 13; s++) {
       const t = s / 12;
-      const r = 1.05 * (1 - t) + 0.2;
-      staticAdd(gold, new THREE.CylinderGeometry(r, r * 1.14, 0.36, 12), plaza, 7.55 + s * 0.36, plaza);
+      const r = 1.02 * (1 - t) + 0.16;
+      staticAdd(gold, new THREE.ConeGeometry(r, 0.3, 14), plaza, 7.72 + s * 0.34 + 0.15, plaza);
     }
-    staticAdd(gold, new THREE.ConeGeometry(0.4, 1.1, 10), plaza, spireTop + 0.5, plaza);
+    staticAdd(gold, new THREE.ConeGeometry(0.34, 0.9, 10), plaza, spireTop + 0.62, plaza);
+    // Sla: crescent cradle under the finial
+    staticAdd(gold, new THREE.TorusGeometry(0.3, 0.05, 8, 18, Math.PI), plaza, spireTop + 0.28, plaza);
     // Prayer-flag garlands from the finial out to the plinth corners
     // (flags + lines merge into the shared flag/line draws built below)
     const gGeo = new THREE.PlaneGeometry(0.55, 0.42);

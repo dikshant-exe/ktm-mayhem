@@ -16,10 +16,19 @@ export const LANE = 2.6;
 
 const CAR_COLORS = [0xe63946, 0x457b9d, 0xf1c40f, 0x2a9d8f, 0xe76f51, 0x8338ec, 0xffffff, 0x588157];
 const TEMPO_COLORS = [0x0f4c81, 0x9c6644, 0x606c38];
-const SCOOTER_COLORS = [0xff6b35, 0x2a9d8f, 0x9d4edd, 0xe9c46a, 0x457b9d];
+// Real-world bike paints — saturated toy hues read as plastic under sun
+const SCOOTER_COLORS = [0xff6b35, 0xb3202a, 0x1d2126, 0xe8e3d5, 0x3d5a77, 0x7d8288];
 
 function mat(color, emissive = 0, emissiveIntensity = 0) {
   return new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity, roughness: 0.6, metalness: 0.15 });
+}
+// Gloss painted bodywork: low roughness so the sky/sun catches a specular
+// streak — flat matte paint is the #1 "toy plastic" tell.
+function paintMat(color) {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.32, metalness: 0.05 });
+}
+function trimMat() {
+  return new THREE.MeshStandardMaterial({ color: 0x1d2126, roughness: 0.85, metalness: 0 });
 }
 
 // Brand plate for the delivery case (original fake brand)
@@ -130,9 +139,9 @@ function kenneyWheel(color = 'wheel-default') {
 // not blobs), real wheels, rigged rider in the Sitting clip, delivery box.
 export function buildScooterModel() {
   const group = new THREE.Group();
-  const paint = mat(SCOOTER_COLORS[Math.floor(Math.random() * SCOOTER_COLORS.length)]);
-  const dark = mat(0x222229);
-  const chrome = mat(0xc9d0da);
+  const paint = paintMat(SCOOTER_COLORS[Math.floor(Math.random() * SCOOTER_COLORS.length)]);
+  const dark = trimMat();
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xc9d0da, roughness: 0.25, metalness: 0.8 });
 
   // Extrude a closed 2D profile (x = forward, y = up) into a shell of the
   // given width, bevelled so the edges read as pressed steel.
@@ -169,7 +178,7 @@ export function buildScooterModel() {
     [0.10, 0.40],                 // under-seat dip
     [0.06, 0.24],
     [-0.36, 0.24],
-  ], 0.26, paint);
+  ], 0.24, paint);
   group.add(rear);
 
   // Rear fender: painted arc hugging the tyre, exposed behind the body —
@@ -181,7 +190,7 @@ export function buildScooterModel() {
     s.absarc(cx, cy, rOut, -0.35, Math.PI + 0.35, false);
     s.absarc(cx, cy, rIn, Math.PI + 0.35, -0.35, true);
     s.closePath();
-    return extrudeSide(s, 0.34, paint);
+    return extrudeSide(s, 0.30, paint);
   })();
   group.add(fender);
   // Taillight lives ON the fender lip (was a floating red rectangle on the box)
@@ -190,6 +199,17 @@ export function buildScooterModel() {
   tail.position.set(0, 0.66, -1.00);
   tail.rotation.x = -2.35;
   group.add(tail);
+  // White number plate below the taillight — a street-legal bike cue that
+  // breaks up the painted mass behind the wheel
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.13, 0.02), mat(0xf2f0e8));
+  plate.position.set(0, 0.52, -1.02);
+  plate.rotation.x = -0.3;
+  group.add(plate);
+  // Chrome grab rail behind the saddle — reads "motorcycle" from behind
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.016, 8, 16, Math.PI), chrome);
+  rail.position.set(0, 0.88, -0.52);
+  rail.rotation.x = Math.PI / 2 - 0.35;
+  group.add(rail);
 
   // Floorboard: flat pressed deck joining body and leg shield.
   const floor = shell([
@@ -219,7 +239,7 @@ export function buildScooterModel() {
     [0.20, 0.88, 0.16, 0.82],     // nose rolls under
     [-0.10, 0.80],
     [-0.24, 0.82],
-  ], 0.30, mat(0x33241c));
+  ], 0.30, trimMat());
   seat.position.set(0, 0.05, -0.36);
   group.add(seat);
 
@@ -236,7 +256,7 @@ export function buildScooterModel() {
   bar.position.y = 0.26;
   steerCol.add(bar);
   for (const sx of [-0.40, 0.40]) {
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.13, 8), mat(0x33241c));
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.13, 8), trimMat());
     grip.rotation.z = Math.PI / 2;
     grip.position.set(sx, 0.26, 0);
     steerCol.add(grip);
@@ -322,8 +342,8 @@ function addRider(group) {
   rig.play('Sitting', { fade: 0 });
   rig.update(0); // apply the pose immediately
   rider.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = true; });
-  rider.position.set(0, 0.56, -0.34);
-  rider.scale.setScalar(0.8);
+  rider.position.set(0, 0.52, -0.32);
+  rider.scale.setScalar(0.74);
   group.add(rider);
   return { rider, rig };
 }
