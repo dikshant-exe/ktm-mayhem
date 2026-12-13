@@ -139,26 +139,26 @@ export class Sky {
     scene.add(this.sunDisc);
 
     // Mountain ring: layered ridgelines with atmospheric perspective.
-    // Near layers are dark valley-rim hills; far layers climb into hazy blue
-    // and carry the snow line. Ridge profiles are sums of |sin| octaves with
-    // integer frequencies so the ring closes seamlessly.
+    // Kathmandu reads as: warm green-brown valley-rim hills up close, then
+    // hazy blue mid ranges, then BOLD ice-white Himalayan giants on the far
+    // ring (Langtang silhouette). Ridge profiles are sums of |sin| octaves
+    // with integer frequencies so the ring closes seamlessly.
     this.ridges = [];
-    const mkRidge = ({ radius, height, color, haze, hazeColor, snow, seed, segs = 220 }) => {
+    const mkRidge = ({ radius, height, color, haze, hazeColor, snow, seed, segs = 220, peakPow = 1.15, octaves = null, snowSharp = 0.14 }) => {
       const pos = [];
       const cols = [];
       const base = new THREE.Color(color);
       const hz = new THREE.Color(hazeColor);
-      const cap = new THREE.Color(0xeef1f6).lerp(hz, haze * 0.35);
+      const cap = new THREE.Color(0xf4f6f8).lerp(hz, haze * 0.3);
       // Ridged profile in [0,1]: low octaves give the massifs, high octaves
       // the craggy detail. |sin| kinks at zero-crossings — that's the ridge.
+      const OCT = octaves || [[2, 0.44], [5, 0.26], [11, 0.16], [23, 0.09], [47, 0.05]];
       const ridgeLine = (a) => {
-        const n =
-          0.44 * Math.abs(Math.sin(2 * a + seed)) +
-          0.26 * Math.abs(Math.sin(5 * a + seed * 2.7)) +
-          0.16 * Math.abs(Math.sin(11 * a + seed * 5.1)) +
-          0.09 * Math.abs(Math.sin(23 * a + seed * 9.3)) +
-          0.05 * Math.abs(Math.sin(47 * a + seed * 13.7));
-        return Math.pow(n, 1.15); // deepen the valleys
+        let n = 0;
+        for (let k = 0; k < OCT.length; k++) {
+          n += OCT[k][1] * Math.abs(Math.sin(OCT[k][0] * a + seed * (2.7 + k * 2.4)));
+        }
+        return Math.pow(n, peakPow); // >1 isolates tall peaks, deepens valleys
       };
       // Sun azimuth for face shading: mountains light up on one flank and
       // fall into shadow on the other — the cue that sells mass.
@@ -171,19 +171,20 @@ export class Sky {
         const slope = prevH === null ? 0 : hn - prevH;
         prevH = hn;
         const faceLight = 0.78 + 0.3 * Math.cos(a - sunAz) * slope * 26;
-        const lit = THREE.MathUtils.clamp(faceLight, 0.62, 1.1);
-        const h = Math.max(height * 0.12, height * hn);
+        const lit = THREE.MathUtils.clamp(faceLight, 0.78, 1.08);
+        const h = Math.max(height * 0.10, height * hn);
         const r = radius * (0.996 + 0.004 * Math.sin(a * 89 + seed));
         pos.push(Math.cos(a) * radius, -6, Math.sin(a) * radius);
         pos.push(Math.cos(a) * r, h, Math.sin(a) * r);
         // Rock blended toward haze; tops sit in the dust, bases stay dark
         const cRock = base.clone().offsetHSL(0, 0, (hn - 0.5) * 0.06).multiplyScalar(lit);
-        const cBase = cRock.clone().lerp(hz, haze * 0.55);
-        const cTop = cRock.clone().lerp(hz, haze);
-        // Snow above the snow line, broken up by an azimuthal dither
+        const cBase = cRock.clone().lerp(hz, Math.min(1, haze * 0.75));
+        const cTop = cRock.clone().lerp(hz, haze * 0.8);
+        // Snow: only on true peaks, broken up by an azimuthal dither
         const dither = 0.5 * Math.abs(Math.sin(a * 31 + seed)) + 0.3 * Math.abs(Math.sin(a * 71 + seed * 3.1));
+        const line = snow + dither * 0.14;
         const snowK = snow > 0
-          ? THREE.MathUtils.smoothstep(hn, snow + dither * 0.16 - 0.08, snow + dither * 0.16 + 0.14)
+          ? THREE.MathUtils.smoothstep(hn, line, line + snowSharp)
           : 0;
         const cSnowTop = cTop.clone().lerp(cap, snowK);
         cols.push(cBase.r, cBase.g, cBase.b, cSnowTop.r, cSnowTop.g, cSnowTop.b);
@@ -203,14 +204,16 @@ export class Sky {
       this.ridges.push({ mesh, base });
       return mesh;
     };
-    // Valley rim hills — dark, greenish, close
-    mkRidge({ radius: 295, height: 30, color: 0x55584a, haze: 0.32, hazeColor: 0xaebfc9, snow: 0, seed: 2.2 });
-    // Mid ranges — blue-gray, hazy
-    mkRidge({ radius: 335, height: 62, color: 0x596478, haze: 0.3, hazeColor: 0xaebfc9, snow: 0.94, seed: 5.9 });
-    // High ranges — occasional snowfields
-    mkRidge({ radius: 372, height: 105, color: 0x687690, haze: 0.52, hazeColor: 0xb4c4cf, snow: 0.62, seed: 9.4 });
-    // Himalayan backdrop — massive, snow-capped, pale with distance
-    mkRidge({ radius: 406, height: 168, color: 0x7c8aa4, haze: 0.58, hazeColor: 0xbcccd6, snow: 0.42, seed: 14.1, segs: 300 });
+    // Valley rim hills — warm green-brown terraced foothills, close
+    mkRidge({ radius: 295, height: 34, color: 0x66744f, haze: 0.28, hazeColor: 0xccc6b0, snow: 0, seed: 2.2 });
+    // Mid ranges — dusty blue-green, first haze fade
+    mkRidge({ radius: 335, height: 64, color: 0x5a6b72, haze: 0.34, hazeColor: 0xc2c3b4, snow: 0.9, seed: 5.9, snowSharp: 0.2 });
+    // High ranges — bold gray massifs with snowfields on the high peaks
+    mkRidge({ radius: 372, height: 110, color: 0x67707e, haze: 0.44, hazeColor: 0xc4ccd2, snow: 0.66, seed: 9.4, peakPow: 1.7, snowSharp: 0.16,
+      octaves: [[2, 0.50], [5, 0.24], [11, 0.14], [23, 0.08], [47, 0.04]] });
+    // Himalayan backdrop — massive snow giants, pale ice-blue with distance
+    mkRidge({ radius: 406, height: 190, color: 0x8494ac, haze: 0.46, hazeColor: 0xccd5db, snow: 0.52, seed: 14.1, segs: 300, peakPow: 2.1, snowSharp: 0.13,
+      octaves: [[2, 0.56], [5, 0.22], [11, 0.12], [23, 0.06], [47, 0.04]] });
   }
 
   // Called after DayNight/Monsoon update. skyColor = scene.background.
