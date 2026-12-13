@@ -91,16 +91,24 @@ Car stealing, police chases, explosions, story missions.
       cash and advances (chai-run verified end to end; all types covered
       by the def table: goto/deliver/jack/speed/survive/race/wreck).
 
-## Phase 6 — UI, phone performance, bug fixing. Then expand the city at the same quality. (IN PROGRESS)
+## Phase 6 — UI, phone performance, bug fixing. Then expand the city at the same quality. (DONE)
 - [x] Phone perf: culling + coarse populations (see PERF notes below).
 - [x] Bug hunt: 40s random-input free-drive — no page errors, no NaNs.
-- [x] Guide arrow slimmed + raised out of the play view.
+      Re-run clean after every visual change in the Dec 2026 pass.
+- [x] Guide arrow: slimmed dart that shrinks near the chase camera (at close
+      range it used to fill the frame as a giant yellow chevron).
 - [x] City expanded 7x7 -> 9x9 (~370m across) at the same builder quality;
-      all centre-relative features remapped, draw calls hold ~9.4k/frame.
-- Known follow-ups: real-GPU profiling still needed (the earlier "22M tris"
-  figure was a 3-frame renderer.info sum, not per-frame — see the Dec 2026
-  census below); story campaign only end-to-end-tested to chapter 2
-  (slow-mo headless makes the rest impractical to auto-run).
+      all centre-relative features remapped.
+- [x] Story campaign verified END TO END (tools/storytest.mjs, Dec 2026):
+      all 7 chapters complete, full payout Rs 3350, no errors. The harness
+      itself needed fixes (exit-before-jack, timer fast-forward for slow-mo
+      headless) — see tool comments.
+- [x] Perf census corrected (tools/perf2.mjs, per-frame, iPhone-13 profile):
+      phone 1515 draw calls / 2.25M tris per frame; desktop 3049 calls /
+      4.75M tris incl. GTAO. The old "22M tris/frame" note was a 3-frame
+      renderer.info sum misread, not per-frame.
+- Known follow-ups: real-device GPU profiling still pending (headless census
+  is a CPU-side proxy); sign textures are 256px so shop names blur past ~25m.
 
 ## Phase 6 session log (Dec 2026)
 - [x] Visual polish pass, judged from Playwright shots:
