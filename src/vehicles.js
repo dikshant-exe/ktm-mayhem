@@ -136,6 +136,16 @@ export function buildScooterModel() {
 
   // Extrude a closed 2D profile (x = forward, y = up) into a shell of the
   // given width, bevelled so the edges read as pressed steel.
+  const extrudeSide = (shape, width, material) => {
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: width - 0.07, bevelEnabled: true, bevelThickness: 0.035,
+      bevelSize: 0.035, bevelSegments: 3, curveSegments: 14,
+    });
+    // Shape x (forward) -> world z; extrude depth -> world x (lateral)
+    geo.rotateY(-Math.PI / 2);
+    geo.translate(width / 2, 0, 0);
+    return new THREE.Mesh(geo, material);
+  };
   const shell = (pts, width, material) => {
     const s = new THREE.Shape();
     s.moveTo(pts[0][0], pts[0][1]);
@@ -145,27 +155,41 @@ export function buildScooterModel() {
       else s.lineTo(p[0], p[1]);
     }
     s.closePath();
-    const geo = new THREE.ExtrudeGeometry(s, {
-      depth: width - 0.07, bevelEnabled: true, bevelThickness: 0.035,
-      bevelSize: 0.035, bevelSegments: 3, curveSegments: 14,
-    });
-    // Shape x (forward) -> world z; extrude depth -> world x (lateral)
-    geo.rotateY(-Math.PI / 2);
-    geo.translate(width / 2, 0, 0);
-    return new THREE.Mesh(geo, material);
+    return extrudeSide(s, width, material);
   };
 
-  // Rear body: rump sweeping from the tail up over the wheel to the seat lip.
+  // Rear body: short cowl under the seat (Honda-Cub layout) — the tail ends
+  // before the wheel so the painted fender over the tyre stays visible from
+  // behind instead of the body slab hiding it.
   const rear = shell([
-    [-0.72, 0.30],
-    [-0.80, 0.48, -0.76, 0.62],   // rounded tail
-    [-0.52, 0.86, -0.22, 0.84],   // cowl crest
-    [-0.10, 0.72, 0.02, 0.58],    // down to the seat lip
+    [-0.42, 0.30],
+    [-0.46, 0.52, -0.40, 0.66],   // rounded tail
+    [-0.20, 0.84, 0.00, 0.80],    // cowl crest
+    [-0.04, 0.66, 0.04, 0.52],    // down to the seat lip
     [0.10, 0.40],                 // under-seat dip
     [0.06, 0.24],
-    [-0.55, 0.24],
-  ], 0.36, paint);
+    [-0.36, 0.24],
+  ], 0.26, paint);
   group.add(rear);
+
+  // Rear fender: painted arc hugging the tyre, exposed behind the body —
+  // and WIDER than the body so it reads as a flared mudguard from directly
+  // behind instead of vanishing behind the body's silhouette.
+  const fender = (() => {
+    const cx = -0.68, cy = WHEEL_R, rOut = WHEEL_R + 0.12, rIn = WHEEL_R + 0.03;
+    const s = new THREE.Shape();
+    s.absarc(cx, cy, rOut, -0.35, Math.PI + 0.35, false);
+    s.absarc(cx, cy, rIn, Math.PI + 0.35, -0.35, true);
+    s.closePath();
+    return extrudeSide(s, 0.34, paint);
+  })();
+  group.add(fender);
+  // Taillight lives ON the fender lip (was a floating red rectangle on the box)
+  const tailMat = mat(0x5a1010, 0xff2a2a, 0.55);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.06, 0.04), tailMat);
+  tail.position.set(0, 0.66, -1.00);
+  tail.rotation.x = -2.35;
+  group.add(tail);
 
   // Floorboard: flat pressed deck joining body and leg shield.
   const floor = shell([
@@ -186,14 +210,20 @@ export function buildScooterModel() {
   ], 0.30, paint);
   group.add(shield);
 
-  // Seat: flat scooter saddle on the body.
-  const seat = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.38, 6, 12), mat(0x33241c));
-  seat.rotation.x = Math.PI / 2;
-  seat.scale.set(1.35, 1, 0.8);
-  seat.position.set(0, 0.92, -0.36);
+  // Seat: proper scooter saddle — dished flat top, rounded nose and tail —
+  // not a scaled capsule (which read as a pool noodle).
+  const seat = shell([
+    [-0.30, 0.90],
+    [-0.22, 0.97, -0.10, 0.99],   // tail rises a touch
+    [0.10, 0.96],
+    [0.20, 0.88, 0.16, 0.82],     // nose rolls under
+    [-0.10, 0.80],
+    [-0.24, 0.82],
+  ], 0.30, mat(0x33241c));
+  seat.position.set(0, 0.05, -0.36);
   group.add(seat);
 
-  // Steering column, bar, grips, round headlamp in a painted cowl.
+  // Steering column, bar, grips, mirrors, round headlamp in a painted cowl.
   const steerCol = new THREE.Group();
   steerCol.position.set(0, 0.95, 0.70);
   group.add(steerCol);
@@ -201,15 +231,24 @@ export function buildScooterModel() {
   colMesh.rotation.x = 0.5;
   colMesh.position.y = 0.08;
   steerCol.add(colMesh);
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.78, 8), chrome);
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.82, 8), chrome);
   bar.rotation.z = Math.PI / 2;
   bar.position.y = 0.26;
   steerCol.add(bar);
-  for (const sx of [-0.38, 0.38]) {
+  for (const sx of [-0.40, 0.40]) {
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.13, 8), mat(0x33241c));
     grip.rotation.z = Math.PI / 2;
     grip.position.set(sx, 0.26, 0);
     steerCol.add(grip);
+    // Mirrors on stalks — the clearest "motorbike, not toy" cue from behind.
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.16, 6), chrome);
+    stalk.position.set(sx * 1.05, 0.42, -0.02);
+    stalk.rotation.z = sx > 0 ? -0.35 : 0.35;
+    steerCol.add(stalk);
+    const mirror = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), dark);
+    mirror.scale.set(1.5, 0.9, 0.5);
+    mirror.position.set(sx * 1.22, 0.52, -0.03);
+    steerCol.add(mirror);
   }
   const lampRing = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.12, 14), paint);
   lampRing.rotation.x = Math.PI / 2 - 0.35;
@@ -220,35 +259,39 @@ export function buildScooterModel() {
   headlight.position.set(0, 0.14, 0.30);
   steerCol.add(headlight);
 
-  // Delivery box on the rear rack — rounded pressed-case shell with a
-  // branded back panel, low enough to see the rider over it.
+  // Delivery box on a rack over the fender — single pressed case with a
+  // moulded lid seam (the old separate black slab read as glued-on), branded
+  // back panel. Top sits below the rider's shoulders so the rider reads first.
   const delBox = shell([
     [-0.20, -0.21],
     [0.06, -0.23, 0.20, -0.12],   // rounded bottom-right corner
     [0.22, 0.10, 0.20, 0.21],     // rounded top-right corner
     [-0.06, 0.23, -0.20, 0.13],   // rounded top-left corner
     [-0.22, -0.08],
-  ], 0.46, mat(0xf2ead8));
-  delBox.position.set(0, 1.12, -0.56);
+  ], 0.44, mat(0xf2ead8));
+  delBox.position.set(0, 1.05, -0.62);
   delBox.rotation.x = -0.04;
   group.add(delBox);
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.07, 0.5), dark);
-  lid.position.set(0, 1.36, -0.56);
-  group.add(lid);
+  const lidSeam = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.42), mat(0xd8cfb9));
+  lidSeam.position.set(0, 1.24, -0.62);
+  group.add(lidSeam);
   // Brand plate on the back of the case
-  const brand = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.17), new THREE.MeshBasicMaterial({ map: makeBrandTexture() }));
-  brand.position.set(0, 1.16, -0.795);
+  const brand = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.16), new THREE.MeshBasicMaterial({ map: makeBrandTexture() }));
+  brand.position.set(0, 1.06, -0.875);
   brand.rotation.y = Math.PI;
   group.add(brand);
-  // Chrome exhaust canister hugging the right side of the rear cowl
-  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.5, 10), chrome);
-  exhaust.rotation.x = Math.PI / 2 - 0.12;
-  exhaust.position.set(0.21, 0.32, -0.45);
+  // Rack tubes: body tail -> box underside
+  for (const sx of [-0.14, 0.14]) {
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.44, 6), chrome);
+    tube.rotation.x = 0.8;
+    tube.position.set(sx, 0.74, -0.52);
+    group.add(tube);
+  }
+  // Exhaust canister tucked along the fender's right side
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.44, 10), mat(0x9aa0a8));
+  exhaust.rotation.x = Math.PI / 2 - 0.10;
+  exhaust.position.set(0.10, 0.30, -0.50);
   group.add(exhaust);
-  const tailMat = mat(0x5a1010, 0xff2a2a, 0.15);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.05), tailMat);
-  tail.position.set(0, 1.18, -0.81);
-  group.add(tail);
 
   // Wheels (real Kenney wheels) — front one steers.
   const wheels = [];
@@ -279,7 +322,7 @@ function addRider(group) {
   rig.play('Sitting', { fade: 0 });
   rig.update(0); // apply the pose immediately
   rider.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = true; });
-  rider.position.set(0, 0.52, -0.34);
+  rider.position.set(0, 0.56, -0.34);
   rider.scale.setScalar(0.8);
   group.add(rider);
   return { rider, rig };
