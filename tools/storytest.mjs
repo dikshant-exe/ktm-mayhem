@@ -31,6 +31,10 @@ for (let step = 0; step < 150; step++) {
   if (st.state === 'dialog') {
     await page.evaluate(() => { window.__game.story._dialogTimer = 0.01; });
   }
+  // Same for the survive chapter's 45s wanted-level timer.
+  if (st.state === 'active' && KINDS[st.idx] === 'survive') {
+    await page.evaluate(() => { window.__game.story._timer = 0.01; });
+  }
   await page.evaluate((s) => {
     const g = window.__game;
     const f = g.focus();
