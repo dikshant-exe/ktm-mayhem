@@ -74,15 +74,18 @@ export class Missions {
     this.dropoff = buildMarker(0x4caf50);
     scene.add(this.pickup, this.dropoff);
 
-    // Guide arrow above the scooter (kept slim — a cue, not a billboard)
+    // Guide arrow above the player — a slim tapered dart, not a billboard.
     this.arrow = new THREE.Group();
     const arrowMat = new THREE.MeshToonMaterial({ color: 0xffd94d, emissive: 0xffd94d, emissiveIntensity: 0.4 });
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.11, 0.9), arrowMat);
-    shaft.position.z = 0.2;
-    const head = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.65, 4), arrowMat);
+    // Tapering 4-sided shaft: thin at the tail, thick where it meets the head
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.19, 0.95, 4), arrowMat);
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.z = 0.18;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.55, 4), arrowMat);
     head.rotation.x = Math.PI / 2;
-    head.position.z = 0.95;
+    head.position.z = 0.92;
     this.arrow.add(shaft, head);
+    this.arrow.scale.setScalar(0.9);
     this.arrow.visible = false;
     scene.add(this.arrow);
 
