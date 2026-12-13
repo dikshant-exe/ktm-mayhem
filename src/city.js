@@ -177,69 +177,82 @@ const shutterTex = makeShutterTexture();
 // of the texture runs along travel direction; callers repeat it per road.
 function makeAsphaltTexture() {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 256;
+  c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#61616b';
-  ctx.fillRect(0, 0, 256, 256);
-  // Aggregate speckle — two passes, fine and coarse
-  for (let i = 0; i < 2600; i++) {
-    const g = 88 + Math.random() * 58;
-    ctx.fillStyle = `rgba(${g},${g},${g + 9},${0.2 + Math.random() * 0.35})`;
-    ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.4, 1.4);
+  // Warm dusty asphalt — Kathmandu roads are grey-brown, never blue.
+  ctx.fillStyle = '#6b655c';
+  ctx.fillRect(0, 0, 512, 512);
+  // Low-frequency mottling so the 12m repeat doesn't read as a pattern:
+  // big soft cloudy patches of slightly different tone.
+  for (let i = 0; i < 26; i++) {
+    const g = 92 + Math.random() * 30;
+    const x = Math.random() * 512, y = Math.random() * 512, r = 60 + Math.random() * 130;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(${g},${g - 4},${g - 10},${0.10 + Math.random() * 0.12})`);
+    grad.addColorStop(1, `rgba(${g},${g - 4},${g - 10},0)`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  for (let i = 0; i < 500; i++) {
-    const g = 62 + Math.random() * 48;
-    ctx.fillStyle = `rgba(${g},${g},${g + 6},${0.18 + Math.random() * 0.28})`;
-    ctx.fillRect(Math.random() * 256, Math.random() * 256, 2.6, 2.6);
+  // Aggregate speckle — two passes, fine and coarse
+  for (let i = 0; i < 9000; i++) {
+    const g = 96 + Math.random() * 58;
+    ctx.fillStyle = `rgba(${g},${g - 2},${g - 9},${0.14 + Math.random() * 0.26})`;
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 1.5);
+  }
+  for (let i = 0; i < 1600; i++) {
+    const g = 68 + Math.random() * 48;
+    ctx.fillStyle = `rgba(${g},${g - 2},${g - 8},${0.12 + Math.random() * 0.2})`;
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 2.6, 2.6);
   }
   // Wheel tracks: polished (darker + slightly oily) bands where tyres run.
   // Road half is 5m mapped across the texture width; lanes sit at ±2.2m.
-  const laneCenter = (u) => 128 + u * 110;
+  const laneCenter = (u) => 256 + u * 220;
   for (const u of [-0.44, 0.44]) {
-    const g = ctx.createRadialGradient(laneCenter(u), 128, 4, laneCenter(u), 128, 74);
-    g.addColorStop(0, 'rgba(28,28,34,0.36)');
-    g.addColorStop(0.6, 'rgba(30,30,36,0.18)');
-    g.addColorStop(1, 'rgba(30,30,36,0)');
+    const g = ctx.createRadialGradient(laneCenter(u), 256, 8, laneCenter(u), 256, 148);
+    g.addColorStop(0, 'rgba(42,38,34,0.30)');
+    g.addColorStop(0.6, 'rgba(44,40,36,0.15)');
+    g.addColorStop(1, 'rgba(44,40,36,0)');
     ctx.fillStyle = g;
     ctx.save();
-    ctx.translate(laneCenter(u), 128);
-    ctx.scale(1, 256 / 148);
+    ctx.translate(laneCenter(u), 256);
+    ctx.scale(1, 512 / 296);
     ctx.beginPath();
-    ctx.arc(0, 0, 74, 0, Math.PI * 2);
+    ctx.arc(0, 0, 148, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
   // Weathered chalky centre strip + dusty road edges
-  const centre = ctx.createLinearGradient(0, 0, 256, 0);
-  centre.addColorStop(0, 'rgba(150,142,120,0.22)');
-  centre.addColorStop(0.12, 'rgba(150,142,120,0.05)');
-  centre.addColorStop(0.42, 'rgba(150,142,120,0)');
-  centre.addColorStop(0.58, 'rgba(150,142,120,0)');
-  centre.addColorStop(0.88, 'rgba(150,142,120,0.05)');
-  centre.addColorStop(1, 'rgba(150,142,120,0.22)');
+  const centre = ctx.createLinearGradient(0, 0, 512, 0);
+  centre.addColorStop(0, 'rgba(158,148,126,0.22)');
+  centre.addColorStop(0.12, 'rgba(158,148,126,0.05)');
+  centre.addColorStop(0.42, 'rgba(158,148,126,0)');
+  centre.addColorStop(0.58, 'rgba(158,148,126,0)');
+  centre.addColorStop(0.88, 'rgba(158,148,126,0.05)');
+  centre.addColorStop(1, 'rgba(158,148,126,0.22)');
   ctx.fillStyle = centre;
-  ctx.fillRect(0, 0, 256, 256);
-  // Cracks
-  ctx.strokeStyle = 'rgba(24,24,30,0.26)';
-  for (let i = 0; i < 7; i++) {
-    ctx.lineWidth = 0.8 + Math.random() * 1.4;
+  ctx.fillRect(0, 0, 512, 512);
+  // Cracks: hairline, faint — heavy black scribbles tile every 12m and read
+  // as scrawls across the whole street.
+  ctx.strokeStyle = 'rgba(38,34,30,0.10)';
+  for (let i = 0; i < 8; i++) {
+    ctx.lineWidth = 0.7 + Math.random() * 0.9;
     ctx.beginPath();
-    let x = Math.random() * 256, y = Math.random() * 256;
+    let x = Math.random() * 512, y = Math.random() * 512;
     ctx.moveTo(x, y);
     for (let s = 0; s < 6; s++) {
-      x += (Math.random() - 0.5) * 55;
-      y += (Math.random() - 0.5) * 55;
+      x += (Math.random() - 0.5) * 110;
+      y += (Math.random() - 0.5) * 110;
       ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
-  // Tar patch + repair seam
-  ctx.fillStyle = 'rgba(28,28,36,0.45)';
+  // Tar patch + repair seam: subdued so the tile stays quiet
+  ctx.fillStyle = 'rgba(40,36,32,0.22)';
   ctx.beginPath();
-  ctx.ellipse(40 + Math.random() * 170, 40 + Math.random() * 170, 16 + Math.random() * 14, 10 + Math.random() * 9, Math.random() * 3, 0, Math.PI * 2);
+  ctx.ellipse(80 + Math.random() * 340, 80 + Math.random() * 340, 18 + Math.random() * 16, 12 + Math.random() * 10, Math.random() * 3, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(60,60,68,0.5)';
-  ctx.fillRect(0, 120 + Math.random() * 60, 256, 7);
+  ctx.fillStyle = 'rgba(96,90,82,0.30)';
+  ctx.fillRect(0, 240 + Math.random() * 120, 512, 9);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
@@ -250,31 +263,46 @@ function makeAsphaltTexture() {
 // Rough paving slabs for footpaths (2.4m wide strips).
 function makePavingTexture() {
   const c = document.createElement('canvas');
-  c.width = 128; c.height = 128;
+  c.width = 256; c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#a8a498';
-  ctx.fillRect(0, 0, 128, 128);
-  // Slab grid with grime in the joints
-  for (let y = 0; y < 4; y++) {
-    for (let x = 0; x < 4; x++) {
-      const v = 158 + Math.random() * 26;
-      ctx.fillStyle = `rgb(${v},${v - 4},${v - 14})`;
-      ctx.fillRect(x * 32 + 1.5, y * 32 + 1.5, 29, 29);
+  ctx.fillStyle = '#9a9587';
+  ctx.fillRect(0, 0, 256, 256);
+  const N = 8;                     // 8x8 slabs per tile
+  const S = 256 / N;
+  // Per-slab tone: worn grey-beige concrete with warm variance
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const v = 152 + Math.random() * 30;
+      ctx.fillStyle = `rgb(${v},${v - 5},${v - 18})`;
+      ctx.fillRect(x * S + 1.2, y * S + 1.2, S - 2.4, S - 2.4);
     }
   }
-  for (let i = 0; i < 700; i++) {
-    ctx.fillStyle = `rgba(50,48,44,${Math.random() * 0.16})`;
-    ctx.fillRect(Math.random() * 128, Math.random() * 128, 1.5, 1.5);
+  // Speckle + worn edges
+  for (let i = 0; i < 2600; i++) {
+    ctx.fillStyle = `rgba(58,54,48,${Math.random() * 0.13})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.4, 1.4);
   }
-  ctx.fillStyle = 'rgba(96,84,64,0.18)';
-  for (let i = 0; i < 26; i++) {
-    ctx.beginPath();
-    ctx.ellipse(Math.random() * 128, Math.random() * 128, 3 + Math.random() * 7, 2 + Math.random() * 5, Math.random() * 3, 0, Math.PI * 2);
-    ctx.fill();
+  // Dust drifting across the joints (very soft, low alpha — blobby stains
+  // used to tile visibly across the plaza)
+  for (let i = 0; i < 14; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, r = 18 + Math.random() * 36;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(118,104,82,0.08)');
+    g.addColorStop(1, 'rgba(118,104,82,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // Grime in the joints
+  ctx.strokeStyle = 'rgba(52,48,42,0.34)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i <= N; i++) {
+    ctx.beginPath(); ctx.moveTo(i * S, 0); ctx.lineTo(i * S, 256); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i * S); ctx.lineTo(256, i * S); ctx.stroke();
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
 
@@ -863,7 +891,7 @@ export function buildCity(scene) {
   // --- Raised footpaths with curb ---
   const inner = SPACING - ROAD_HALF * 2; // block size
   const pavingTex = makePavingTexture();
-  pavingTex.repeat.set(1, inner / 4.6);
+  pavingTex.repeat.set(0.5, inner / 5.6);
   const pavingTexH = pavingTex.clone();
   pavingTexH.needsUpdate = true;
   pavingTexH.rotation = Math.PI / 2;
@@ -1172,7 +1200,7 @@ export function buildCity(scene) {
   // Paved temple-square slab under the whole plaza block (no grass lawn)
   {
     const plazaTex = makePavingTexture();
-    plazaTex.repeat.set(inner / 3.2, inner / 3.2);
+    plazaTex.repeat.set(inner / 6, inner / 6);
     plazaTex.rotation = 0.35;
     plazaTex.center.set(0.5, 0.5);
     const plazaPave = new THREE.Mesh(
