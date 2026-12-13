@@ -754,6 +754,19 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
     { rot: Math.PI / 2, ax: 'z', latSign: 1 },   // east row, faces +X
   ];
   for (const side of sides) {
+    // Shop names come out of a shuffled bag so the same board never repeats
+    // on adjacent lots (random picks used to double up side by side).
+    let signBag = [];
+    const nextSign = () => {
+      if (!signBag.length) {
+        signBag = SHOP_NAMES.map((n) => n);
+        for (let k = signBag.length - 1; k > 0; k--) {
+          const j = Math.floor(rng() * (k + 1));
+          [signBag[k], signBag[j]] = [signBag[j], signBag[k]];
+        }
+      }
+      return signBag.pop();
+    };
     let i = 0;
     while (i < count) {
       let mods = 3 + Math.floor(rng() * 3); // 6-12m lot
@@ -782,7 +795,7 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
       // cached per (name,color) and geometry baked into the static merger —
       // ~370 boards used to be 370 draw calls; now they share ~SHOP_NAMES.
       if (rng() < 0.7) {
-        const [name, color] = SHOP_NAMES[Math.floor(rng() * SHOP_NAMES.length)];
+        const [name, color] = nextSign();
         const sKey = name + '|' + color;
         let sMat = signMatCache.get(sKey);
         if (!sMat) {

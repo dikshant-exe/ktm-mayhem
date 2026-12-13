@@ -17,7 +17,7 @@ await page.evaluate(() => window.__giveCar());
 // Types in story order (mirrors src/story.js STORY table)
 const KINDS = ['deliver', 'jack', 'goto', 'speed', 'survive', 'race', 'wreck'];
 const seen = [];
-for (let step = 0; step < 60; step++) {
+for (let step = 0; step < 150; step++) {
   const st = await page.evaluate(() => {
     const g = window.__game;
     const s = g.story;
@@ -25,9 +25,11 @@ for (let step = 0; step < 60; step++) {
       goal: s.markerGoal.visible ? { x: s.markerGoal.position.x, z: s.markerGoal.position.z } : null };
   });
   if (st.state === 'done') break;
+  if (step % 5 === 0) console.log(`step ${step}: idx=${st.idx} state=${st.state}`);
   await page.evaluate((s) => {
     const g = window.__game;
     const f = g.focus();
+    const KINDS = ['deliver', 'jack', 'goto', 'speed', 'survive', 'race', 'wreck'];
     if (s.state === 'to-giver' && s.giver) f.pos.set(s.giver.x, 0, s.giver.z);
     else if (s.state === 'active' && s.goal) f.pos.set(s.goal.x, 0, s.goal.z);
     else if (s.state === 'active') {
@@ -39,12 +41,26 @@ for (let step = 0; step < 60; step++) {
   if (st.state === 'active') {
     const kind = KINDS[st.idx] || '';
     if (kind === 'jack') {
-      await page.evaluate(() => {
+      // Exit first (E while driving exits), then stand next to a PARKED
+      // tempo and press E again — teleporting the focus while driving moves
+      // the car, not the player, and AI traffic drives off before E lands.
+      if (await page.evaluate(() => window.__game.state.driving)) {
+        await page.keyboard.press('KeyE');
+        await page.waitForTimeout(300);
+      }
+      const ok = await page.evaluate(() => {
         const g = window.__game;
-        const v = g.vehicles.vehicles.find(o => o.kind === 'tempo');
-        if (v) g.focus().pos.set(v.pos.x + 1.5, 0, v.pos.z);
+        const v = g.vehicles.vehicles.find(o => o.kind === 'tempo' && !o.wrecked && o.mode !== 'player');
+        if (!v) return false;
+        g.player.pos.set(v.pos.x + 1.0, 0, v.pos.z);
+        return true;
       });
-      await page.keyboard.press('KeyE');
+      if (ok) {
+        await page.keyboard.press('KeyE');
+        await page.waitForTimeout(400);
+        const entered = await page.evaluate(() => window.__game.state.vehicle && window.__game.state.vehicle.kind);
+        console.log('jack entered:', entered);
+      }
     }
     if (kind === 'wreck') {
       await page.evaluate(() => {
