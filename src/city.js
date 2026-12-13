@@ -306,6 +306,67 @@ function makePavingTexture() {
   return t;
 }
 
+// Whitewashed plaster for the stupa dome: soft mottling + faint vertical
+// rain streaks so it reads as rendered masonry, not plastic.
+function makePlasterTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ece4d2';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 30; i++) {
+    const v = 205 + Math.random() * 30;
+    const x = Math.random() * 256, y = Math.random() * 256, r = 20 + Math.random() * 50;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${v},${v - 6},${v - 20},${0.10 + Math.random() * 0.10})`);
+    g.addColorStop(1, `rgba(${v},${v - 6},${v - 20},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // Rain streaks
+  for (let i = 0; i < 44; i++) {
+    const w = 2 + Math.random() * 4;
+    ctx.fillStyle = `rgba(150,142,124,${0.03 + Math.random() * 0.05})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 100, w, 80 + Math.random() * 156);
+  }
+  for (let i = 0; i < 1200; i++) {
+    ctx.fillStyle = `rgba(120,112,96,${Math.random() * 0.10})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.4, 1.4);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// Dressed stone courses for the stupa plinth (6x6 blocks per face).
+function makeStoneTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#8d8676';
+  ctx.fillRect(0, 0, 256, 256);
+  const N = 6, S = 256 / N;
+  for (let y = 0; y < N; y++) {
+    const off = (y % 2) * S * 0.5;
+    for (let i = -1; i < N + 1; i++) {
+      const v = 198 + Math.random() * 22;
+      ctx.fillStyle = `rgb(${v},${v - 8},${v - 24})`;
+      ctx.fillRect(i * S + off + 1.5, y * S + 1.5, S - 3, S - 3);
+    }
+  }
+  for (let i = 0; i < 1400; i++) {
+    ctx.fillStyle = `rgba(70,64,54,${Math.random() * 0.14})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.4, 1.4);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 // Soft radial glow (used for lamp light pools + halo sprites).
 export function makeGlowTexture(inner = 'rgba(255,236,190,0.9)', outer = 'rgba(255,236,190,0)') {
   const c = document.createElement('canvas');
@@ -1106,8 +1167,11 @@ export function buildCity(scene) {
   const plaza = roads[Math.floor(roads.length / 2)] + SPACING / 2; // between center roads
   const stupaBase = 7;
   {
-    const whitewash = new THREE.MeshStandardMaterial({ color: 0xf2ecdd, roughness: 0.92 });
-    const stone = new THREE.MeshStandardMaterial({ color: 0xd8cdb8, roughness: 0.95 });
+    const plasterTex = makePlasterTexture();
+    plasterTex.repeat.set(3, 1.5);
+    const whitewash = new THREE.MeshStandardMaterial({ color: 0xffffff, map: plasterTex, roughness: 0.95 });
+    const stoneTex = makeStoneTexture();
+    const stone = new THREE.MeshStandardMaterial({ color: 0xffffff, map: stoneTex, roughness: 0.95 });
     const gold = new THREE.MeshStandardMaterial({ color: 0xd4a017, roughness: 0.35, metalness: 0.6 });
     // Stepped mandala plinths: two square terraces + a rounded lotus ring
     for (let s = 0; s < 2; s++) {
@@ -1115,8 +1179,23 @@ export function buildCity(scene) {
       staticAdd(stone, new THREE.BoxGeometry(w, 0.65, w), plaza, 0.33 + s * 0.65, plaza);
     }
     staticAdd(stone, new THREE.CylinderGeometry(5.2, 5.6, 0.5, 24), plaza, 1.72, plaza);
+    // Prayer-wheel wall: bronze drums with gold caps ringing the terrace edge
+    {
+      const bronze = new THREE.MeshStandardMaterial({ color: 0x8a6d34, roughness: 0.5, metalness: 0.5 });
+      const wheelCap = new THREE.MeshStandardMaterial({ color: 0xc99a2e, roughness: 0.45, metalness: 0.5 });
+      const nW = 28;
+      for (let i = 0; i < nW; i++) {
+        const a = (i / nW) * Math.PI * 2;
+        const wx = plaza + Math.cos(a) * 6.9, wz = plaza + Math.sin(a) * 6.9;
+        staticAdd(bronze, new THREE.CylinderGeometry(0.26, 0.26, 0.78, 12), wx, 0.655 + 0.39, wz);
+        staticAdd(wheelCap, new THREE.CylinderGeometry(0.09, 0.09, 0.14, 8), wx, 0.655 + 0.85, wz);
+        staticAdd(stone, new THREE.BoxGeometry(0.62, 0.22, 0.62), wx, 0.655 + 0.11, wz);
+      }
+    }
     // Whitewashed hemisphere dome
-    staticAdd(whitewash, new THREE.SphereGeometry(4.3, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), plaza, 1.95, plaza);
+    staticAdd(whitewash, new THREE.SphereGeometry(4.3, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2), plaza, 1.95, plaza);
+    // Stone cornice where dome meets the harmika
+    staticAdd(stone, new THREE.CylinderGeometry(2.35, 2.7, 0.3, 20), plaza, 6.1, plaza);
     // Harmika: the gold cube with the painted eyes on each side face.
     // Eyes are drawn on a square canvas (white field, gold frame); the top
     // and bottom faces get plain gold so the cube reads as painted wood.
@@ -1129,23 +1208,24 @@ export function buildCity(scene) {
       ec.strokeStyle = '#c99a2e';
       ec.lineWidth = 18;
       ec.strokeRect(9, 9, 238, 238);
-      // Two wisdom eyes over the curling nose (the Nepali '1')
-      for (const ex of [86, 170]) {
+      // Two wisdom eyes over the curling nose (the Nepali '1') — big enough
+      // to read from across the square
+      for (const ex of [82, 174]) {
         ec.fillStyle = '#1d1d24';
         ec.beginPath();
-        ec.ellipse(ex, 108, 30, 19, 0, 0, Math.PI * 2);
+        ec.ellipse(ex, 104, 36, 24, 0, 0, Math.PI * 2);
         ec.fill();
         ec.fillStyle = '#f6ecd4';
         ec.beginPath();
-        ec.ellipse(ex + 6, 105, 10, 7, 0, 0, Math.PI * 2);
+        ec.ellipse(ex + 7, 100, 12, 8, 0, 0, Math.PI * 2);
         ec.fill();
       }
       ec.strokeStyle = '#1d1d24';
-      ec.lineWidth = 13;
+      ec.lineWidth = 16;
       ec.beginPath();
-      ec.moveTo(128, 136);
-      ec.bezierCurveTo(106, 152, 106, 188, 128, 204);
-      ec.bezierCurveTo(150, 188, 150, 152, 128, 136);
+      ec.moveTo(128, 134);
+      ec.bezierCurveTo(102, 152, 102, 190, 128, 208);
+      ec.bezierCurveTo(154, 190, 154, 152, 128, 134);
       ec.stroke();
     }
     const eyeTex = new THREE.CanvasTexture(eyeCanvas);
@@ -1153,10 +1233,10 @@ export function buildCity(scene) {
     const harmikaSide = new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.8 });
     const harmikaCap = new THREE.MeshStandardMaterial({ color: 0xc99a2e, roughness: 0.55, metalness: 0.3 });
     const harmika = new THREE.Mesh(
-      new THREE.BoxGeometry(2.1, 1.8, 2.1),
+      new THREE.BoxGeometry(2.5, 1.8, 2.5),
       [harmikaSide, harmikaSide, harmikaCap, harmikaCap, harmikaSide, harmikaSide]
     );
-    harmika.position.set(plaza, 6.45, plaza);
+    harmika.position.set(plaza, 6.6, plaza);
     harmika.castShadow = true;
     cityGroup.add(harmika);
     // Golden spire: 13 tapering steps (the stages to enlightenment)
