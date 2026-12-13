@@ -97,10 +97,25 @@ Car stealing, police chases, explosions, story missions.
 - [x] Guide arrow slimmed + raised out of the play view.
 - [x] City expanded 7x7 -> 9x9 (~370m across) at the same builder quality;
       all centre-relative features remapped, draw calls hold ~9.4k/frame.
-- Known follow-ups: 22M tris/frame is heavy for real phones (next levers:
-  outer-block clutter reduction, vehicle GLB material merging); real-GPU
-  profiling still needed; story campaign only end-to-end-tested to
-  chapter 2 (slow-mo headless makes the rest impractical to auto-run).
+- Known follow-ups: real-GPU profiling still needed (the earlier "22M tris"
+  figure was a 3-frame renderer.info sum, not per-frame — see the Dec 2026
+  census below); story campaign only end-to-end-tested to chapter 2
+  (slow-mo headless makes the rest impractical to auto-run).
+
+## Phase 6 session log (Dec 2026)
+- [x] Visual polish pass, judged from Playwright shots:
+      roads/plaza textures rebuilt (warm dusty asphalt, quiet cracks,
+      per-slab paving — the old blue asphalt + crack scribbles read toy),
+      scooter rear rebuilt (flared fender + taillight, saddle, mirrors,
+      rack box — was a body slab hiding the wheel with a cooler-box),
+      stupa rebuilt (plaster dome, stone courses, prayer-wheel ring,
+      bigger eyes), mountains rebuilt (bold snow giants + warm foothills,
+      was uniform sawtooth gray), guide arrow now a slim dart.
+- [x] Perf census corrected (tools/perf2.mjs, per-frame, iPhone-13 profile):
+      phone 1515 draw calls / 2.25M tris per frame; desktop 3049 calls /
+      4.75M tris incl. GTAO. Phone populations + culling confirmed working.
+- [x] Bug hunt re-run after all changes: 40s random input, no errors,
+      no NaNs.
 
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
