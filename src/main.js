@@ -56,7 +56,7 @@ post.setPixelRatio(renderer.getPixelRatio());
 
 const hemi = new THREE.HemisphereLight(0xbfd8ef, 0x9a8464, 1.0);
 // Shadowless fill from the opposite quadrant — city canyons live on ambient
-const fill = new THREE.DirectionalLight(0xcfe0f2, 0.35);
+const fill = new THREE.DirectionalLight(0xcfe0f2, 0.22);
 fill.position.set(-50, 40, -30);
 scene.add(fill);
 scene.add(hemi);

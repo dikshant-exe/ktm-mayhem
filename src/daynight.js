@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 
-const SKY_DAY = new THREE.Color(0x87c5eb);
+const SKY_DAY = new THREE.Color(0x6fb2e3);
 const SKY_NIGHT = new THREE.Color(0x111a38);
 const SKY_SUNSET = new THREE.Color(0xd97742);
+const FOG_DUST = new THREE.Color(0xcfc3a6);
 const FOG_NIGHT = new THREE.Color(0x131d3e);
 const GROUND_NIGHT = new THREE.Color(0x3a4457);
 
@@ -55,11 +56,11 @@ export class DayNight {
     // Sun light direction (offset applied from the player position by main)
     this.sunOffset = new THREE.Vector3(Math.cos(ang) * 60, Math.max(this.sunHeight, 0.05) * 70 + 8, 24);
     this.sun.position.copy(this.sunOffset);
-    this.sun.intensity = 0.15 + daylight * 1.5;
+    this.sun.intensity = 0.15 + daylight * 1.85;
     // Low sun cuts through dust: deep amber at dawn/dusk, near-white at noon
     const sunWarmth = 1 - THREE.MathUtils.clamp(this.sunHeight * 1.8, 0, 1);
     this.sun.color.setHex(0xfff1dc).lerp(new THREE.Color(0xffb066), sunWarmth * 0.85);
-    this.hemi.intensity = 0.55 + daylight * 1.35;
+    this.hemi.intensity = 0.42 + daylight * 0.95;
     this.hemi.color.setHex(0xbfd8ef).lerp(new THREE.Color(0x2a3560), this._night);
     if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color).lerp(new THREE.Color(0x3a2f26), this._night * 0.6);
 
@@ -68,7 +69,11 @@ export class DayNight {
     const sunsetAmt = THREE.MathUtils.clamp(1 - Math.abs(this.sunHeight) * 4, 0, 1) * 0.6;
     c.lerp(SKY_SUNSET, sunsetAmt * daylight);
     this.sky.copy(c);
-    if (this.fog) this.fog.color.copy(c).lerp(FOG_NIGHT, this._night * 0.4);
+    if (this.fog) {
+      // Valley haze is warm dust, not sky-blue — Kathmandu's haze sits tan
+      // over the rooftops and only goes blue with altitude.
+      this.fog.color.copy(c).lerp(FOG_DUST, 0.42 * (1 - this._night)).lerp(FOG_NIGHT, this._night * 0.4);
+    }
 
     // Windows glow at night — unless the power is out
     const glow = this._night * (this.powerOn ? 1.0 : 0.05);

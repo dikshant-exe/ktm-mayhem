@@ -310,28 +310,39 @@ function makePavingTexture() {
 // rain streaks so it reads as rendered masonry, not plastic.
 function makePlasterTexture() {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 256;
+  c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#ece4d2';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 30; i++) {
-    const v = 205 + Math.random() * 30;
-    const x = Math.random() * 256, y = Math.random() * 256, r = 20 + Math.random() * 50;
+  // Base sits well below white so the dome keeps colour under a strong sun —
+  // whitewash weathers to cream/ochre with soot streaks, not pure white.
+  ctx.fillStyle = '#d9cdb4';
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 70; i++) {
+    const v = 165 + Math.random() * 55;
+    const x = Math.random() * 512, y = Math.random() * 512, r = 25 + Math.random() * 80;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(${v},${v - 6},${v - 20},${0.10 + Math.random() * 0.10})`);
-    g.addColorStop(1, `rgba(${v},${v - 6},${v - 20},0)`);
+    g.addColorStop(0, `rgba(${v},${v - 8},${v - 26},${0.14 + Math.random() * 0.16})`);
+    g.addColorStop(1, `rgba(${v},${v - 8},${v - 26},0)`);
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  // Rain streaks
-  for (let i = 0; i < 44; i++) {
-    const w = 2 + Math.random() * 4;
-    ctx.fillStyle = `rgba(150,142,124,${0.03 + Math.random() * 0.05})`;
-    ctx.fillRect(Math.random() * 256, Math.random() * 100, w, 80 + Math.random() * 156);
+  // Rain streaks: dark soot washes running down from the top
+  for (let i = 0; i < 90; i++) {
+    const w = 2 + Math.random() * 6;
+    ctx.fillStyle = `rgba(122,112,92,${0.05 + Math.random() * 0.09})`;
+    ctx.fillRect(Math.random() * 512, Math.random() * 200, w, 120 + Math.random() * 300);
   }
-  for (let i = 0; i < 1200; i++) {
-    ctx.fillStyle = `rgba(120,112,96,${Math.random() * 0.10})`;
-    ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.4, 1.4);
+  // Patchy repaint: brighter freshly-whitewashed blotches over older grime
+  for (let i = 0; i < 26; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512, r = 30 + Math.random() * 70;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(228,220,198,${0.12 + Math.random() * 0.14})`);
+    g.addColorStop(1, 'rgba(228,220,198,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 2600; i++) {
+    ctx.fillStyle = `rgba(110,100,82,${Math.random() * 0.13})`;
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1.6);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -351,8 +362,8 @@ function makeStoneTexture() {
   for (let y = 0; y < N; y++) {
     const off = (y % 2) * S * 0.5;
     for (let i = -1; i < N + 1; i++) {
-      const v = 198 + Math.random() * 22;
-      ctx.fillStyle = `rgb(${v},${v - 8},${v - 24})`;
+      const v = 158 + Math.random() * 30;
+      ctx.fillStyle = `rgb(${v},${v - 10},${v - 28})`;
       ctx.fillRect(i * S + off + 1.5, y * S + 1.5, S - 3, S - 3);
     }
   }
@@ -1182,7 +1193,7 @@ export function buildCity(scene) {
   {
     const plasterTex = makePlasterTexture();
     plasterTex.repeat.set(3, 1.5);
-    const whitewash = new THREE.MeshStandardMaterial({ color: 0xffffff, map: plasterTex, roughness: 0.95 });
+    const whitewash = new THREE.MeshStandardMaterial({ color: 0xe8e2d2, map: plasterTex, roughness: 0.95 });
     const stoneTex = makeStoneTexture();
     const stone = new THREE.MeshStandardMaterial({ color: 0xffffff, map: stoneTex, roughness: 0.95 });
     const gold = new THREE.MeshStandardMaterial({ color: 0xd4a017, roughness: 0.35, metalness: 0.6 });

@@ -16,9 +16,10 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null },
-    saturation: { value: 1.12 },
-    warmth: { value: 1.0 },
-    vignette: { value: 0.35 },
+    saturation: { value: 1.16 },
+    warmth: { value: 1.15 },
+    contrast: { value: 1.07 },
+    vignette: { value: 0.38 },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -30,15 +31,19 @@ const GradeShader = {
     uniform sampler2D tDiffuse;
     uniform float saturation;
     uniform float warmth;
+    uniform float contrast;
     uniform float vignette;
     varying vec2 vUv;
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
       float g = dot(c.rgb, vec3(0.299, 0.587, 0.114));
       c.rgb = mix(vec3(g), c.rgb, saturation);
+      // Contrast S-curve around mid grey: flat light kills the read of mass,
+      // this restores shadow depth without clipping the warm highs.
+      c.rgb = (c.rgb - 0.18) * contrast + 0.18;
       float l = clamp(g, 0.0, 1.0);
-      c.rgb += vec3(0.04, 0.012, -0.03) * l * warmth;         // warm highs
-      c.rgb += vec3(-0.012, -0.006, 0.02) * (1.0 - l) * warmth; // cool lows
+      c.rgb += vec3(0.05, 0.014, -0.035) * l * warmth;         // warm highs
+      c.rgb += vec3(-0.016, -0.008, 0.028) * (1.0 - l) * warmth; // cool lows
       vec2 d = vUv - 0.5;
       c.rgb *= 1.0 - vignette * dot(d, d);
       gl_FragColor = c;
