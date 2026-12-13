@@ -395,6 +395,7 @@ swarm.onSwarm = (count) => {
 
 // ---------- Missions ----------
 const missions = new Missions(scene);
+missions.camera = camera; // for arrow proximity scaling
 const elMission = {
   panel: document.getElementById('mission'),
   text: document.getElementById('missionText'),

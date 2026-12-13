@@ -152,11 +152,17 @@ export class Missions {
     }
 
     const t = this.state === 'toPickup' ? this.pickupPos : this.dropPos;
-    // Arrow: hover above player, point at target
+    // Arrow: hover above player, point at target. Shrinks when the chase
+    // camera swings close to it — near the lens it filled the frame as a
+    // giant yellow chevron.
     if (t) {
       this.arrow.position.set(playerPos.x, 4.6 + Math.sin(time * 4) * 0.15, playerPos.z);
       const ang = Math.atan2(t.x - playerPos.x, t.z - playerPos.z);
       this.arrow.rotation.y = ang;
+      if (this.camera) {
+        const d = this.arrow.position.distanceTo(this.camera.position);
+        this.arrow.scale.setScalar(0.9 * THREE.MathUtils.clamp((d - 3) / 5, 0.15, 1));
+      }
     }
 
     const reached = t && Math.hypot(t.x - playerPos.x, t.z - playerPos.z) < 3.2;

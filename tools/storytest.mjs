@@ -26,6 +26,11 @@ for (let step = 0; step < 150; step++) {
   });
   if (st.state === 'done') break;
   if (step % 5 === 0) console.log(`step ${step}: idx=${st.idx} state=${st.state}`);
+  // Headless slow-mo stretches the 5.5s dialog timer into ~30s wall time —
+  // skip straight to the objective instead.
+  if (st.state === 'dialog') {
+    await page.evaluate(() => { window.__game.story._dialogTimer = 0.01; });
+  }
   await page.evaluate((s) => {
     const g = window.__game;
     const f = g.focus();
