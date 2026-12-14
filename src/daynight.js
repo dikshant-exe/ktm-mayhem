@@ -3,7 +3,9 @@ import * as THREE from 'three';
 const SKY_DAY = new THREE.Color(0x6fb2e3);
 const SKY_NIGHT = new THREE.Color(0x111a38);
 const SKY_SUNSET = new THREE.Color(0xd97742);
-const FOG_DUST = new THREE.Color(0xcfc3a6);
+// Haze tint: only slightly warmer than the sky. A strongly tan fog left
+// distant blocks reading as dark pasted slabs against the paler sky.
+const FOG_DUST = new THREE.Color(0xcdd3d6);
 const FOG_NIGHT = new THREE.Color(0x131d3e);
 const GROUND_NIGHT = new THREE.Color(0x3a4457);
 
@@ -70,9 +72,9 @@ export class DayNight {
     c.lerp(SKY_SUNSET, sunsetAmt * daylight);
     this.sky.copy(c);
     if (this.fog) {
-      // Valley haze is warm dust, not sky-blue — Kathmandu's haze sits tan
-      // over the rooftops and only goes blue with altitude.
-      this.fog.color.copy(c).lerp(FOG_DUST, 0.42 * (1 - this._night)).lerp(FOG_NIGHT, this._night * 0.4);
+      // Valley haze: a touch warmer than the sky, so rooftops melt into the
+      // horizon instead of standing out as gray slabs.
+      this.fog.color.copy(c).lerp(FOG_DUST, 0.45 * (1 - this._night)).lerp(FOG_NIGHT, this._night * 0.4);
     }
 
     // Windows glow at night — unless the power is out

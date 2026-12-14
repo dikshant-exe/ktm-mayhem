@@ -51,13 +51,13 @@ function marker(color) {
   g.add(ring);
   if (!beamAlpha) beamAlpha = beamAlphaTexture();
   const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.8, 1.05, 5.2, 16, 1, true),
+    new THREE.CylinderGeometry(0.45, 0.6, 3.8, 12, 1, true),
     new THREE.MeshBasicMaterial({
       color, transparent: true, opacity: 0.18, alphaMap: beamAlpha,
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false,
     })
   );
-  beam.position.y = 2.8;
+  beam.position.y = 2.0;
   g.add(beam);
   const icon = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.32),
@@ -258,7 +258,7 @@ export class Story {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = this._time * 2.2;
       m.userData.icon.position.y = 1.9 + Math.sin(this._time * 3) * 0.25;
-      m.userData.beam.material.opacity = 0.4 * THREE.MathUtils.clamp((m.position.distanceTo(pos) - 9) / 26, 0.12, 1);
+      m.userData.beam.material.opacity = 0.28 * THREE.MathUtils.clamp((m.position.distanceTo(pos) - 9) / 26, 0.1, 1);
     }
 
     if (this.state === 'to-giver') {

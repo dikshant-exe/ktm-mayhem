@@ -620,6 +620,7 @@ police.onRoadblockHit = () => {
 // ---------- Main loop ----------
 const clock = new THREE.Clock();
 const _tmp = new THREE.Vector3();
+const _tmpColor = new THREE.Color();
 const _rainSky = new THREE.Color(0x5d6e80);
 
 let minimapTick = 0;
@@ -844,8 +845,12 @@ function step(dt) {
     // Shadow camera + sky follow the focus
     sun.position.set(f.pos.x + dayNight.sunOffset.x, dayNight.sunOffset.y, f.pos.z + dayNight.sunOffset.z);
     sun.target.position.set(f.pos.x, 0, f.pos.z);
-    sky.update(camera, scene.background, dayNight.nightFactor);
-    sky.sunDisc.position.copy(camera.position).addScaledVector(dayNight.sunOffset.clone().normalize(), 395);
+    const sunDirN = dayNight.sunOffset.clone().normalize();
+    sky.update(camera, scene.background, dayNight.nightFactor, sunDirN);
+    // Clouds warm up as the sun drops; dome scatter tracks the same glow
+    const sunWarm = 1 - THREE.MathUtils.clamp(dayNight.sunHeight * 1.8, 0, 1);
+    sky.setSunTint(_tmpColor.setRGB(1, 1 - sunWarm * 0.25, 1 - sunWarm * 0.45), dayNight.sunHeight > 0 ? 1 : 0);
+    sky.sunDisc.position.copy(camera.position).addScaledVector(sunDirN, 395);
     sky.sunDisc.material.opacity = THREE.MathUtils.clamp(dayNight.sunHeight * 4 + 0.15, 0, 1) * (1 - monsoon.rain * 0.9);
     // Moon rides opposite the sun, fading in as night falls
     sky.moonDisc.position.copy(camera.position).addScaledVector(dayNight.sunOffset.clone().normalize(), -395);

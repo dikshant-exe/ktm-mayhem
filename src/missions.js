@@ -44,13 +44,13 @@ function buildMarker(color) {
   g.add(ring);
   if (!beamAlpha) beamAlpha = beamAlphaTexture();
   const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.8, 1.05, 5.2, 16, 1, true),
+    new THREE.CylinderGeometry(0.45, 0.6, 3.8, 12, 1, true),
     new THREE.MeshBasicMaterial({
       color, transparent: true, opacity: 0.2, alphaMap: beamAlpha,
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false,
     })
   );
-  beam.position.y = 2.8;
+  beam.position.y = 2.0;
   g.add(beam);
   // Spinning diamond reads as "gameplay marker" — a plain cube read as a
   // mystery box glued to the skyline.
@@ -130,7 +130,7 @@ export class Missions {
       // Beam is strong from afar (it's the wayfinding cue) but fades out up
       // close, where it would otherwise fill the screen like frosted glass
       const d = m.position.distanceTo(playerPos);
-      m.userData.beam.material.opacity = 0.5 * THREE.MathUtils.clamp((d - 9) / 26, 0.12, 1);
+      m.userData.beam.material.opacity = 0.32 * THREE.MathUtils.clamp((d - 9) / 26, 0.1, 1);
     }
     if (this.state === 'idle') {
       this.cooldown -= dt;

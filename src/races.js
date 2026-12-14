@@ -72,14 +72,14 @@ export class Races {
     ring.position.y = 0.3;
     this.cpMarker.add(ring);
     const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(CP_RADIUS * 0.45, CP_RADIUS * 0.55, 7, 16, 1, true),
+      new THREE.CylinderGeometry(CP_RADIUS * 0.3, CP_RADIUS * 0.4, 5, 12, 1, true),
       new THREE.MeshBasicMaterial({
         color: 0x69f0ae, transparent: true, opacity: 0.15,
         alphaMap: cpBeamAlpha(), blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide, depthWrite: false,
       })
     );
-    beam.position.y = 3.6;
+    beam.position.y = 2.6;
     this.cpMarker.add(beam);
     this.cpMarker.visible = false;
     scene.add(this.cpMarker);
@@ -160,8 +160,8 @@ export class Races {
       // Checkpoint beam fades out up close so it never fills the screen
       const cpBeam = this.cpMarker.children.find((c) => c.geometry?.type === 'CylinderGeometry');
       if (cpBeam) {
-        cpBeam.material.opacity = 0.3 * THREE.MathUtils.clamp(
-          (this._cpDist() - CP_RADIUS * 1.2) / 22, 0.1, 1);
+        cpBeam.material.opacity = 0.2 * THREE.MathUtils.clamp(
+          (this._cpDist() - CP_RADIUS * 1.2) / 22, 0.08, 1);
       }
       // Player checkpoint
       if (this._cpDist() < CP_RADIUS) {

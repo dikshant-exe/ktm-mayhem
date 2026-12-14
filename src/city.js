@@ -508,11 +508,51 @@ const signMatCache = new Map();
 const neonMatCache = new Map();
 // Prayer-flag cloth: one Lambert material per color, shared by the stupa
 // garlands and the street-span banners; all flag quads merge per color.
+// A grayscale weave/wear map multiplies the color — flat untextured quads
+// read as pasted confetti.
 const GARLAND_FLAG_COLORS = [0x35608f, 0xd9d5cb, 0xb93a3a, 0x3f8552, 0xc99e32];
+let flagClothTex = null;
+function getFlagClothTex() {
+  if (flagClothTex) return flagClothTex;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 48;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 64, 48);
+  // Vertical weave stripes
+  for (let x = 0; x < 64; x += 3) {
+    ctx.fillStyle = 'rgba(0,0,0,0.10)';
+    ctx.fillRect(x, 0, 1, 48);
+  }
+  // Horizontal wind-bleach streaks
+  for (let i = 0; i < 7; i++) {
+    ctx.fillStyle = `rgba(255,255,255,${0.12 + Math.random() * 0.15})`;
+    ctx.fillRect(0, Math.random() * 48, 64, 1.5 + Math.random() * 2.5);
+  }
+  // Dirt mottling
+  for (let i = 0; i < 26; i++) {
+    ctx.fillStyle = `rgba(60,50,40,${0.06 + Math.random() * 0.12})`;
+    const x = Math.random() * 64, y = Math.random() * 48;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 2 + Math.random() * 5, 1.5 + Math.random() * 3, Math.random() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Darker mounting seam at top, frayed fade at the bottom hem
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(0, 0, 64, 3);
+  const hem = ctx.createLinearGradient(0, 38, 0, 48);
+  hem.addColorStop(0, 'rgba(0,0,0,0)');
+  hem.addColorStop(1, 'rgba(0,0,0,0.35)');
+  ctx.fillStyle = hem;
+  ctx.fillRect(0, 38, 64, 10);
+  flagClothTex = new THREE.CanvasTexture(c);
+  flagClothTex.colorSpace = THREE.SRGBColorSpace;
+  return flagClothTex;
+}
 function flagMatFor(color) {
   let m = neonMatCache.get('flag' + color);
   if (!m) {
-    m = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, emissive: color, emissiveIntensity: 0.22 });
+    m = new THREE.MeshLambertMaterial({ color, map: getFlagClothTex(), side: THREE.DoubleSide, emissive: color, emissiveMap: getFlagClothTex(), emissiveIntensity: 0.22 });
     neonMatCache.set('flag' + color, m);
     noShadowMats.add(m);
   }
@@ -930,7 +970,7 @@ export function buildCity(scene) {
   {
     const potholeTex = makePotholeTexture();
     const geo = new THREE.PlaneGeometry(2.4, 1.8);
-    const mat = new THREE.MeshBasicMaterial({ map: potholeTex, transparent: true, depthWrite: false });
+    const mat = new THREE.MeshLambertMaterial({ map: potholeTex, transparent: true, depthWrite: false });
     const count = 60;
     const holes = new THREE.InstancedMesh(geo, mat, count);
     for (let i = 0; i < count; i++) {
@@ -950,8 +990,10 @@ export function buildCity(scene) {
   }
 
   // --- Center lane dashes (instanced) ---
+  // Lambert, not Basic: unlit chalk stayed full-bright inside shadowed
+  // streets and read as giant white paint smears on the dark asphalt.
   const dashGeo = new THREE.PlaneGeometry(0.28, 2.0);
-  const dashMat = new THREE.MeshBasicMaterial({ color: 0xe6e0cc });
+  const dashMat = new THREE.MeshLambertMaterial({ color: 0xcdc7b2 });
   const perRoad = Math.ceil(len / 5) + 2;
   const dashCount = roads.length * 2 * perRoad;
   const dashes = new THREE.InstancedMesh(dashGeo, dashMat, dashCount);
@@ -971,6 +1013,7 @@ export function buildCity(scene) {
     }
   }
   dashes.count = di;
+  dashes.receiveShadow = true;
   cityGroup.add(dashes);
 
   // --- Raised footpaths with curb ---
