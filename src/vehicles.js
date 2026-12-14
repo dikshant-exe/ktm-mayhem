@@ -140,6 +140,12 @@ function kenneyWheel(color = 'wheel-default') {
 export function buildScooterModel() {
   const group = new THREE.Group();
   const paint = paintMat(SCOOTER_COLORS[Math.floor(Math.random() * SCOOTER_COLORS.length)]);
+  // Second panel tone — everything in one colour fused into a single blob
+  // from 3m behind; classic scooters run a darker pressed-steel lower body.
+  const paintDark = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(paint.color).multiplyScalar(0.62),
+    roughness: paint.roughness,
+  });
   const dark = trimMat();
   const chrome = new THREE.MeshStandardMaterial({ color: 0xc9d0da, roughness: 0.25, metalness: 0.8 });
 
@@ -178,7 +184,7 @@ export function buildScooterModel() {
     [0.10, 0.40],                 // under-seat dip
     [0.06, 0.24],
     [-0.36, 0.24],
-  ], 0.24, paint);
+  ], 0.24, paintDark);
   group.add(rear);
 
   // Rear fender: painted arc hugging the tyre, exposed behind the body —
@@ -211,13 +217,14 @@ export function buildScooterModel() {
   rail.rotation.x = Math.PI / 2 - 0.35;
   group.add(rail);
 
-  // Floorboard: flat pressed deck joining body and leg shield.
+  // Floorboard: flat pressed deck joining body and leg shield (darker tone
+  // so shield / body / board read as three panels, not one mass).
   const floor = shell([
     [0.02, 0.24],
     [0.72, 0.30, 0.86, 0.52],     // kicks up into the shield
     [0.44, 0.38],
     [0.06, 0.38],
-  ], 0.40, paint);
+  ], 0.40, paintDark);
   group.add(floor);
 
   // Front leg shield: S-curve slab sweeping up to the handlebar base.
@@ -229,6 +236,19 @@ export function buildScooterModel() {
     [0.52, 0.98, 0.56, 0.72],     // inner curve
   ], 0.30, paint);
   group.add(shield);
+
+  // Handlebar cape: swept panel bridging shield top -> steering column so
+  // the bar doesn't hover disconnected when seen from behind/above.
+  const cape = shell([
+    [0.50, 1.24],
+    [0.72, 1.30, 0.74, 1.38],
+    [0.66, 1.46, 0.56, 1.48],
+    [0.30, 1.42, 0.22, 1.34],
+    [0.24, 1.20],
+    [0.42, 1.14],
+  ], 0.22, paintDark);
+  cape.position.set(0, 0, 0.06);
+  group.add(cape);
 
   // Seat: proper scooter saddle — dished flat top, rounded nose and tail —
   // not a scaled capsule (which read as a pool noodle).
@@ -265,9 +285,9 @@ export function buildScooterModel() {
     stalk.position.set(sx * 1.05, 0.42, -0.02);
     stalk.rotation.z = sx > 0 ? -0.35 : 0.35;
     steerCol.add(stalk);
-    const mirror = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), dark);
-    mirror.scale.set(1.5, 0.9, 0.5);
-    mirror.position.set(sx * 1.22, 0.52, -0.03);
+    const mirror = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), dark);
+    mirror.scale.set(1.35, 0.8, 0.45);
+    mirror.position.set(sx * 1.18, 0.5, -0.03);
     steerCol.add(mirror);
   }
   const lampRing = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.12, 14), paint);

@@ -149,10 +149,11 @@ in Playwright shots (`shots/`), bugs hunted via live-scene probes:
   NAPPING COW lying on its side (tan face + udder at glancing angle) — not a
   bug. Live probes: tools/probe_bisect.mjs, probe_dashmat.mjs, probe_which.mjs.
 - Verdict after this pass: day plaza, street canyons, dusk and night all hold
-  up at 1280x720. Weak spots carried forward: player scooter still reads as a
-  rounded mass from 2m behind (composed body, needs real GLB or two-tone
-  part separation), shop sign textures blur past ~25m (256px), real-device
-  GPU profiling still pending.
+  up at 1280x720. Weak spots carried forward: scooter is two-tone now with a
+  handlebar cape + slim mirrors (reads fine at gameplay distance; still a
+  stylized composed body up close — a real CC0 scooter GLB would beat it),
+  shop sign textures blur past ~25m (256px), real-device GPU profiling
+  still pending.
 
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
