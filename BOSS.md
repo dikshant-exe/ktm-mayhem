@@ -125,6 +125,35 @@ Car stealing, police chases, explosions, story missions.
 - [x] Bug hunt re-run after all changes: 40s random input, no errors,
       no NaNs.
 
+## Phase 3 reopened (Dec 2026 session 2) — harsh-judgment pass
+The earlier "DONE" verdicts didn't survive a fresh look. Fixed, each verified
+in Playwright shots (`shots/`), bugs hunted via live-scene probes:
+- [x] Mountains rebuilt: 3 vertex rows, smoothed sun-side shading, ragged
+      rock-ribbed snowlines, per-ridge aerial haze fused to the LIVE horizon
+      colour (old 2-stop pastel cutouts ghosted against the sky).
+- [x] Sky dome: sun-scatter glow + horizon dust band in-shader; deeper blue.
+- [x] Clouds: lumpy cumulus clusters with flat lit bases (full-quad blobs
+      read as pasted rectangles); night opacity now dies back (was gray
+      smudges over a dark sky).
+- [x] THE "GIANT WHITE SMEARS" ON ROADS — solved with live raycast probes:
+      lane dashes + potholes were MeshBasicMaterial, glowing unlit chalk
+      through shadow. Now Lambert, receive shadows.
+- [x] Prayer flags: weave/wear cloth map (flat quads read as confetti).
+- [x] Marker/race/checkpoint beams slimmed + faded harder (was glowing pillars).
+- [x] Fog tint pulled toward sky tone — distant blocks were reading as dark
+      pasted slabs; matched the dome horizon tint to the same haze.
+- [x] Market tarps: desaturated to sun-bleached cloth, finer stripes, patchy
+      grime (pure primaries + wide bands read as circus plastic).
+- [x] Vehicle headlamps sit dark in daylight (glowing yellow cubes at noon).
+- "Flipped car at the plaza" that kept showing in runs turned out to be the
+  NAPPING COW lying on its side (tan face + udder at glancing angle) — not a
+  bug. Live probes: tools/probe_bisect.mjs, probe_dashmat.mjs, probe_which.mjs.
+- Verdict after this pass: day plaza, street canyons, dusk and night all hold
+  up at 1280x720. Weak spots carried forward: player scooter still reads as a
+  rounded mass from 2m behind (composed body, needs real GLB or two-tone
+  part separation), shop sign textures blur past ~25m (256px), real-device
+  GPU profiling still pending.
+
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
   redo weak work. Never mark done just because code exists.

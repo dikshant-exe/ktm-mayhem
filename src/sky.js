@@ -171,6 +171,7 @@ export class Sky {
       s.position.set(Math.cos(a) * Math.cos(elev) * r, Math.sin(elev) * r, Math.sin(a) * Math.cos(elev) * r);
       const cw = 60 + Math.random() * 60;
       s.scale.set(cw, cw * 0.5, 1);
+      s.userData.baseOpacity = mat.opacity;
       dome.add(s);
       this.clouds.push(s);
     }
@@ -342,7 +343,9 @@ export class Sky {
       r.mat.uniforms.hazeColor.value.copy(this.domeUniforms.horizonColor.value);
     }
     for (const c of this.clouds) {
-      c.material.color.setScalar(0.3 + day * 0.7);
+      // Clouds die back hard at night — bright gray smudges over a dark sky
+      c.material.color.setScalar(0.12 + day * 0.8);
+      c.material.opacity = c.userData.baseOpacity * (0.45 + day * 0.55);
       // Cloud bellies go warm at low sun — set externally via setSunTint
       if (this._cloudTint) c.material.color.multiply(this._cloudTint);
     }

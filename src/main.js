@@ -817,7 +817,8 @@ function step(dt) {
       const night = dayNight.nightFactor;
       for (const v of vehicles.vehicles) {
         if (v.tailMat) v.tailMat.emissiveIntensity = v.wrecked ? 0 : (v.braking ? 2.4 : 0.2 + night * 1.3);
-        if (v.headlight) v.headlight.emissiveIntensity = v.wrecked ? 0 : 0.4 + night * 1.8;
+        // Lamps sit dark in daylight — glowing yellow cubes at noon read toy
+        if (v.headlight) v.headlight.emissiveIntensity = v.wrecked ? 0 : 0.04 + night * 2.1;
       }
     }
     // Neon fades in at night; loadshedding browns it out. Past 1.0 the color

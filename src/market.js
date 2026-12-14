@@ -7,11 +7,14 @@ import { Assets } from './assets.js';
 // Striped canopies, crates of produce, idle vendors, and a string of
 // bulbs that glows after dark. Original names, procedural art only.
 
+// Canopy cloth: sun-bleached, dusty versions of classic market stripes.
+// Full-saturation primaries read as plastic toys; real tarps live in dust.
 const STALL_HUES = [
-  ['#e63946', '#f1faee'], // red / white
-  ['#2a9d8f', '#f4a261'], // teal / orange
-  ['#457b9d', '#e9c46a'], // blue / yellow
-  ['#8338ec', '#f1faee'], // purple / white
+  ['#b8443e', '#e8dfc8'], // faded red / cream
+  ['#3d8a7e', '#d9a05e'], // dusty teal / ochre
+  ['#4a6e92', '#dcc98a'], // slate blue / muted yellow
+  ['#7d5bb0', '#e2d8c2'], // weathered purple / cream
+  ['#a8643c', '#e6dcc4'], // terracotta / cream
 ];
 
 const GOODS = [
@@ -30,21 +33,29 @@ function makeStripeTexture(a, b) {
   const ctx = c.getContext('2d');
   ctx.fillStyle = b;
   ctx.fillRect(0, 0, 64, 64);
+  // Finer stripes: broad candy bands read as circus tents; ~7cm cloth bands
+  // read as tarpaulin.
   ctx.fillStyle = a;
-  for (let i = -64; i < 128; i += 16) {
+  for (let i = -64; i < 128; i += 11) {
     ctx.beginPath();
     ctx.moveTo(i, 0);
-    ctx.lineTo(i + 8, 0);
-    ctx.lineTo(i + 8 + 64, 64);
+    ctx.lineTo(i + 5.5, 0);
+    ctx.lineTo(i + 5.5 + 64, 64);
     ctx.lineTo(i + 64, 64);
     ctx.closePath();
     ctx.fill();
   }
-  // Cloth grime so it doesn't read as plastic
-  for (let i = 0; i < 120; i++) {
-    ctx.fillStyle = `rgba(40,30,20,${Math.random() * 0.08})`;
-    ctx.fillRect(Math.random() * 64, Math.random() * 64, 3, 3);
+  // Cloth grime: heavier, patchier — sun-bleached dusty tarp, not PVC
+  for (let i = 0; i < 130; i++) {
+    ctx.fillStyle = `rgba(58,46,30,${0.04 + Math.random() * 0.1})`;
+    const x = Math.random() * 64, y = Math.random() * 64;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 2 + Math.random() * 5, 1.5 + Math.random() * 4, Math.random() * 3, 0, Math.PI * 2);
+    ctx.fill();
   }
+  // Sun-bleach wash across the whole cloth
+  ctx.fillStyle = 'rgba(232,220,190,0.10)';
+  ctx.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(2, 1);
