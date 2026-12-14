@@ -14,7 +14,20 @@ import { Assets } from './assets.js';
 
 export const LANE = 2.6;
 
-const CAR_COLORS = [0xe63946, 0x457b9d, 0xf1c40f, 0x2a9d8f, 0xe76f51, 0x8338ec, 0xffffff, 0x588157];
+// Nepal street fleet: sun-faded, dusty paint. Whites and silvers dominate
+// real traffic; the Kenney catalogue colours (bright green/teal/purple) read
+// as toys under this sun. Weighted by repetition.
+const CAR_COLORS = [
+  0xd9d6cd, 0xd9d6cd, 0xd9d6cd, // dusty white
+  0xc3c6ca, 0xc3c6ca,           // silver
+  0x99392e,                     // dusty red
+  0x3c5a74, 0x3c5a74,           // steel blue
+  0x31363b,                     // black
+  0x8e9399,                     // grey
+  0x6e7566,                     // olive
+  0xb3a071,                     // faded gold
+  0x516b5e,                     // faded green
+];
 const TEMPO_COLORS = [0x0f4c81, 0x9c6644, 0x606c38];
 // Real-world bike paints — saturated toy hues read as plastic under sun
 const SCOOTER_COLORS = [0xff6b35, 0xb3202a, 0x1d2126, 0xe8e3d5, 0x3d5a77, 0x7d8288];
@@ -64,8 +77,11 @@ function addVehicleLights(g) {
   const zRear = min.z - 0.02 / s;
   const zFront = min.z + size.z + 0.02 / s;
   const y = min.y + size.y * 0.42;
-  const tailMat = mat(0x5a1010, 0xff2a2a, 0.15);
-  const headMat = mat(0xfff3b0, 0xffc94d, 0.2);
+  // Lamp slabs: base colour is dark glass — the emissive channel (driven
+  // per-frame from the day/night factor) does all the glowing. Pale lit
+  // slabs read as glowing toys at noon.
+  const tailMat = mat(0x301416, 0xff2a2a, 0.15);
+  const headMat = mat(0x2e3236, 0xffc94d, 0.2);
   const w = size.x * 0.12, h = size.y * 0.1;
   for (const sx of [min.x + size.x * 0.28, min.x + size.x * 0.72]) {
     const t = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), tailMat);
@@ -294,7 +310,7 @@ export function buildScooterModel() {
   lampRing.rotation.x = Math.PI / 2 - 0.35;
   lampRing.position.set(0, 0.14, 0.26);
   steerCol.add(lampRing);
-  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), mat(0xfff3b0, 0xffc94d, 0.4));
+  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), mat(0x2e3236, 0xffc94d, 0.4));
   headlight.scale.set(1, 1, 0.55);
   headlight.position.set(0, 0.14, 0.30);
   steerCol.add(headlight);
@@ -427,7 +443,8 @@ const DRIVER_FADE = 55 * 55;
 
 export function buildCarModel() {
   const name = CAR_MODELS[Math.floor(Math.random() * CAR_MODELS.length)];
-  const built = Assets.cloneCar(name, 4.4);
+  const paint = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+  const built = Assets.cloneCar(name, 4.4, paint);
   const g = built.scene;
   const { wheels, steer } = collectWheels(g);
   const lights = addVehicleLights(g);
@@ -440,7 +457,11 @@ export function buildCarModel() {
 
 export function buildMicroModel() {
   const name = MICRO_MODELS[Math.floor(Math.random() * MICRO_MODELS.length)];
-  const built = Assets.cloneCar(name, 5.8);
+  // Ambulances stay white, garbage trucks olive; rest joins the dusty fleet.
+  const paint = name === 'ambulance' ? 0xe8e6e0
+    : name === 'garbage-truck' ? 0x516b5e
+    : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+  const built = Assets.cloneCar(name, 5.8, paint);
   const g = built.scene;
   const { wheels, steer } = collectWheels(g);
   const lights = addVehicleLights(g);
@@ -514,7 +535,7 @@ export function buildTempoModel() {
   tail.position.set(0, 0.85, -1.48);
   g.add(tail);
 
-  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), mat(0xfff3b0, 0xffc94d, 0.4));
+  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), mat(0x2e3236, 0xffc94d, 0.4));
   headlight.scale.set(1, 1, 0.55);
   headlight.position.set(0, 0.62, 1.52);
   g.add(headlight);

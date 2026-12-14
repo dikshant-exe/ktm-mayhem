@@ -185,6 +185,13 @@ export const Assets = {
       this.wheels[f] = normalize(gltf.scene, { targetHeight: 0.62 });
     }
 
+    // Street-fleet repaint prep: the Car Kit bakes every part colour into one
+    // shared 512px swatch texture — the toy paint job lives in those swatches.
+    // Classify each model's UV cells (body paint vs cream window band) once,
+    // then paintCar() bakes per-colour repainted textures (cached) so traffic
+    // wears dusty street paint instead of catalogue colours.
+    await this._classifyCars();
+
     for (const [f, gltf] of await loadAll(ANIMAL_FILES, PATHS.cow)) {
       const template = normalize(gltf.scene, { targetLength: f === 'Cow' ? 2.2 : 0.85 });
       const rig = new Rig(template);
@@ -280,8 +287,9 @@ export const Assets = {
 
   // Kenney car by name, returned facing +Z with feet on the ground and
   // per-instance materials. Wheels (nodes named wheel-*) get spun by the
-  // vehicle physics; front wheels also steer.
-  cloneCar(name, targetLength) {
+  // vehicle physics; front wheels also steer. `paint` (0xRRGGBB) resprays
+  // the baked toy colour with a dusty street paint job.
+  cloneCar(name, targetLength, paint = null) {
     const t = this.cars[name];
     if (!t) return null;
     const scene = deepClone(t);
@@ -296,6 +304,7 @@ export const Assets = {
       scene.position.x -= (box2.min.x + box2.max.x) / 2;
       scene.position.z -= (box2.min.z + box2.max.z) / 2;
     }
+    if (paint != null) this.paintCar(scene, name, paint);
     const wheels = [];
     let body = null;
     scene.traverse((o) => {
@@ -305,12 +314,249 @@ export const Assets = {
     return { scene, wheels, body };
   },
 
+  // ---- Car colormap classification & repaint (see init) ----
+
+  // UV-area histogram over a template's body meshes: cell 'cx,cy' -> tris.
+  // skipNamedWheel excludes wheel-* meshes (car templates); the standalone
+  // wheel GLBs themselves are named wheel-* too, so they pass false.
+  _carCellHist(t, skipNamedWheel = true) {
+    const cells = {};
+    t.traverse((o) => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.uv) return;
+      if (skipNamedWheel && o.name && o.name.startsWith('wheel-')) return;
+      const uv = o.geometry.attributes.uv;
+      const idx = o.geometry.index;
+      const tris = idx ? idx.count / 3 : uv.count / 3;
+      for (let f = 0; f < tris; f++) {
+        const a = idx ? idx.getX(f * 3) : f * 3;
+        const b = idx ? idx.getX(f * 3 + 1) : f * 3 + 1;
+        const c = idx ? idx.getX(f * 3 + 2) : f * 3 + 2;
+        const u = (uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3;
+        const v = (uv.getY(a) + uv.getY(b) + uv.getY(c)) / 3;
+        const key = Math.min(15, Math.max(0, Math.floor(u * 16))) + ',' +
+                   Math.min(15, Math.max(0, Math.floor(v * 16)));
+        cells[key] = (cells[key] || 0) + 1;
+      }
+    });
+    return cells;
+  },
+
+  // Pull the shared colormap into a pixel buffer and classify every model.
+  async _classifyCars() {
+    // find one material map among the cars to source the texture image
+    let srcTex = null;
+    for (const t of Object.values(this.cars)) {
+      t.traverse((o) => {
+        if (!srcTex && o.isMesh && o.material && o.material.map) srcTex = o.material.map;
+      });
+      if (srcTex) break;
+    }
+    if (!srcTex || !srcTex.image || !srcTex.image.width) return;
+    const img = srcTex.image;
+    const cv = document.createElement('canvas');
+    cv.width = img.width; cv.height = img.height;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    this._carMap = { canvas: cv, ctx, px: ctx.getImageData(0, 0, cv.width, cv.height), tex: srcTex };
+
+    // RGB -> HSL hue (0..360) and helpers
+    const hueOf = (r, g, b) => {
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      if (mx === mn) return -1;
+      let h;
+      if (mx === r) h = ((g - b) / (mx - mn)) % 6;
+      else if (mx === g) h = (b - r) / (mx - mn) + 2;
+      else h = (r - g) / (mx - mn) + 4;
+      return ((h * 60) + 360) % 360;
+    };
+    const cellColor = (cx, cy) => {
+      const cs = cv.width / 16;
+      // GLTF textures are flipY: canvas row 0 is v=1, so sample the flipped row
+      const x0 = Math.floor(cx * cs + cs * 0.4), y0 = Math.floor((15 - cy) * cs + cs * 0.4);
+      let r = 0, g = 0, b = 0, n = 0;
+      const span = Math.floor(cs * 0.2);
+      for (let y = y0; y < y0 + span; y++) {
+        for (let x = x0; x < x0 + span; x++) {
+          const i = (y * cv.width + x) * 4;
+          r += this._carMap.px.data[i]; g += this._carMap.px.data[i + 1]; b += this._carMap.px.data[i + 2]; n++;
+        }
+      }
+      return [r / n, g / n, b / n];
+    };
+
+    this.carSkins = {};
+    for (const [name, t] of Object.entries(this.cars)) {
+      const hist = this._carCellHist(t);
+      const entries = Object.entries(hist).sort((a, b) => b[1] - a[1]);
+      if (!entries.length) continue;
+      const [pk, pArea] = entries[0];
+      const [pcx, pcy] = pk.split(',').map(Number);
+      // Paint = the whole swatch column: Kenney splits one paint swatch
+      // across several rows (light/dark gradient bands), so every body cell
+      // in the dominant column within ±2 rows belongs to the paint job —
+      // missing a low-area one leaves toy livery stripes on the body.
+      const paint = [pk];
+      for (const [k, area] of entries.slice(1)) {
+        const [cx, cy] = k.split(',').map(Number);
+        if (cx !== pcx || Math.abs(cy - pcy) > 2) continue;
+        if (area < 8) continue;
+        paint.push(k);
+      }
+      // Glass = cream/tan cells (Kenney bakes windows as pale cream) with
+      // meaningful area, excluding the paint column.
+      const glass = [];
+      for (const [k, area] of entries) {
+        if (paint.includes(k)) continue;
+        const [cx, cy] = k.split(',').map(Number);
+        if (cx === pcx) continue;
+        const [r, g, b] = cellColor(cx, cy);
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        const sat = mx === 0 ? 0 : (mx - mn) / mx;
+        const hue = hueOf(r, g, b);
+        if (lum > 0.6 && sat < 0.5 && hue >= 10 && hue <= 60 && area >= 25) glass.push(k);
+      }
+      this.carSkins[name] = { paint, glass };
+    }
+
+    // Wheels: the Kenney hub cell is pale cream — white discs read as toy
+    // hubcaps. Classify cream cells per wheel file and repaint them dark.
+    this.wheelSkins = {};
+    for (const [name, t] of Object.entries(this.wheels)) {
+      const hist = this._carCellHist(t, false);
+      const cream = [];
+      for (const [k, area] of Object.entries(hist)) {
+        if (area < 8) continue;
+        const [cx, cy] = k.split(',').map(Number);
+        const [r, g, b] = cellColor(cx, cy);
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        const sat = mx === 0 ? 0 : (mx - mn) / mx;
+        const hue = hueOf(r, g, b);
+        if (lum > 0.6 && sat < 0.5 && hue >= 10 && hue <= 60) cream.push(k);
+      }
+      if (cream.length) this.wheelSkins[name] = cream;
+    }
+  },
+
+  // Build (or fetch from cache) a repainted colormap texture: paint cells
+  // resprayed with `hex` (preserving the swatch's shading gradient), glass
+  // cells darkened to smoked glass, everything else gently desaturated.
+  // `forceGlass` cells are repainted to `hex` regardless of carSkins (used
+  // for the wheel-hub repaint).
+  _paintedCarTex(name, hex, forceGlass = null) {
+    const key = name + ':' + hex.toString(16);
+    if (!this._skinCache) this._skinCache = new Map();
+    const hit = this._skinCache.get(key);
+    if (hit) return hit;
+    if (this._skinCache.size > 140) this._skinCache.clear();
+    const skin = this.carSkins[name] || { paint: [], glass: [] };
+    const glass = forceGlass || skin.glass;
+    const src = this._carMap;
+    const pr = (hex >> 16) & 255, pg = (hex >> 8) & 255, pb = hex & 255;
+    const glassColor = forceGlass ? [pr, pg, pb] : [0x30, 0x39, 0x45];
+
+    // process at native 512 then downscale to a 256 texture (flat colours
+    // survive the downscale; 4x less VRAM per cached combo)
+    const out = document.createElement('canvas');
+    out.width = src.canvas.width; out.height = src.canvas.height;
+    const octx = out.getContext('2d');
+    const data = new ImageData(new Uint8ClampedArray(src.px.data), src.px.width, src.px.height);
+    const d = data.data;
+    const W = src.px.width, cs = W / 16;
+    const paintSet = new Set(skin.paint), glassSet = new Set(glass);
+    // mean luminance of each target cell (for gradient-preserving rescale)
+    const cellMeanLum = (cx, cy) => {
+      const x0 = Math.floor(cx * cs), y0 = Math.floor((15 - cy) * cs);
+      let s = 0, n = 0;
+      for (let y = y0; y < y0 + cs; y++) for (let x = x0; x < x0 + cs; x++) {
+        const i = (y * W + x) * 4;
+        s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++;
+      }
+      return s / n;
+    };
+    const targets = new Map(); // cell -> [r,g,b]
+    for (const k of paintSet) {
+      const [cx, cy] = k.split(',').map(Number);
+      targets.set(k, [pr, pg, pb]);
+    }
+    for (const k of glassSet) targets.set(k, glassColor);
+    const lumScale = new Map();
+    for (const k of targets.keys()) {
+      const [cx, cy] = k.split(',').map(Number);
+      lumScale.set(k, cellMeanLum(cx, cy));
+    }
+    const inv255 = 1 / 255;
+    for (let y = 0; y < src.px.height; y++) {
+      const vy = 15 - Math.min(15, Math.floor(y / cs)); // flipped v-row
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        const k = Math.min(15, Math.floor(x / cs)) + ',' + vy;
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        let r, g, b;
+        if (targets.has(k)) {
+          const [tr, tg, tb] = targets.get(k);
+          const f = lum / Math.max(1, lumScale.get(k));
+          r = tr * f; g = tg * f; b = tb * f;
+        } else {
+          // gentle global desaturation toward luma — knocks the catalogue
+          // sheen off hubcaps, lights and trim that stay original
+          r = d[i] + (lum - d[i]) * 0.18;
+          g = d[i + 1] + (lum - d[i + 1]) * 0.18;
+          b = d[i + 2] + (lum - d[i + 2]) * 0.18;
+        }
+        d[i] = r; d[i + 1] = g; d[i + 2] = b;
+      }
+    }
+    octx.putImageData(data, 0, 0);
+    const small = document.createElement('canvas');
+    small.width = 256; small.height = 256;
+    const sctx = small.getContext('2d');
+    sctx.imageSmoothingEnabled = true;
+    sctx.drawImage(out, 0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(small);
+    tex.colorSpace = src.tex.colorSpace;
+    tex.flipY = src.tex.flipY;
+    tex.wrapS = src.tex.wrapS;
+    tex.wrapT = src.tex.wrapT;
+    tex.anisotropy = 4;
+    tex.name = 'carSkin_' + key;
+    this._skinCache.set(key, tex);
+    return tex;
+  },
+
+  // Respray a cloned car scene: swap body materials' colormap for the
+  // repainted one. Wheels keep their original texture (tires stay rubber).
+  paintCar(scene, name, hex) {
+    if (!this._carMap || !this.carSkins) return;
+    const tex = this._paintedCarTex(name, hex);
+    scene.traverse((o) => {
+      if (!o.isMesh || !o.material || !o.material.map) return;
+      if (o.name && o.name.startsWith('wheel-')) return;
+      o.material.map = tex;
+      o.material.needsUpdate = true;
+    });
+  },
+
+
   carNames() { return Object.keys(this.cars); },
 
+  // Wheel clone with the pale cream hub repainted dark metal (cached
+  // texture per wheel file — every wheel shares it).
   cloneWheel(name = 'wheel-default') {
     const t = this.wheels[name];
     if (!t) return null;
-    return deepClone(t);
+    const clone = deepClone(t);
+    const cream = this.wheelSkins && this.wheelSkins[name];
+    if (cream && cream.length && this._carMap) {
+      const tex = this._paintedCarTex('__wheel_' + name, 0x565b61, cream);
+      clone.traverse((o) => {
+        if (!o.isMesh || !o.material || !o.material.map) return;
+        o.material.map = tex;
+        o.material.needsUpdate = true;
+      });
+    }
+    return clone;
   },
 
   // City kit module, shared materials (static, cheap).
