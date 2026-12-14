@@ -157,6 +157,40 @@ in Playwright shots (`shots/`), bugs hunted via live-scene probes:
   shop sign textures blur past ~25m (256px), real-device GPU profiling
   still pending.
 
+## Phase 3 reopened (Dec 2026 session 3) — mountains, clouds, street bug
+- [x] MOUNTAINS rebuilt a third time, structurally this time: the old 3-row
+      triangle strips with baked per-column vertex colours could never stop
+      reading as paper cutouts (dusk silhouettes were flat faceted folds).
+      Now each ridge is a plain open cylinder and the fragment shader
+      computes a domain-warped ridged-multifractal profile ANALYTICALLY per
+      pixel: anti-aliased silhouette edge, sun-flank lighting from the LIVE
+      sun azimuth, slope-based rock exposure, vertical azimuthal gullies,
+      dithered ragged snowline, couloir ribs, haze fused to the horizon.
+      Verified: evening massif reads as a real layered range; day ring is a
+      soft hazy range (Kathmandu haze), no facets anywhere.
+- [x] CLOUDS moved from alpha sprites into the dome fragment shader (fbm on
+      a plane projection) — sprite quad bounds kept ghosting at dusk. Also
+      dithered the dome gradient to kill 8-bit banding; monsoon now raises
+      cloud coverage. No rectangles in any sky shot.
+- [x] Street bug found while re-shooting: the generic-block ground-floor
+      shutter band offset used the along-row length (w/2) instead of the
+      depth (d/2), so wide houses launched their shutters up to 4.5m off the
+      facade — free-standing louvered walls down the footpath and road.
+      Fixed (city.js); shutters now hug facades.
+- [x] Gates re-run after all changes: 40s bug hunt clean (no errors, no
+      NaNs), build passes, perf census fine (phone 1365 calls / 2.32M tris —
+      better than the pre-session 1526/2.39M; desktop 2663 / 4.77M).
+- Harness notes for future sessions: headless Playwright runs the game in
+  SLOW MOTION (dt clamped at 0.05s while real frames take ~0.3s), so a
+  6s drive reaches only ~1.5 game-seconds — 4-5 km/h on the speedo after a
+  standing start is normal, not a driving bug. Use window.__giveCar() to
+  jack deterministically (E only reaches 3.2m and races a moving AI car);
+  tools/skyshot.mjs + tools/speedprobe.mjs + tools/ringshot.mjs added.
+- Carried forward: roads in building shadow read dark navy (pre-existing;
+  candidate for an ambient/fill tune); day ring could carry a touch more
+  contrast; ground floors are still uniformly shuttered (variety pass:
+  open shopfronts / painted shutters / awnings) — next look-pass item.
+
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
   redo weak work. Never mark done just because code exists.

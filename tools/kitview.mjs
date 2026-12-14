@@ -46,5 +46,5 @@ page.on('console', m => console.log(m.text()));
 page.on('pageerror', e => console.log('ERR', e.message));
 await page.goto('http://localhost:4199/tools/kitview.html', { waitUntil: 'load' });
 await page.waitForFunction(() => document.title === 'done', { timeout: 15000 }).catch(() => {});
-await page.screenshot({ path: `shots/${out}.png` });
+try { await page.screenshot({ path: `shots/${out}.png` }); console.log('SHOT OK'); } catch (e) { console.log('SHOT FAIL', e.message); }
 await browser.close(); server.kill(); unlinkSync('tools/kitview.html'); process.exit(0);

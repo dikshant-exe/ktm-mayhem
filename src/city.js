@@ -1188,10 +1188,13 @@ export function buildCity(scene) {
             addBox(nm, x, ny, z + d / 2 + 0.06, w * 0.96, 0.22, 0.1);
             addBox(nm, x, ny, z - d / 2 - 0.06, w * 0.96, 0.22, 0.1);
           }
-          // Ground-floor shutter band + occasional sign facing the street
+          // Ground-floor shutter band + occasional sign facing the street.
+          // (was: offset took the along-row length instead of the depth, so
+          // wide houses launched their shutters up to 4.5m off the facade —
+          // free-standing louver walls down the middle of the footpath.)
           if (h > 5) {
-            addBox(shutterMat, towardX ? x : x + (towardSign ? 1 : -1) * (d / 2 + 0.08), 1.3,
-              towardX ? z + (towardSign ? 1 : -1) * (w / 2 + 0.08) : z,
+            addBox(shutterMat, towardX ? x : x + (towardSign ? 1 : -1) * (w / 2 + 0.08), 1.3,
+              towardX ? z + (towardSign ? 1 : -1) * (d / 2 + 0.08) : z,
               towardX ? w * 0.9 : 0.15, 2.6, towardX ? 0.15 : d * 0.9);
             if (rng() < 0.5) {
               const sMat = signMats[(i * 7 + j * 5 + Math.floor(rng() * SHOP_NAMES.length)) % signMats.length].mat;

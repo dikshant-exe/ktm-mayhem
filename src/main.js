@@ -847,7 +847,8 @@ function step(dt) {
     sun.position.set(f.pos.x + dayNight.sunOffset.x, dayNight.sunOffset.y, f.pos.z + dayNight.sunOffset.z);
     sun.target.position.set(f.pos.x, 0, f.pos.z);
     const sunDirN = dayNight.sunOffset.clone().normalize();
-    sky.update(camera, scene.background, dayNight.nightFactor, sunDirN);
+    sky.update(camera, scene.background, dayNight.nightFactor, sunDirN, clock.elapsedTime);
+    sky.domeUniforms.uCloudAmt.value = Math.min(1.5, 0.9 + monsoon.rain * 0.8);
     // Clouds warm up as the sun drops; dome scatter tracks the same glow
     const sunWarm = 1 - THREE.MathUtils.clamp(dayNight.sunHeight * 1.8, 0, 1);
     sky.setSunTint(_tmpColor.setRGB(1, 1 - sunWarm * 0.25, 1 - sunWarm * 0.45), dayNight.sunHeight > 0 ? 1 : 0);
