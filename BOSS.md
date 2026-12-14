@@ -106,7 +106,9 @@ Car stealing, police chases, explosions, story missions.
 - [x] Perf census corrected (tools/perf2.mjs, per-frame, iPhone-13 profile):
       phone 1515 draw calls / 2.25M tris per frame; desktop 3049 calls /
       4.75M tris incl. GTAO. The old "22M tris/frame" note was a 3-frame
-      renderer.info sum misread, not per-frame.
+      renderer.info sum misread, not per-frame. Re-checked after the Dec
+      2026 look pass: phone 1526 calls / 2.39M tris, desktop 2395 calls /
+      4.64M tris — no regression.
 - Known follow-ups: real-device GPU profiling still pending (headless census
   is a CPU-side proxy); sign textures are 256px so shop names blur past ~25m.
 
