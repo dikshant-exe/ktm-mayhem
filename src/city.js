@@ -425,26 +425,30 @@ const SHOP_NAMES = [
 ];
 
 export function makeSignTexture(name, color) {
+  // 512px: 256 was unreadable past ~25m — street-level names were mush.
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 64;
+  c.width = 512; c.height = 128;
   const ctx = c.getContext('2d');
   ctx.fillStyle = color;
-  ctx.fillRect(0, 0, 256, 64);
+  ctx.fillRect(0, 0, 512, 128);
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.fillRect(0, 0, 256, 6);
-  ctx.fillRect(0, 58, 256, 6);
-  ctx.font = 'bold 26px "Trebuchet MS", sans-serif';
+  ctx.fillRect(0, 0, 512, 12);
+  ctx.fillRect(0, 116, 512, 12);
+  ctx.font = 'bold 52px "Trebuchet MS", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   // Fit the name
-  let size = 26;
-  while (ctx.measureText(name).width > 236 && size > 12) {
-    size -= 2;
+  let size = 52;
+  while (ctx.measureText(name).width > 472 && size > 24) {
+    size -= 4;
     ctx.font = `bold ${size}px "Trebuchet MS", sans-serif`;
   }
   ctx.fillStyle = '#fff8e7';
-  ctx.fillText(name, 128, 33);
-  return new THREE.CanvasTexture(c);
+  ctx.fillText(name, 256, 66);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
 }
 
 function buildingMaterial(facade) {
