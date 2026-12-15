@@ -172,6 +172,186 @@ function makeShutterTexture() {
 }
 const shutterTex = makeShutterTexture();
 
+// Painted rolling shutters — Thamel shops close with them, so the palette is
+// muted teals/rusts/mustards under dust. The texture multiplies in, so the
+// paints are pre-brightened to land at ~0.3-0.45 final luminance.
+const SHUTTER_PAINTS = [0x7fb3aa, 0xb06a55, 0xc7a45c, 0x7ba06a, 0x7a92b5, 0x8f8578];
+const shutterPaintCache = new Map();
+function shutterMatFor(hex) {
+  if (!shutterPaintCache.has(hex)) {
+    const m = new THREE.MeshStandardMaterial({ map: shutterTex, color: hex, roughness: 0.85 });
+    shutterPaintCache.set(hex, m);
+  }
+  return shutterPaintCache.get(hex);
+}
+
+// Open-shopfront interiors: painted shelf scenes on the recessed back wall.
+// Kept on a constant warm emissive (not the night-dialled buildingMats) —
+// KTM shops light themselves on inverter batteries through loadshedding,
+// so they glow softly at night and read lit-but-shaded by day.
+function makeShopInteriorTexture(kind) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#2b241e';
+  ctx.fillRect(0, 0, 256, 256);
+  // Warm pool from the shop's tube light
+  const g = ctx.createRadialGradient(128, 84, 24, 128, 110, 200);
+  g.addColorStop(0, 'rgba(255,196,120,0.30)');
+  g.addColorStop(1, 'rgba(255,196,120,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  const pick = (arr) => arr[(Math.random() * arr.length) | 0];
+  if (kind === 0) {
+    // Kirana general store: three shelf rows of jars, boxes, sacks
+    const GOODS = ['#c94f3a', '#d9a441', '#4f8a5a', '#3f6fa8', '#b56a9a', '#d8d2c4', '#8a5a3a'];
+    for (let row = 0; row < 3; row++) {
+      const y = 52 + row * 66;
+      ctx.fillStyle = '#463627';
+      ctx.fillRect(6, y + 42, 244, 8);
+      let x = 14;
+      while (x < 232) {
+        const w = 10 + Math.random() * 18, h = 22 + Math.random() * 16;
+        ctx.fillStyle = pick(GOODS);
+        ctx.fillRect(x, y + 42 - h, w, h);
+        ctx.fillStyle = 'rgba(255,236,200,0.28)';
+        ctx.fillRect(x, y + 42 - h, w, 3);
+        x += w + 4 + Math.random() * 8;
+      }
+    }
+    ctx.fillStyle = '#4a3a2c';
+    ctx.fillRect(0, 226, 256, 30);
+  } else if (kind === 1) {
+    // Textile shop: hanging bolts of cloth
+    const CLOTH = ['#b93a3a', '#3f6fa8', '#4f8a5a', '#d9a441', '#e8e2d4', '#7a4a8a', '#c96a3a'];
+    for (let x = 6; x < 246;) {
+      const w = 18 + Math.random() * 12, top = 18 + Math.random() * 26, h = 140 + Math.random() * 62;
+      ctx.fillStyle = pick(CLOTH);
+      ctx.fillRect(x, top, w, h);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(x + w - 4, top, 4, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.fillRect(x + 2, top, 3, h);
+      x += w + 3;
+    }
+    ctx.fillStyle = '#4a3a2c';
+    ctx.fillRect(0, 214, 256, 42);
+  } else {
+    // Bhandar/hardware: stacked steel, brass and painted pots on two shelves.
+    // Kept high-contrast — a low-contrast interior reads as a blank wall
+    // from across the street (the whole point of an open shopfront dies).
+    const METAL = ['#c9cdd2', '#d9b06a', '#aab3bb', '#e0c88a', '#b56a4a', '#8ea8c0'];
+    for (let row = 0; row < 2; row++) {
+      const y = 96 + row * 92;
+      ctx.fillStyle = '#463627';
+      ctx.fillRect(6, y + 52, 244, 8);
+      let x = 16;
+      while (x < 228) {
+        const r = 12 + Math.random() * 14;
+        ctx.fillStyle = pick(METAL);
+        ctx.beginPath();
+        ctx.ellipse(x + r, y + 52 - r * 0.8, r, r * 0.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.42)';
+        ctx.beginPath();
+        ctx.ellipse(x + r, y + 52 - r * 0.8, r * 0.55, r * 0.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.beginPath();
+        ctx.ellipse(x + r - r * 0.3, y + 52 - r * 1.05, r * 0.3, r * 0.18, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+        x += r * 2 + 4;
+      }
+    }
+    ctx.fillStyle = '#4a3a2c';
+    ctx.fillRect(0, 226, 256, 30);
+  }
+  // Grime
+  for (let i = 0; i < 22; i++) {
+    ctx.fillStyle = `rgba(20,15,10,${0.05 + Math.random() * 0.10})`;
+    ctx.beginPath();
+    ctx.ellipse(Math.random() * 256, Math.random() * 256, 4 + Math.random() * 12, 3 + Math.random() * 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const shopInteriorMatCache = new Map();
+function shopInteriorMatFor(kind) {
+  if (!shopInteriorMatCache.has(kind)) {
+    const tex = makeShopInteriorTexture(kind);
+    shopInteriorMatCache.set(kind, new THREE.MeshStandardMaterial({
+      map: tex, emissive: 0xffc27a, emissiveMap: tex, emissiveIntensity: 0.8, roughness: 1,
+    }));
+  }
+  return shopInteriorMatCache.get(kind);
+}
+
+// Sagging cloth awnings over open shopfronts (striped canvas, dusty)
+const AWNING_COLORS = [
+  ['#cfc6b4', '#3e6f6a'], // cream / teal
+  ['#c9bfa8', '#9a4238'], // sand / rust red
+  ['#d8d0bc', '#a87f3a'], // bone / mustard
+  ['#b5ada0', '#4a6a4f'], // gray / green
+  ['#d8d0bc', '#546a8a'], // bone / faded blue
+];
+function makeAwningTexture(base, stripe) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 128, 64);
+  ctx.fillStyle = stripe;
+  for (let x = 0; x < 128; x += 32) ctx.fillRect(x, 0, 16, 64);
+  for (let x = 0; x < 128; x += 3) {
+    ctx.fillStyle = 'rgba(0,0,0,0.07)';
+    ctx.fillRect(x, 0, 1, 64);
+  }
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = `rgba(70,60,45,${0.08 + Math.random() * 0.14})`;
+    ctx.beginPath();
+    ctx.ellipse(Math.random() * 128, Math.random() * 64, 4 + Math.random() * 10, 2 + Math.random() * 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const awningMatCache = new Map();
+function awningMatFor(base, stripe) {
+  const key = base + '_' + stripe;
+  if (!awningMatCache.has(key)) {
+    awningMatCache.set(key, new THREE.MeshLambertMaterial({
+      map: makeAwningTexture(base, stripe), side: THREE.DoubleSide,
+    }));
+  }
+  return awningMatCache.get(key);
+}
+// Awning geometry: hinge edge at z=0 (local), cloth extends +Z outward and
+// droops — accelerating catenary sag plus scallops that grow toward the
+// front edge. Caller rotates it toward the street and lifts it to the hinge.
+function makeAwningGeo(w, out) {
+  const geo = new THREE.PlaneGeometry(w, out, Math.max(4, Math.round(w / 1.1)), 4);
+  // Tile the stripes: the canvas holds 4 stripe pairs per repeat, so each
+  // pair lands at ~40cm — real awning scale (an un-tiled 128px canvas on a
+  // 4m bay reads as giant candy stripes).
+  const uv = geo.attributes.uv;
+  const reps = Math.max(1, Math.round(w / 1.6));
+  for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * reps);
+  const pos = geo.attributes.position;
+  for (let k = 0; k < pos.count; k++) {
+    const x = pos.getX(k), y = pos.getY(k);
+    const t = (y + out / 2) / out; // 0 hinge -> 1 front edge
+    const z = t * out;
+    let yy = -t * t * out * 0.36;
+    yy -= Math.abs(Math.sin(x * Math.PI * 1.5)) * t * 0.13;
+    pos.setXYZ(k, x, yy, z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 // Asphalt: fine aggregate, wheel-track polishing (the two lanes shine while
 // the centre weathers grey), cracks, tar patches and dusty edges. The V axis
 // of the texture runs along travel direction; callers repeat it per road.
@@ -610,17 +790,35 @@ export const FOOTPATH_W = 2.4;   // matches the footpath strip in buildCity
 const FACE_INSET = FOOTPATH_W + 0.1; // facade line inset from the block edge
 
 // One ground-floor + N stories for a lot of `mods` modules wide.
-// Returns { parts: [{name, x, y}], height } — x measured along the row.
+// Returns { parts: [{name, x, y, color?}], height, bay? } — x measured along
+// the row. Ground floors mix OPEN SHOPFRONT BAYS (recessed, awninged, lit
+// interior), painted rolling shutters, kit metal walls, windows and doors.
 function planLot(mods, stories, rng) {
   const parts = [];
   const pick = (arr) => arr[Math.floor(rng() * arr.length)];
-  // Ground floor: shopfronts with an occasional door
+  // Open shopfront bay: a contiguous centre run of 1-2 modules
+  let bay = null;
+  if (mods >= 3 && rng() < 0.62) {
+    const bw = 1 + (rng() < 0.55 ? 1 : 0);
+    const start = Math.min(mods - bw, Math.max(0, Math.floor(mods / 2) - (bw - 1)));
+    bay = {
+      start, mods: bw,
+      kind: Math.floor(rng() * 3),
+      awning: rng() < 0.85,
+      awn: Math.floor(rng() * AWNING_COLORS.length),
+    };
+  }
   for (let m = 0; m < mods; m++) {
     const x = m * KIT_W + KIT_W / 2;
-    if (m === Math.floor(mods / 2) && rng() < 0.6) {
+    if (bay && m >= bay.start && m < bay.start + bay.mods) continue; // open bay
+    if (!bay && m === Math.floor(mods / 2) && rng() < 0.6) {
       parts.push({ name: pick(['Door_1', 'Door_2', 'Door_3']), x, y: 0 });
     } else if (rng() < 0.5) {
-      parts.push({ name: pick(['Metal_FirstFloor_Wall', 'Metal_FirstFloor_Wall_1', 'Trim_FirstFloor_Wall']), x, y: 0 });
+      if (rng() < 0.6) {
+        parts.push({ name: 'Shutter', x, y: 0, color: Math.floor(rng() * SHUTTER_PAINTS.length) });
+      } else {
+        parts.push({ name: pick(['Metal_FirstFloor_Wall', 'Metal_FirstFloor_Wall_1', 'Trim_FirstFloor_Wall']), x, y: 0 });
+      }
     } else {
       parts.push({ name: pick(['Metal_FirstFloor_Window', 'Metal_FullWindow', 'Metal_Window_Half', 'Trim_FirstFloor_Window_001']), x, y: 0 });
     }
@@ -643,7 +841,7 @@ function planLot(mods, stories, rng) {
       parts.push({ name, x, y });
     }
   }
-  return { parts, height: stories * KIT_STORY };
+  return { parts, height: stories * KIT_STORY, bay };
 }
 
 // Facade paint tints (whitewash, cream, dusty pink, pale blue, warm sand)
@@ -831,7 +1029,7 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
       // Painted plaster tints — Thamel facades are rarely bare
       const tint = new THREE.Color(LOT_TINTS[Math.floor(rng() * LOT_TINTS.length)])
         .multiplyScalar(1.1 + rng() * 0.35);
-      const { parts, height } = planLot(mods, stories, rng);
+      const { parts, height, bay } = planLot(mods, stories, rng);
       const wPos = (mIdx) => {
         const a = -face + (mIdx + 0.5) * spacing;
         return side.ax === 'x'
@@ -840,7 +1038,86 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
       };
       for (const part of parts) {
         const p = wPos(i + Math.floor(part.x / KIT_W));
-        addModule(part.name, new THREE.Vector3(p.x, part.y, p.z), side.rot, tint);
+        if (part.name === 'Shutter') {
+          // Painted rolling shutter: thin box hugging the facade line
+          const hex = SHUTTER_PAINTS[part.color];
+          const bkt = ensureBucket('shut' + hex.toString(16), () =>
+            new THREE.MeshStandardMaterial({ map: shutterTex, color: hex, roughness: 0.85 }));
+          const sw = spacing * 0.9;
+          const lat = side.latSign * (face - 0.05);
+          addPrim(side.ax === 'x' ? new THREE.BoxGeometry(sw, 2.6, 0.14) : new THREE.BoxGeometry(0.14, 2.6, sw),
+            bkt, side.ax === 'x' ? p.x : cx + lat, 1.32, side.ax === 'x' ? cz + lat : p.z);
+          continue;
+        }
+        // Ground-floor shop windows: their kit glass is near-white and the
+        // desat pass keeps it at full luminance — under sun it blows out to
+        // paper-white slabs. Push the whole module down to closed-glass dark.
+        const glassy = part.y === 0 && /Window|FullWindow/i.test(part.name);
+        const modTint = glassy ? tint.clone().multiplyScalar(0.42).lerp(new THREE.Color(0x1a2a33), 0.35) : tint;
+        addModule(part.name, new THREE.Vector3(p.x, part.y, p.z), side.rot, modTint);
+      }
+      // Open shopfront bay: recessed into the lot, painted interior scene,
+      // dark shell, goods props, sagging awning over the footpath.
+      if (bay) {
+        const RECESS = 1.8;
+        const bayW = bay.mods * spacing;
+        const bA0 = -face + (i + bay.start) * spacing;
+        const aBay = bA0 + bayW / 2;
+        const wo = (a, l) => side.ax === 'x' ? [cx + a, cz + l] : [cx + l, cz + a];
+        const flatRot = side.ax === 'x'
+          ? (side.latSign > 0 ? 0 : Math.PI)
+          : (side.latSign > 0 ? Math.PI / 2 : -Math.PI / 2);
+        const darkBkt = ensureBucket('baydark', () =>
+          new THREE.MeshStandardMaterial({ color: 0x241f19, roughness: 1 }));
+        // Interior back wall (the lit shelf scene)
+        {
+          const [wx, wz] = wo(aBay, side.latSign * (face - RECESS + 0.02));
+          staticAdd(shopInteriorMatFor(bay.kind), new THREE.PlaneGeometry(bayW - 0.25, 2.55), wx, 1.32, wz, flatRot);
+        }
+        // Dark shell: side jambs, back slab (blocks the shifted body), soffit
+        {
+          const [sx1, sz1] = wo(bA0 + 0.08, side.latSign * (face - RECESS / 2));
+          const [sx2, sz2] = wo(bA0 + bayW - 0.08, side.latSign * (face - RECESS / 2));
+          const jamb = side.ax === 'x'
+            ? new THREE.BoxGeometry(0.16, 2.9, RECESS)
+            : new THREE.BoxGeometry(RECESS, 2.9, 0.16);
+          addPrim(jamb, darkBkt, sx1, 1.45, sz1);
+          const jamb2 = side.ax === 'x'
+            ? new THREE.BoxGeometry(0.16, 2.9, RECESS)
+            : new THREE.BoxGeometry(RECESS, 2.9, 0.16);
+          addPrim(jamb2, darkBkt, sx2, 1.45, sz2);
+          const [bx, bz] = wo(aBay, side.latSign * (face - RECESS - 0.15));
+          addPrim(side.ax === 'x'
+            ? new THREE.BoxGeometry(bayW, 2.9, 0.3)
+            : new THREE.BoxGeometry(0.3, 2.9, bayW), darkBkt, bx, 1.45, bz);
+          const [ox, oz] = wo(aBay, side.latSign * (face - RECESS / 2));
+          addPrim(side.ax === 'x'
+            ? new THREE.BoxGeometry(bayW, 0.3, RECESS)
+            : new THREE.BoxGeometry(RECESS, 0.3, bayW), darkBkt, ox, 2.8, oz);
+        }
+        // Goods: counter + crates + sacks (what a Thamel pasal actually holds)
+        {
+          const woodHex = 0x6e5238, crateHex = 0x8a6a42, sackHex = 0xb09a6a;
+          const counterBkt = ensureBucket('goods' + woodHex.toString(16), () =>
+            new THREE.MeshStandardMaterial({ color: woodHex, roughness: 0.95 }));
+          const crateBkt = ensureBucket('goods' + crateHex.toString(16), () =>
+            new THREE.MeshStandardMaterial({ color: crateHex, roughness: 0.95 }));
+          const sackBkt = ensureBucket('goods' + sackHex.toString(16), () =>
+            new THREE.MeshStandardMaterial({ color: sackHex, roughness: 1 }));
+          const [kx, kz] = wo(aBay + (rng() - 0.5) * bayW * 0.4, side.latSign * (face - RECESS + 0.5));
+          addPrim(side.ax === 'x'
+            ? new THREE.BoxGeometry(bayW * 0.45, 0.85, 0.5)
+            : new THREE.BoxGeometry(0.5, 0.85, bayW * 0.45), counterBkt, kx, 0.55, kz);
+          for (let cr = 0; cr < 2; cr++) {
+            const [cx2, cz2] = wo(bA0 + (0.35 + rng() * (bayW - 0.7)), side.latSign * (face - 0.6 - rng() * (RECESS - 1.0)));
+            addPrim(new THREE.BoxGeometry(0.42, 0.34, 0.42), cr % 2 ? sackBkt : crateBkt, cx2, 0.29, cz2);
+          }
+        }
+        if (bay.awning) {
+          const [base, stripe] = AWNING_COLORS[bay.awn];
+          const [wx, wz] = wo(aBay, side.latSign * face);
+          staticAdd(awningMatFor(base, stripe), makeAwningGeo(bayW + 0.4, 1.0), wx, 2.5, wz, flatRot);
+        }
       }
       // Solid body behind the facade so the lot has real mass and a roof
       const w = mods * spacing;
@@ -880,13 +1157,29 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
       }
       const depth = LOT_DEPTH - 0.5;
       const bkt = bodyBucket(BODY_COLORS[Math.floor(rng() * BODY_COLORS.length)]);
+      // Open-bay lots push the body back so the recess is real; a header
+      // wall above the bay opening keeps the facade line solid.
+      const bayShift = bay ? 1.8 : 0;
+      const bodyLat = side.latSign * (face - bayShift - depth / 2 - 0.5);
       addPrim(side.ax === 'x'
         ? new THREE.BoxGeometry(w, height, depth)
         : new THREE.BoxGeometry(depth, height, w),
         bkt,
-        side.ax === 'x' ? cx + aMid : cx + side.latSign * (face - depth / 2 - 0.5),
+        side.ax === 'x' ? cx + aMid : cx + bodyLat,
         height / 2,
-        side.ax === 'x' ? cz + side.latSign * (face - depth / 2 - 0.5) : cz + aMid);
+        side.ax === 'x' ? cz + bodyLat : cz + aMid);
+      if (bay) {
+        const bayW = bay.mods * spacing;
+        const aBay = -face + (i + bay.start) * spacing + bayW / 2;
+        const hdrLat = side.latSign * (face - 0.25);
+        addPrim(side.ax === 'x'
+          ? new THREE.BoxGeometry(bayW, height - 2.95, 0.5)
+          : new THREE.BoxGeometry(0.5, height - 2.95, bayW),
+          bkt,
+          side.ax === 'x' ? cx + aBay : cx + hdrLat,
+          (2.95 + height) / 2,
+          side.ax === 'x' ? cz + hdrLat : cz + aBay);
+      }
       // Roof clutter: black water tank + AC units (very Kathmandu)
       if (rng() < 0.65) {
         addPrim(new THREE.CylinderGeometry(0.55, 0.55, 0.95, 10), bkt,
@@ -904,10 +1197,27 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
           ), rng() * Math.PI);
         }
       }
-      // Thin facade AABB (the core box behind it blocks the rest)
-      obstacles.push(side.ax === 'x'
-        ? { x: cx + aMid, z: cz + side.latSign * face, hw: w / 2, hz: 0.9 }
-        : { x: cx + side.latSign * face, z: cz + aMid, hw: 0.9, hz: w / 2 });
+      // Facade AABBs: solids on the facade line, but open-bay lots let you
+      // walk INTO the shopfront — the bay's own AABB sits at the back wall.
+      {
+        const lotA0 = -face + i * spacing;
+        const pushObs = (a0, a1, lat, halfLat) => {
+          const am = (a0 + a1) / 2;
+          obstacles.push(side.ax === 'x'
+            ? { x: cx + am, z: cz + lat, hw: (a1 - a0) / 2, hz: halfLat }
+            : { x: cx + lat, z: cz + am, hw: halfLat, hz: (a1 - a0) / 2 });
+        };
+        if (bay) {
+          const RECESS = 1.8;
+          const bA0 = -face + (i + bay.start) * spacing;
+          const bA1 = bA0 + bay.mods * spacing;
+          if (bA0 - lotA0 > 0.3) pushObs(lotA0, bA0, side.latSign * face, 0.9);
+          if (lotA0 + w - bA1 > 0.3) pushObs(bA1, lotA0 + w, side.latSign * face, 0.9);
+          pushObs(bA0, bA1, side.latSign * (face - RECESS + 0.45), 0.45);
+        } else {
+          pushObs(lotA0, lotA0 + w, side.latSign * face, 0.9);
+        }
+      }
       i += mods;
     }
   }
@@ -1193,7 +1503,12 @@ export function buildCity(scene) {
           // wide houses launched their shutters up to 4.5m off the facade —
           // free-standing louver walls down the middle of the footpath.)
           if (h > 5) {
-            addBox(shutterMat, towardX ? x : x + (towardSign ? 1 : -1) * (w / 2 + 0.08), 1.3,
+            // Painted-shutter variety: half stay weathered metal, half take a
+            // dusty paint job (was one gray texture for every ground floor).
+            const shutMat = rng() < 0.5
+              ? shutterMat
+              : shutterMatFor(SHUTTER_PAINTS[Math.floor(rng() * SHUTTER_PAINTS.length)]);
+            addBox(shutMat, towardX ? x : x + (towardSign ? 1 : -1) * (w / 2 + 0.08), 1.3,
               towardX ? z + (towardSign ? 1 : -1) * (d / 2 + 0.08) : z,
               towardX ? w * 0.9 : 0.15, 2.6, towardX ? 0.15 : d * 0.9);
             if (rng() < 0.5) {

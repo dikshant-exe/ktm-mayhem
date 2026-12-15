@@ -27,7 +27,9 @@ await page.goto(`http://localhost:4173/${query}`, { waitUntil: 'load' });
 const hasStart = await page.$('#startBtn');
 if (hasStart) {
   await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
-  await page.click('#startBtn', { force: true, timeout: 30000 });
+  // page.click() hangs waiting for "scheduled navigations" in headless shell;
+  // evaluate-click returns immediately like the other harness tools.
+  await page.evaluate(() => document.querySelector('#startBtn')?.click());
   await page.waitForTimeout(400);
 }
 

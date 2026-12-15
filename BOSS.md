@@ -191,6 +191,35 @@ in Playwright shots (`shots/`), bugs hunted via live-scene probes:
   contrast; ground floors are still uniformly shuttered (variety pass:
   open shopfronts / painted shutters / awnings) — next look-pass item.
 
+## Phase 3 reopened (Dec 2026 session 4) — ground-floor variety pass
+Carried-forward item from session 3: ground floors were uniformly shuttered.
+- [x] Open shopfront bays in Thamel ground floors: 62% of lots get a 1-2 module
+      recessed bay with painted interior scene (kirana shelves / textile bolts /
+      pots-and-brass bhandar, canvas-painted, warm constant emissive — shops
+      light themselves on inverters through loadshedding), dark jambs/soffit/
+      back-slab shell, counter + crate + sack props, sagging scalloped awning
+      (UV-tiled stripes ~40cm, catenary droop; first pass had giant candy
+      stripes). Facade AABBs split so you can walk INTO the bay; body box
+      shifts back and a header wall keeps the facade line solid.
+- [x] Painted rolling shutters: 6-mutation palette (teal/rust/mustard/green/
+      blue/weathered) replacing bare metal-wall modules; generic blocks now
+      take the same palette on ~half their ground-floor bands (was one gray).
+- [x] Ground-floor kit window modules darkened to closed-glass tone — their
+      desaturated kit glass blew out to paper-white slabs in sun (the last
+      toy tell at street level).
+- Debug harness added: frozen-frame custom-camera aerials (kill rAF, render
+  with camera.constructor clone — the chase cam can't be parked), row ray-map,
+  omni ray census. LESSON: teleporting the on-foot player onto road edges can
+  drop the camera inside randomly-parked kerbside vehicles — headless shots
+  that "engulf" the camera are usually that, not scene bugs.
+- Verified: head-on rows day (bays read as real lit shops, glass fronts dark),
+  night (interiors glow, neon signs, lamp pools), aerial shows no stray bay
+  geometry. Gates: bughunt 40s clean; perf phone 1465 calls/2.28M tris,
+  desktop 2809/4.38M — no regression.
+- Carried forward: upper-story kit windows still white-trimmed (small, framed
+  — acceptable); shop sign textures 256px blur past ~25m (now 512 for boards,
+  generic signs still 256); real-device GPU profiling pending.
+
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
   redo weak work. Never mark done just because code exists.
