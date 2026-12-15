@@ -220,6 +220,15 @@ Carried-forward item from session 3: ground floors were uniformly shuttered.
   — acceptable); shop sign textures 256px blur past ~25m (now 512 for boards,
   generic signs still 256); real-device GPU profiling pending.
 
+## Session 4 addendum — shadow-fill tint
+- [x] "Roads in building shadow read dark navy" — resolved: day hemisphere
+      fill desaturated 0xbfd8ef -> 0xc9d6de; shadowed asphalt now reads dusty
+      gray-brown against warm paving (A/B crops hemi2 vs gf2). Dusk + night
+      re-shot and hold; bughunt clean.
+- Harness note: dayNight.time is a 0-1 day fraction — sunrise 0.25, noon 0.5,
+  sunset 0.75, night 0.97. (nightdrive.mjs's "0.45 evening" comment is wrong;
+  0.45 is high day.)
+
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
   redo weak work. Never mark done just because code exists.

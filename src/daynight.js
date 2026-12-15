@@ -63,7 +63,10 @@ export class DayNight {
     const sunWarmth = 1 - THREE.MathUtils.clamp(this.sunHeight * 1.8, 0, 1);
     this.sun.color.setHex(0xfff1dc).lerp(new THREE.Color(0xffb066), sunWarmth * 0.85);
     this.hemi.intensity = 0.42 + daylight * 0.95;
-    this.hemi.color.setHex(0xbfd8ef).lerp(new THREE.Color(0x2a3560), this._night);
+    // Day fill: desaturated a touch toward gray so shadowed asphalt reads
+    // dusty rather than navy-violet against warm paving (KTM shade bounce is
+    // dust-colored, not sky-blue).
+    this.hemi.color.setHex(0xc9d6de).lerp(new THREE.Color(0x2a3560), this._night);
     if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color).lerp(new THREE.Color(0x3a2f26), this._night * 0.6);
 
     // Sky: blend night -> sunset -> day
