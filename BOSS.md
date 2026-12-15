@@ -229,6 +229,34 @@ Carried-forward item from session 3: ground floors were uniformly shuttered.
   sunset 0.75, night 0.97. (nightdrive.mjs's "0.45 evening" comment is wrong;
   0.45 is high day.)
 
+## Session 5 (Dec 2026) — temple square authenticity pass
+Carried-forward judgment: the temple square — the district's centerpiece — still
+read toy in fresh shots despite all phases being marked done. Fixed, verified in
+Playwright shots:
+- [x] Plaza paving: dedicated worn fired-brick texture (staggered courses,
+      tight muted-terracotta variance, heavy dust washes, pale pol-path arcs).
+      First brick attempt scattered red/ochre/maroon per brick — candy
+      confetti; second pass tightened to one hue family + dust. Footpath
+      slab grout softened (hard black grout = printed bathroom tile).
+- [x] Eyes stupas unified: buildEyesStupa(cx, cz, S) builds BOTH the central
+      plaza stupa (1.0x) and the east landmark (1.3x). The east one had been
+      left as a plain untextured marshmallow with loose gold bollards — the
+      single worst toy-tell left in the city. Now full plaster/stone/spire
+      treatment.
+- [x] Prayer-wheel rings: continuous stone sill wall + wooden coping rail on
+      posts, drums set into it (free-standing drums read as pill bottles).
+- [x] Dome weathering: irregular faint runoff streaks + splash-zone grime
+      (evenly-spaced similar stripes made the dome read as a pumpkin).
+- [x] Harmika face redrawn: joined gold brows, almond eyes with iris rings,
+      red nose curl. Round black ellipses with catchlights read as PANDA.
+- Gates: bughunt clean, build passes, perf phone 1538/2.40M, desktop 2877/4.86M.
+- Harness: east landmark stupa sits at (69,69) — shotat.mjs x z heading
+  55 55 0.78 centers it from the southwest. Heading semantics are
+  unintuitive; probe with ±π/2 steps rather than deriving.
+- Carried forward: race start ring still a glowing gold coin at glancing
+  angles (affordance, low priority); scooter up close; sign blur past 25m;
+  real-device GPU profiling.
+
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
   redo weak work. Never mark done just because code exists.
