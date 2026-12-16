@@ -344,6 +344,68 @@ Playwright shots:
   coordinates (x/z on multiples of 46 +/- <=5). tools/s7evidence*.mjs are
   the batch-shot pattern (one server run, several snaps).
 
+## Session 8 (Dec 2026) — monsoon, night pools, real scooter, canopy variety
+Fresh evidence batch (s8*.png) over never-recently-judged scenes: rain,
+dusk, skyline, animals, crossroads. Four real defects found and fixed,
+each verified in Playwright shots:
+- [x] MONSOON WAS BROKEN IN DAYLIGHT (worst offender): pale-blue additive
+  streaks vanish against a bright sky — rain at noon was literally
+  invisible; the road stayed dry-looking and the sky kept full sun + crisp
+  shadows. Fixes: streaks now DARKER than the scene by day, additive pale
+  at night (blend switches on nightFactor), longer (1.4m) and slanted,
+  650 drops; DayNight gained rainDim — sun cut 72%, ambient cooled toward
+  overcast gray; both road materials wet-darken (main.js passed only
+  roadMat, so horizontal roads NEVER darkened — now city.roadMats); UI
+  swaps ☀️ for 🌥️ under the monsoon label. Noon downpour now reads
+  instantly (s8b_rain_day).
+- [x] NIGHT FLOOD POOL (2nd pass): the giant white pool at (1.5,-92) was
+  NOT the torch — isolation test (all dynamic lights killed) showed it was
+  the street-lamp additive quad: even radial gradient + bloom = milky disc
+  half a road wide (the s6 probe missed it because loadshedding had dimmed
+  the material below its opacity filter). Pool gradient rebuilt: hot core,
+  fast falloff, warm tint, opacity 0.45 -> 0.34. Also the on-foot torch
+  really was too loud: 1.8 int / 15m / 0.38 rad stamped a ~6m white disc —
+  dialed to 0.5 / 9m / penumbra 1.0 aimed 6m ahead. Night streets read as
+  lamp-lit, not flood-lit (s8b_torch, s8c_pool_nolights).
+- [x] REAL SCOOTER GLB (top carried-forward item): asset hunt found NO CC0
+  scooter exists in Quaternius/Kenney packs (verified against both
+  mirrors); sourced "low poly scooter" by Thomas Saint Pierre (s1pierro),
+  Google Poly archive, CC-BY 3.0 (~1.1k tris, static mesh, HF dataset
+  codepawl/google-poly-glb). Player + AI scooters now wear it with rider,
+  delivery box, rack, tail/plate/headlamp remounted. Chase-cam rear view
+  no longer blobby — mirrors, leg shield, real proportions (s8scoot_*,
+  s8drive_*). Credited in CREDITS.md. Wheels are baked into the mesh, so
+  no spin/steer animation (returned steer: null — an empty-array truthiness
+  crash in updatePlayer was caught by bughunt and fixed). Costs ~230 extra
+  draw calls/frame from the GLB's 12 unmergeable primitives — acceptable;
+  consolidation noted as a future lever.
+- [x] MARKET CANOPY ROW: still read as one repeated pale-teal picnic
+  blanket — hue pairs too low-contrast plus a random pick producing
+  identical runs. Palette carries hue in the ground colour, cloth patterns
+  vary per stall (diagonal / panel stripes / solid+seam / patchwork), and
+  slots rotate deterministically (i*3+row) so neighbours always differ.
+  Row now reads as a mixed bazaar (s8e_canopy).
+- [x] Minor: speedo hidden on foot (stuck at 0 km/h); ground dry-grass
+  desaturated (tiled into lawn-green patches between downtown buildings —
+  confirmed gone in s8d_grass).
+- Gates: build passes; bughunt 40s clean; story campaign 7/7, Rs 3350,
+  no errors.
+- Perf note: phone 3-frame census ~9.0k calls / 11.9M tris, desktop ~17.8k
+  / 24.5M — SAME as the previous commit measured identically (17.1k /
+  24.2M), so the s7 ledger numbers were a different counting method, not a
+  regression. Do future comparisons re-measuring the baseline commit.
+- Carried forward: blank cream END walls on lot rows facing cross streets
+  (mild — plausible plaster gable, but a small window or drainpipe would
+  help); parked car clipping a building corner (seen once, s8scoot_front —
+  needs a repro before touching placement); night plaza darkness (plaza
+  itself has no lamps); scooter GLB material consolidation (~12 draws per
+  scooter); real-device GPU profiling still pending.
+- Harness notes: on-foot camera teleports are the engulfed-camera trap;
+  driving shots work via window.__giveCar() after teleporting a parked
+  scooter to a road centre, then carrying it (set pos + speed on an
+  interval) — real ArrowUp throttle wedges against footpath stalls.
+  tools/s8drive2.mjs is the pattern.
+
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
   redo weak work. Never mark done just because code exists.
