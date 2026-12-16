@@ -7,16 +7,19 @@ import { Assets } from './assets.js';
 // Striped canopies, crates of produce, idle vendors, and a string of
 // bulbs that glows after dark. Original names, procedural art only.
 
-// Canopy cloth: sun-bleached, dusty versions of classic market stripes.
-// Full-saturation primaries read as plastic toys; real tarps live in dust.
+// Canopy cloth: sun-bleached but READABLE market colours. The first pass
+// pushed "dusty" so far that every canopy blurred into the same pale
+// zigzag from 10m — a row of picnic blankets. Stripe colour stays muted;
+// the ground colour now carries the hue so bands separate at distance.
 const STALL_HUES = [
-  ['#b8443e', '#e8dfc8'], // faded red / cream
-  ['#4a6e92', '#dcc98a'], // slate blue / muted yellow
-  ['#c07a2a', '#e6dcc4'], // mustard ochre / cream
-  ['#3d8a7e', '#d9a05e'], // dusty teal / ochre
-  ['#7d5bb0', '#e2d8c2'], // weathered purple / cream
-  ['#5e7a3a', '#e3d9bf'], // moss green / cream
-  ['#a8643c', '#e6dcc4'], // terracotta / cream
+  ['#a63530', '#e3d7bd'], // faded red / cream
+  ['#33578a', '#d9cf9f'], // bazaar blue / muted yellow
+  ['#b56f1f', '#e0d5b8'], // mustard ochre / cream
+  ['#2f7a6e', '#d9a05e'], // dusty teal / ochre
+  ['#6a4ba0', '#ddd3bd'], // weathered purple / cream
+  ['#54713a', '#ddd3b5'], // moss green / cream
+  ['#964f2e', '#e0d5b8'], // terracotta / cream
+  ['#e8dfc8', '#41616b'], // inverted: cream / slate (solid-ish look)
 ];
 
 const GOODS = [
@@ -29,23 +32,36 @@ const GOODS = [
   { color: 0xcb997e, kind: 'crate', h: 0.6 },   // handcraft baskets
 ];
 
-function makeStripeTexture(a, b) {
+function makeStripeTexture(a, b, variant = 0) {
   const c = document.createElement('canvas');
   c.width = 64; c.height = 64;
   const ctx = c.getContext('2d');
   ctx.fillStyle = b;
   ctx.fillRect(0, 0, 64, 64);
-  // Finer stripes: broad candy bands read as circus tents; ~7cm cloth bands
-  // read as tarpaulin.
+  // Cloth patterns: real bazaar tarps mix directions and solids. Broad candy
+  // bands read as circus tents; ~7cm cloth bands read as tarpaulin.
   ctx.fillStyle = a;
-  for (let i = -64; i < 128; i += 11) {
-    ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i + 5.5, 0);
-    ctx.lineTo(i + 5.5 + 64, 64);
-    ctx.lineTo(i + 64, 64);
-    ctx.closePath();
-    ctx.fill();
+  if (variant === 0) {
+    // diagonal stripes
+    for (let i = -64; i < 128; i += 11) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + 5.5, 0);
+      ctx.lineTo(i + 5.5 + 64, 64);
+      ctx.lineTo(i + 64, 64);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (variant === 1) {
+    // vertical stripes (sewn panels)
+    for (let i = 0; i < 64; i += 11) ctx.fillRect(i, 0, 5.5, 64);
+  } else if (variant === 2) {
+    // solid faded cloth with a centre seam — no stripes at all
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.fillRect(31, 0, 2, 64);
+  } else {
+    // wide horizontal bands (patchwork tarp)
+    for (let i = 0; i < 64; i += 21) ctx.fillRect(0, i, 64, 9);
   }
   // Cloth grime: heavier, patchier — sun-bleached dusty tarp, not PVC
   for (let i = 0; i < 130; i++) {
@@ -154,12 +170,15 @@ export class StreetMarket {
       { x: roads[GRID_N - 1] - ROAD_HALF - 1.6, z0: roads[GRID_N - 1] + 8, z1: roads[GRID_N - 1] + 36, side: -1 },
     ];
 
-    for (const row of rows) {
+    for (let rowIdx = 0; rowIdx < rows.length; rowIdx++) {
+      const row = rows[rowIdx];
       // z0/z1 hold the along-street range for both orientations
       const n = Math.floor((row.z1 - row.z0) / 4.2);
       for (let i = 0; i < n; i++) {
         if (Math.random() < 0.18) continue; // gaps between stalls
-        const hue = (i + Math.floor(Math.random() * STALL_HUES.length)) % STALL_HUES.length;
+        // Deterministic rotation (i*3+row, gcd(3,8)=1): adjacent stalls always
+        // differ — the old random pick produced runs of identical canopies.
+        const hue = (i * 3 + rowIdx * 5) % STALL_HUES.length;
         if (row.horiz) {
           this._stall(scene, obstacles, row.z0 + i * 4.2, row.x, row.side, true, hue);
         } else {
@@ -169,10 +188,10 @@ export class StreetMarket {
     }
   }
 
-  _canopyMat(a, b) {
-    const key = a + b;
+  _canopyMat(a, b, variant = 0) {
+    const key = a + b + variant;
     if (!this.canopyMats.has(key)) {
-      this.canopyMats.set(key, new THREE.MeshLambertMaterial({ map: makeStripeTexture(a, b), side: THREE.DoubleSide }));
+      this.canopyMats.set(key, new THREE.MeshLambertMaterial({ map: makeStripeTexture(a, b, variant), side: THREE.DoubleSide }));
     }
     return this.canopyMats.get(key);
   }
@@ -227,9 +246,10 @@ export class StreetMarket {
       add(wood, new THREE.BoxGeometry(0.12, 0.8, 0.12), px, 0.4, pz);
     }
 
-    // Poles + sagging striped canopy (canopy dips between the poles)
-    const [ca, cb] = STALL_HUES[hueIdx == null ? Math.floor(Math.random() * STALL_HUES.length) : hueIdx];
-    const canopyMat = this._canopyMat(ca, cb);
+    // Poles + sagging canopy (cloth pattern varies with the hue slot)
+    const hue = hueIdx == null ? Math.floor(Math.random() * STALL_HUES.length) : hueIdx;
+    const [ca, cb] = STALL_HUES[hue];
+    const canopyMat = this._canopyMat(ca, cb, hue % 4);
     const canopyGeo = new THREE.PlaneGeometry(3.9, 2.3, 10, 6);
     {
       const pos = canopyGeo.attributes.position;
