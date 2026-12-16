@@ -11,9 +11,11 @@ import { Assets } from './assets.js';
 // Full-saturation primaries read as plastic toys; real tarps live in dust.
 const STALL_HUES = [
   ['#b8443e', '#e8dfc8'], // faded red / cream
-  ['#3d8a7e', '#d9a05e'], // dusty teal / ochre
   ['#4a6e92', '#dcc98a'], // slate blue / muted yellow
+  ['#c07a2a', '#e6dcc4'], // mustard ochre / cream
+  ['#3d8a7e', '#d9a05e'], // dusty teal / ochre
   ['#7d5bb0', '#e2d8c2'], // weathered purple / cream
+  ['#5e7a3a', '#e3d9bf'], // moss green / cream
   ['#a8643c', '#e6dcc4'], // terracotta / cream
 ];
 
@@ -157,10 +159,11 @@ export class StreetMarket {
       const n = Math.floor((row.z1 - row.z0) / 4.2);
       for (let i = 0; i < n; i++) {
         if (Math.random() < 0.18) continue; // gaps between stalls
+        const hue = (i + Math.floor(Math.random() * STALL_HUES.length)) % STALL_HUES.length;
         if (row.horiz) {
-          this._stall(scene, obstacles, row.z0 + i * 4.2, row.x, row.side, true);
+          this._stall(scene, obstacles, row.z0 + i * 4.2, row.x, row.side, true, hue);
         } else {
-          this._stall(scene, obstacles, row.x, row.z0 + i * 4.2, row.side);
+          this._stall(scene, obstacles, row.x, row.z0 + i * 4.2, row.side, false, hue);
         }
       }
     }
@@ -201,7 +204,7 @@ export class StreetMarket {
     return this._priceTex;
   }
 
-  _stall(scene, obstacles, x, z, side, horiz = false) {
+  _stall(scene, obstacles, x, z, side, horiz = false, hueIdx = null) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = side > 0 ? 0 : Math.PI;
@@ -225,7 +228,7 @@ export class StreetMarket {
     }
 
     // Poles + sagging striped canopy (canopy dips between the poles)
-    const [ca, cb] = STALL_HUES[Math.floor(Math.random() * STALL_HUES.length)];
+    const [ca, cb] = STALL_HUES[hueIdx == null ? Math.floor(Math.random() * STALL_HUES.length) : hueIdx];
     const canopyMat = this._canopyMat(ca, cb);
     const canopyGeo = new THREE.PlaneGeometry(3.9, 2.3, 10, 6);
     {
