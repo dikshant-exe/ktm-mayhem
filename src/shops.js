@@ -26,6 +26,61 @@ function shopSpot(rx, rz, side = 1) {
   return new THREE.Vector3(rx + side * (ROAD_HALF + 3.2), 0, rz);
 }
 
+// Painted work-bay apron: dark tarmac patch, corner brackets + a stop bar
+// in the shop's colour, heavy dust wear so it reads hand-painted and old.
+const apronCache = {};
+function apronMaterial(color) {
+  if (apronCache[color]) return apronCache[color];
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d');
+  // tarmac patch, slightly darker than the road with rough edges
+  x.fillStyle = '#57524a';
+  x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 700; i++) {
+    x.fillStyle = `rgba(${30 + Math.random() * 40 | 0},${28 + Math.random() * 36 | 0},${24 + Math.random() * 30 | 0},${0.25 + Math.random() * 0.3})`;
+    x.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 5, 2 + Math.random() * 5);
+  }
+  // dust washes bleeding in from the edges
+  for (let i = 0; i < 60; i++) {
+    const g = x.createRadialGradient(Math.random() * 256, Math.random() * 256, 2, Math.random() * 256, Math.random() * 256, 20 + Math.random() * 46);
+    g.addColorStop(0, 'rgba(150,138,116,0.10)');
+    g.addColorStop(1, 'rgba(150,138,116,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 256, 256);
+  }
+  const col = '#' + new THREE.Color(color).getHexString();
+  const worn = (fn) => { x.save(); fn(); x.restore(); };
+  // corner brackets
+  x.strokeStyle = col;
+  x.lineWidth = 9;
+  x.globalAlpha = 0.85;
+  worn(() => {
+    const B = 52, L = 26;
+    for (const [cx, cy, dx, dy] of [[B, B, 1, 1], [256 - B, B, -1, 1], [B, 256 - B, 1, -1], [256 - B, 256 - B, -1, -1]]) {
+      x.beginPath();
+      x.moveTo(cx + dx * L, cy); x.lineTo(cx, cy); x.lineTo(cx, cy + dy * L);
+      x.stroke();
+    }
+  });
+  // stop bar across the entry edge
+  worn(() => {
+    x.globalAlpha = 0.8;
+    x.fillStyle = col;
+    x.fillRect(40, 214, 176, 14);
+    // paint wear: scratch the bar with tarmac-coloured nicks
+    x.globalAlpha = 1;
+    for (let i = 0; i < 90; i++) {
+      x.fillStyle = 'rgba(87,82,74,0.8)';
+      x.fillRect(40 + Math.random() * 176, 212 + Math.random() * 18, 2 + Math.random() * 6, 2 + Math.random() * 3);
+    }
+  });
+  x.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return (apronCache[color] = new THREE.MeshLambertMaterial({ map: tex }));
+}
+
 export class Shops {
   constructor(scene, obstacles) {
     this.shops = [];
@@ -68,14 +123,28 @@ export class Shops {
       sign.position.set(0, 3.6, 0.4);
       g.add(sign);
 
-      // Drive-in ring on the road side
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(3, 0.25, 8, 28),
-        new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.5 })
+      // Drive-in bay on the road side: a painted work-bay apron (the way
+      // real Kathmandu garages mark their floor) plus a slim additive halo
+      // for the "stop here" affordance at night. The old fat emissive torus
+      // read as a glowing pool float lying on the footpath — worst from a
+      // glancing angle, and it glowed teal all night.
+      const apron = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.6, 4.2),
+        apronMaterial(def.color)
       );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.25;
-      ring.position.z = 3.5;
+      apron.rotation.x = -Math.PI / 2;
+      apron.position.set(0, 0.03, 3.5);
+      apron.receiveShadow = true;
+      g.add(apron);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(2.42, 2.62, 40),
+        new THREE.MeshBasicMaterial({
+          color: def.color, transparent: true, opacity: 0.18,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(0, 0.06, 3.5);
       g.add(ring);
       this._ringOffset = 3.5;
 
@@ -94,10 +163,12 @@ export class Shops {
     this._time += dt;
     for (const s of this.shops) {
       s.cooldown = Math.max(0, s.cooldown - dt);
-      s.ring.rotation.z = this._time * 0.8;
+      s.ring.rotation.z = this._time * 0.5;
       const near = Math.hypot(pos.x - s.world.x, pos.z - s.world.z) < 3.4;
       const ready = near && ctx.driving && ctx.vehicle && !ctx.vehicle.wrecked && ctx.vehicle.speed < 1.5 && s.cooldown <= 0;
-      s.ring.material.emissiveIntensity = ready ? 1.2 : 0.4;
+      // Halo brightens when the player is stopped in the bay — the only
+      // "game affordance" left; the apron itself stays diegetic.
+      s.ring.material.opacity = ready ? 0.5 : 0.15;
       if (ready) {
         s.dwell += dt;
         if (s.dwell >= 0.9) {
