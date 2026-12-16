@@ -1927,6 +1927,38 @@ export function buildCity(scene) {
     cityGroup.add(plazaPave);
   }
 
+  // --- Plaza lamps: the temple square had no lights at night (street lamps
+  // only sit at road corners, and this block is interior) — the district's
+  // centerpiece went pitch-dark after dusk. Four posts at the square's
+  // corners, sharing the street-lamp night systems (neon glow + pool quads).
+  {
+    const poleGeo = new THREE.CylinderGeometry(0.08, 0.11, 5.4, 6);
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a4148 });
+    const headMat = new THREE.MeshBasicMaterial({ color: 0xfff2c4 });
+    headMat.userData.base = 0xfff2c4;
+    neonMats.push(headMat);
+    const off = inner / 2 - 3.2;
+    const spots = [
+      [plaza - off, plaza - off], [plaza + off, plaza - off],
+      [plaza - off, plaza + off], [plaza + off, plaza + off],
+    ];
+    const poles = new THREE.InstancedMesh(poleGeo, poleMat, spots.length);
+    const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 0.2, 0.35), headMat, spots.length);
+    const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(10.5, 10.5), lampPoolMat, spots.length);
+    const qFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    spots.forEach(([lx, lz], k) => {
+      m4.compose(new THREE.Vector3(lx, 2.7, lz), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
+      poles.setMatrixAt(k, m4);
+      m4.compose(new THREE.Vector3(lx - 0.5, 5.3, lz), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
+      heads.setMatrixAt(k, m4);
+      m4.compose(new THREE.Vector3(lx - 0.5, 0.07, lz), qFlat, new THREE.Vector3(1, 1, 1));
+      pools.setMatrixAt(k, m4);
+    });
+    poles.castShadow = true;
+    pools.renderOrder = 2;
+    cityGroup.add(poles, heads, pools);
+  }
+
   // --- Prayer-flag banners strung across the Thamel streets ---
   {
     // Weathered cloth tones, lit by scene lights (unlit flags read as pasted

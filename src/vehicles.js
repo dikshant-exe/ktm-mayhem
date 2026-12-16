@@ -965,9 +965,14 @@ export class VehicleSystem {
       const vertical = Math.random() < 0.5;
       const line = roads[1 + Math.floor(Math.random() * (roads.length - 2))];
       // Cluster along the road, denser in the centre (Thamel)
-      const along = Math.random() < 0.55
+      let along = Math.random() < 0.55
         ? centre + 23 + (Math.random() - 0.5) * 90
         : roads[0] + Math.random() * span;
+      // Keep junction corners clear — a car nose-over-the-crosswalk at an
+      // intersection reads as a placement bug, not parking.
+      let nearest = roads[0];
+      for (const r of roads) if (Math.abs(along - r) < Math.abs(along - nearest)) nearest = r;
+      if (Math.abs(along - nearest) < 7.5) along = nearest + Math.sign(along - nearest || 1) * 8;
       spawnOne(vertical, line, along, Math.random() < 0.5 ? -1 : 1);
     }
   }
