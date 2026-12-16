@@ -293,6 +293,57 @@ and fixed, each verified in Playwright shots:
 - Carried forward: race ring still a gold coin at glancing angles; scooter
   stylized up close; sign textures blur past 25m; real-device GPU profiling.
 
+## Session 7 (Dec 2026) — harsh-judgment pass over the carried-forward list
+Fresh evidence batch first (shots/s7*.png), then fixes, each verified in
+Playwright shots:
+- [x] RACE GATE re-judged: the posts+banner+halo rebuild from an earlier
+      session actually holds up at glancing angles (fresh_ring.png) — that
+      carried-forward item was stale. The REAL coin-on-the-road was the
+      SHOP drive-in ring, see below.
+- [x] SHOP DRIVE-IN RINGS (worst offender, visible in 4 shots): the fat
+      3m-radius emissive torus beside each shop read as a glowing pool
+      float lying on the footpath — glancing angles made it a giant teal
+      donut, and it glowed all night. Replaced with a worn painted tarmac
+      apron (corner brackets + shop-colour stop bar, canvas-painted, dust
+      washes) plus a slim additive halo that only brightens while the
+      player is stopped in the bay. Day and night verified.
+- [x] SCOOTER/TEMPO HEADLAMP BUG: v.headlight must be the lamp MATERIAL
+      (the day/night loop writes v.headlight.emissiveIntensity) — scooter
+      and tempo builders passed the MESH, so the write landed on the
+      Object3D and every scooter/tempo ran a static 0.4 amber emissive
+      headlamp at noon. Found via a live-scene material probe
+      (tools/s7lamp.mjs); fixed, all lamps now sit dark in daylight.
+- [x] TRAFFIC LIGHTS rebuilt: old head was a dark slab with two fat glowing
+      spheres (one per axis) — a pole with two bare coloured balls. Now a
+      proper three-lens signal head per axis: dark housing, recessed lens
+      discs, visor hoods, unlit lenses dark in their own tint, active lens
+      lit (emissive 1.7). All instanced (poles/shells/6 lens meshes) so 81
+      intersections cost ~10 draw calls. Day + night verified close-up.
+- [x] CROWDS (biggest feel gap): central Thamel street at noon showed ONE
+      pedestrian. Desktop peds 44 -> 72, phone 24 -> 28; core peds now
+      haunt the central ~170m instead of the whole 368m grid (spread
+      citywide = 1 ped per ~60m of sidewalk); ~a fifth of the crowd strolls
+      the temple square (plaza previously had nobody on it); road peds
+      occasionally pause to window-shop. Plaza now reads as a living
+      square (~12 peds around the stupa in shots).
+- [x] MARKET CANOPY ROWS: all-pale-blue chance streaks read as one white
+      picket fence. Palette widened to 6 sun-bleached hues, adjacent
+      stalls take different hue indices. Row now reads as mixed bazaar.
+- Stale carried-forward items confirmed resolved: sign textures (all
+  makers now share the 512px generator; "KAJU ELECTRONICS" crisp at 30m).
+- Gates: build passes; bughunt 40s clean x2; story campaign end-to-end
+  still 7/7 chapters, Rs 3350, no errors; perf census phone 1584 calls /
+  2.53M tris, desktop 3926 / 5.26M (phone +46 calls vs pre-session — the
+  extra peds; acceptable).
+- Carried forward: scooter still a stylized composed body up close (no CC0
+  scooter GLB source found; would need one to beat it); real-device GPU
+  profiling pending; story/mission marker toruses (1.5m) are game-y but
+  read acceptably at gameplay distance.
+- Harness notes: plaza teleports engulf the chase camera in market stalls
+  and shopfront bays CONSTANTLY — evidence shots must use road-centre
+  coordinates (x/z on multiples of 46 +/- <=5). tools/s7evidence*.mjs are
+  the batch-shot pattern (one server run, several snaps).
+
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
   redo weak work. Never mark done just because code exists.
