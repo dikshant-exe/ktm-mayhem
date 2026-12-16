@@ -257,6 +257,42 @@ Playwright shots:
   angles (affordance, low priority); scooter up close; sign blur past 25m;
   real-device GPU profiling.
 
+## Session 6 (Dec 2026) — night flood + black diamond + dusk ridges
+Fresh harsh-judgment batch over the carried-forward list. Three real bugs found
+and fixed, each verified in Playwright shots:
+- [x] NIGHT FLOODLIGHT (worst offender): every night/dusk shot had a giant
+      blown-out white pool filling the bottom half of the frame. THREE stacked
+      causes, fixed in order: (1) the vehicle 60-intensity/42m headlight beam
+      also ran while ON FOOT — on foot is now a dim phone torch (1.8 int,
+      15m, 0.38 rad; in-vehicle beam restored on entry); (2) the torch at
+      intensity 8 still decayed past white directly underfoot — 1.8 keeps the
+      centre under ~1.0; (3) street-lamp pools were 15m additive quads at
+      0.75 opacity whose radial gradient touched the quad rim — standing in
+      one read as a stadium flood with hard straight plane edges. Pools now
+      10.5m, 0.45 opacity, gradient dies at 0.78 of the quad. Mid-road night
+      (f5/f11) is now properly dark with warm windows; corner lamp pools read
+      as lamps.
+- [x] BLACK DIAMOND over the east stupa square: the east (and west pagoda)
+      landmark blocks had NO paving — bare dirt, and the macro ground
+      multiply overlay (dark ellipses v60-90 at alpha up to 0.26, 2x2 over
+      420m) stacked to a ~0.35 multiplier that sent patches of it near-black
+      from street level. Both landmark blocks now get the same worn-brick
+      square as the hero plaza; macro texture rebased near-white (#eae6dc)
+      with gentle blob band. Day square reads warm brick again.
+      NOTE: several probes during the hunt had their chase camera end up
+      INSIDE the stupa dome / shopfront bays / parked cars — the session-4
+      "engulfed camera" gotcha. Renders from those poses (giant cream dome
+      interior, red-slab margins) are harness artifacts, not scene bugs.
+- [x] DUSK MOUNTAINS read as one uniform purple sawtooth: the ridge shader
+      had flank lighting but no hue split at low sun. Added alpenglow: when
+      the sun rides the horizon (uGlowK from |sunDir.y|), sun-facing flanks
+      take a warm burn (1.35,1.00,0.82) while shaded flanks sink violet
+      (0.60,0.55,0.85), scaled up flank elevation. Dusk ring now has
+      shade/sun separation and a visible snowline.
+- Gates: build passes, bughunt + perf re-run below.
+- Carried forward: race ring still a gold coin at glancing angles; scooter
+  stylized up close; sign textures blur past 25m; real-device GPU profiling.
+
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
   redo weak work. Never mark done just because code exists.

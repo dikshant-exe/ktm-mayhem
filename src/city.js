@@ -648,13 +648,16 @@ function makeStoneTexture() {
 }
 
 // Soft radial glow (used for lamp light pools + halo sprites).
-export function makeGlowTexture(inner = 'rgba(255,236,190,0.9)', outer = 'rgba(255,236,190,0)') {
+export function makeGlowTexture(inner = 'rgba(255,236,190,0.55)', outer = 'rgba(255,236,190,0)') {
   const c = document.createElement('canvas');
   c.width = 128; c.height = 128;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
   g.addColorStop(0, inner);
-  g.addColorStop(0.5, inner.replace(/[\d.]+\)$/, '0.28)'));
+  g.addColorStop(0.5, inner.replace(/[\d.]+\)$/, '0.18)'));
+  // Die out well inside the quad — additive planes whose gradient touches the
+  // rim show their square boundary as a hard straight edge at night.
+  g.addColorStop(0.78, inner.replace(/[\d.]+\)$/, '0)'));
   g.addColorStop(1, outer);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
@@ -1912,6 +1915,26 @@ export function buildCity(scene) {
   buildEyesStupa((roads[GRID_N + 1] + roads[GRID_N + 2]) / 2,
                  (roads[GRID_N + 1] + roads[GRID_N + 2]) / 2, 1.3);
 
+  // Both landmark blocks get the same worn-brick square as the hero plaza.
+  // They used to sit on bare dirt, and the macro ground overlay multiplied
+  // big soft patches of that dirt down to near-black — from street level the
+  // east stupa square read as a giant black diamond punched in the ground.
+  const eastLX = (roads[GRID_N + 1] + roads[GRID_N + 2]) / 2;
+  const westLX = (roads[GRID_N - 2] + roads[GRID_N - 1]) / 2;
+  for (const [bx, bz] of [[eastLX, eastLX], [westLX, westLX]]) {
+    const lmTex = makeBrickPavingTexture();
+    lmTex.repeat.set(inner / 3.6, inner / 3.6);
+    lmTex.rotation = 0.09;
+    lmTex.center.set(0.5, 0.5);
+    const lmPave = new THREE.Mesh(
+      new THREE.BoxGeometry(inner, 0.1, inner),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, map: lmTex, roughness: 1 })
+    );
+    lmPave.position.set(bx, 0.02, bz);
+    lmPave.receiveShadow = true;
+    cityGroup.add(lmPave);
+  }
+
 
   // --- Neon accents (night glow) are baked into the generic-block buckets
   // during house creation below; Thamel blocks add their own signs. ---
@@ -1934,7 +1957,7 @@ export function buildCity(scene) {
     const lampHeads = new THREE.InstancedMesh(lampHeadGeo, lampHeadMat, lampPts.length);
     // Warm light pool under each lamp — the thing that actually makes night
     // streets read as "lit". One shared additive material, faded in main loop.
-    const poolGeo = new THREE.PlaneGeometry(15, 15);
+    const poolGeo = new THREE.PlaneGeometry(10.5, 10.5);
     const lampPools = new THREE.InstancedMesh(poolGeo, lampPoolMat, lampPts.length);
     const q0 = new THREE.Quaternion();
     const qFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));

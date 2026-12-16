@@ -138,15 +138,19 @@ function makeGroundDetailTexture() {
   return t;
 }
 function makeGroundMacroTexture() {
+  // Multiplied over the world ground at 0.5 opacity. The old dark ellipses
+  // (v 60-90, alpha up to 0.26, several overlapping per tile) stacked to a
+  // ~0.35 multiplier — big soft patches of dirt went near-black from street
+  // level. Base now sits near-white and blobs stay in a gentle tonal band.
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#8a8070';
+  ctx.fillStyle = '#eae6dc';
   ctx.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 60; i++) {
     const dark = Math.random() < 0.5;
-    const v = dark ? 60 + Math.random() * 30 : 130 + Math.random() * 30;
-    ctx.fillStyle = `rgba(${v},${v - 6},${v - 22},${0.12 + Math.random() * 0.14})`;
+    const v = dark ? 178 + Math.random() * 26 : 218 + Math.random() * 20;
+    ctx.fillStyle = `rgba(${v},${v - 6},${v - 22},${0.1 + Math.random() * 0.1})`;
     ctx.beginPath();
     ctx.ellipse(Math.random() * 256, Math.random() * 256, 20 + Math.random() * 60, 16 + Math.random() * 50, Math.random() * 3, 0, Math.PI * 2);
     ctx.fill();
@@ -306,6 +310,10 @@ function enterVehicle(v) {
     audio.crash();
   };
   v.mesh.add(headlightLight, headlightLight.target, headGlow);
+  // Restore full vehicle beam (on-foot mode runs a dim phone torch instead)
+  headlightLight.distance = 42;
+  headlightLight.angle = 0.55;
+  headlightLight.penumbra = 0.45;
   el.vehicleName.textContent = v.spec.label;
   el.speedo.style.display = 'block';
   v.onForcedExit = () => {
@@ -809,8 +817,25 @@ function step(dt) {
         scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 470, 1 - Math.pow(0.3, dt));
       }
     }
-    headlightLight.intensity = dayNight.nightFactor * 60;
-    headGlow.intensity = dayNight.nightFactor * 5;
+    if (state.driving) {
+      headlightLight.intensity = dayNight.nightFactor * 60;
+      headGlow.intensity = dayNight.nightFactor * 5;
+    } else {
+      // On foot: a phone torch, not headlights — the full 60-intensity beam
+      // flooded half the street white around the player at night. Keep the
+      // center under ~1.0 too: 8 at 1.5m decayed past white and re-created
+      // the flood pool directly underfoot.
+      headlightLight.intensity = dayNight.nightFactor * 1.8;
+      headlightLight.distance = 15;
+      headlightLight.angle = 0.38;
+      headlightLight.penumbra = 0.7;
+      headlightLight.target.position.set(
+        player.pos.x + Math.sin(player.heading ?? 0) * 10,
+        0,
+        player.pos.z + Math.cos(player.heading ?? 0) * 10
+      );
+      headGlow.intensity = dayNight.nightFactor * 0.6;
+    }
     // Vehicle lights: running tails/headlamp glow at night, brake flare, dead
     // when the vehicle is a wreck.
     {
@@ -829,7 +854,7 @@ function step(dt) {
         m.color.setHex(m.userData.base).multiplyScalar(0.35 + glow * 1.35);
       }
       // Street-lamp light pools glow with the night, die in power cuts
-      if (city.lampPoolMat) city.lampPoolMat.opacity = glow * 0.75;
+      if (city.lampPoolMat) city.lampPoolMat.opacity = glow * 0.45;
     }
 
     // Damaged vehicle smoke trail

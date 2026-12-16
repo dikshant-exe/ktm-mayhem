@@ -101,6 +101,7 @@ uniform float uHaze;
 uniform float uSeed;
 uniform vec3 uBase;
 uniform vec3 uRock;
+uniform float uGlowK;
 varying vec3 vPos;
 
 const float TAU = 6.28318530718;
@@ -175,6 +176,13 @@ void main() {
 
   // Gentle per-pixel striation so slopes never read as flat gradients
   col *= 0.93 + ridged(t, 300.0, uSeed + 23.1) * 0.14;
+
+  // Alpenglow: when the sun rides the horizon, sun-facing flanks take a warm
+  // burn while shaded flanks sink toward violet. Without this split the dusk
+  // ring reads as one uniform purple sawtooth.
+  float flank = clamp(0.5 + 0.5 * cos(az - sunAz), 0.0, 1.0);
+  vec3 duskMult = mix(vec3(0.60, 0.55, 0.85), vec3(1.35, 1.00, 0.82), flank);
+  col *= mix(vec3(1.0), duskMult, uGlowK * (0.55 + 0.30 * elev));
 
   // Aerial perspective: dust pools at the foot of each range
   float hz = uHaze * (1.15 - 0.35 * elev) + exp(-max(vPos.y, 0.0) * 0.05) * 0.12;
@@ -285,6 +293,7 @@ export class Sky {
           hazeColor: { value: new THREE.Color(0xd8dcc8) },
           sunDir: { value: new THREE.Vector3(0.4, 0.5, 0.2) },
           nightK: { value: 1 },
+          uGlowK: { value: 0 },
           uHeight: { value: height },
           uPeakPow: { value: peakPow },
           uSnowLine: { value: snow > 0 ? snow : 2.0 },
@@ -336,8 +345,14 @@ export class Sky {
     // Stars fade in with night; ridges sink deep into darkness
     this.stars.material.opacity = nightFactor * 0.9;
     const ridgeK = 1 - nightFactor * 0.9;
+    // Alpenglow strength: full when the sun sits near the horizon, gone when
+    // it climbs (or has set — nightK crushes the ridge colour anyway)
+    const glowK = sunDirWorld
+      ? THREE.MathUtils.clamp(1 - Math.abs(sunDirWorld.y) * 4.5, 0, 1) * (1 - nightFactor * 0.3)
+      : 0;
     for (const r of this.ridges) {
       r.mat.uniforms.nightK.value = ridgeK;
+      r.mat.uniforms.uGlowK.value = glowK;
       r.mat.uniforms.hazeColor.value.copy(this.domeUniforms.horizonColor.value);
       if (sunDirWorld) r.mat.uniforms.sunDir.value.copy(sunDirWorld);
     }
