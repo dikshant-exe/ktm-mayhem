@@ -310,7 +310,8 @@ export function buildScooterModel() {
   lampRing.rotation.x = Math.PI / 2 - 0.35;
   lampRing.position.set(0, 0.14, 0.26);
   steerCol.add(lampRing);
-  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), mat(0x2e3236, 0xffc94d, 0.4));
+  const headMat = mat(0x2e3236, 0xffc94d, 0.2);
+  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), headMat);
   headlight.scale.set(1, 1, 0.55);
   headlight.position.set(0, 0.14, 0.30);
   steerCol.add(headlight);
@@ -369,7 +370,10 @@ export function buildScooterModel() {
   riderParts.rider.traverse((o) => { o.userData.keep = true; });
   steerCol.traverse((o) => { o.userData.keep = true; }); // handlebar steers
   mergeVehicleBody(group);
-  return { group, wheels, steer: [wheelFront], driver: riderParts.rider, headlight, tailMat, rider: riderParts };
+  // headlight must be the MATERIAL: the day/night loop drives
+  // v.headlight.emissiveIntensity — passing the mesh left scooters glowing
+  // amber at noon (the write landed on the Mesh, not the material).
+  return { group, wheels, steer: [wheelFront], driver: riderParts.rider, headlight: headMat, tailMat, rider: riderParts };
 }
 
 // The rider sits on the scooter (rigged, frozen Sitting clip).
@@ -535,14 +539,17 @@ export function buildTempoModel() {
   tail.position.set(0, 0.85, -1.48);
   g.add(tail);
 
-  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), mat(0x2e3236, 0xffc94d, 0.4));
+  const headMat = mat(0x2e3236, 0xffc94d, 0.2);
+  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), headMat);
   headlight.scale.set(1, 1, 0.55);
   headlight.position.set(0, 0.62, 1.52);
   g.add(headlight);
 
   mergeVehicleBody(g);
   g.userData.paint = paint;
-  return { group: g, wheels, steer: [wheelFront], driver: tempoDriver, headlight, tailMat };
+  // headlight = the material (see scooter note above) — the mesh variant
+  // left tempos glowing amber at noon.
+  return { group: g, wheels, steer: [wheelFront], driver: tempoDriver, headlight: headMat, tailMat };
 }
 
 export function buildPoliceModel() {
