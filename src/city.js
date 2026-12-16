@@ -708,10 +708,14 @@ export function makeGlowTexture(inner = 'rgba(255,236,190,0.55)', outer = 'rgba(
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
   g.addColorStop(0, inner);
-  g.addColorStop(0.5, inner.replace(/[\d.]+\)$/, '0.18)'));
+  // Hot core dies quickly, long dim tail: a real lamp pool is a bright hotspot
+  // right under the head with fast falloff — the old even gradient put a
+  // uniform milky disc half a road wide under every lamp.
+  g.addColorStop(0.16, inner);
+  g.addColorStop(0.42, inner.replace(/[\d.]+\)$/, '0.14)'));
   // Die out well inside the quad — additive planes whose gradient touches the
   // rim show their square boundary as a hard straight edge at night.
-  g.addColorStop(0.78, inner.replace(/[\d.]+\)$/, '0)'));
+  g.addColorStop(0.74, inner.replace(/[\d.]+\)$/, '0)'));
   g.addColorStop(1, outer);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
@@ -1390,7 +1394,7 @@ export function buildCity(scene) {
   // Shared lamp light-pool material (filled in by the street-lamp block below,
   // faded in/out by the main loop as night falls).
   const lampPoolMat = new THREE.MeshBasicMaterial({
-    map: makeGlowTexture('rgba(255,226,170,0.85)'),
+    map: makeGlowTexture('rgba(255,208,148,0.8)'),
     transparent: true,
     blending: THREE.AdditiveBlending,
     depthWrite: false,

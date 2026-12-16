@@ -55,18 +55,24 @@ export class DayNight {
     const daylight = THREE.MathUtils.clamp(this.sunHeight * 1.6 + 0.25, 0, 1);
     this._night = 1 - daylight;
 
+    // Monsoon overcast: main.js feeds rain intensity in via rainDim. Cloud
+    // cover kills the direct sun, flattens and cools the ambient — a noon
+    // downpour used to keep full-strength sun and crisp shadows.
+    const rain = THREE.MathUtils.clamp(this.rainDim || 0, 0, 1);
+
     // Sun light direction (offset applied from the player position by main)
     this.sunOffset = new THREE.Vector3(Math.cos(ang) * 60, Math.max(this.sunHeight, 0.05) * 70 + 8, 24);
     this.sun.position.copy(this.sunOffset);
-    this.sun.intensity = 0.15 + daylight * 1.85;
+    this.sun.intensity = (0.15 + daylight * 1.85) * (1 - rain * 0.72);
     // Low sun cuts through dust: deep amber at dawn/dusk, near-white at noon
     const sunWarmth = 1 - THREE.MathUtils.clamp(this.sunHeight * 1.8, 0, 1);
     this.sun.color.setHex(0xfff1dc).lerp(new THREE.Color(0xffb066), sunWarmth * 0.85);
-    this.hemi.intensity = 0.42 + daylight * 0.95;
+    this.hemi.intensity = (0.42 + daylight * 0.95) * (1 - rain * 0.28) + rain * 0.16;
     // Day fill: desaturated a touch toward gray so shadowed asphalt reads
     // dusty rather than navy-violet against warm paving (KTM shade bounce is
-    // dust-colored, not sky-blue).
-    this.hemi.color.setHex(0xc9d6de).lerp(new THREE.Color(0x2a3560), this._night);
+    // dust-colored, not sky-blue). Rain pushes it overcast-gray.
+    this.hemi.color.setHex(0xc9d6de).lerp(new THREE.Color(0x2a3560), this._night)
+      .lerp(new THREE.Color(0x9aa7b4), rain * 0.7);
     if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color).lerp(new THREE.Color(0x3a2f26), this._night * 0.6);
 
     // Sky: blend night -> sunset -> day

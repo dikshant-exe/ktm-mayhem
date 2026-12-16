@@ -5,7 +5,9 @@ import * as THREE from 'three';
 
 const AREA = 44;   // width/depth of rain volume around player
 const TOP = 26;    // rain spawns this high
-const DROPS = 420;
+const DROPS = 650;
+const DROP_LEN = 1.4;  // streak length in metres
+const SLANT = 0.22;    // wind slant: x offset per full drop length
 
 export class Monsoon {
   constructor(scene) {
@@ -13,7 +15,7 @@ export class Monsoon {
     this.state = 'dry';
     this.timer = 20 + Math.random() * 25;
 
-    // Line-segment streaks
+    // Line-segment streaks, slanted with the wind
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(DROPS * 6); // 2 points per drop
     for (let i = 0; i < DROPS; i++) {
@@ -21,11 +23,11 @@ export class Monsoon {
       const y = Math.random() * TOP;
       const z = (Math.random() - 0.5) * AREA;
       pos[i * 6] = x; pos[i * 6 + 1] = y; pos[i * 6 + 2] = z;
-      pos[i * 6 + 3] = x; pos[i * 6 + 4] = y - 0.7; pos[i * 6 + 5] = z;
+      pos[i * 6 + 3] = x + SLANT; pos[i * 6 + 4] = y - DROP_LEN; pos[i * 6 + 5] = z;
     }
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.mat = new THREE.LineBasicMaterial({
-      color: 0x9fc4e8, transparent: true, opacity: 0, depthWrite: false,
+      color: 0x51616e, transparent: true, opacity: 0, depthWrite: false,
     });
     this.lines = new THREE.LineSegments(geo, this.mat);
     this.lines.frustumCulled = false;
@@ -42,7 +44,7 @@ export class Monsoon {
     return null; // caller falls back to day/night label
   }
 
-  update(dt, playerPos) {
+  update(dt, playerPos, nightFactor = 0) {
     this.timer -= dt;
     if (this.timer <= 0) {
       if (this.state === 'dry') {
@@ -68,12 +70,25 @@ export class Monsoon {
         const z = (Math.random() - 0.5) * AREA;
         const y = TOP + Math.random() * 6;
         p[o] = x; p[o + 1] = y; p[o + 2] = z;
-        p[o + 3] = x; p[o + 4] = y - 0.7; p[o + 5] = z;
+        p[o + 3] = x + SLANT; p[o + 4] = y - DROP_LEN; p[o + 5] = z;
       }
     }
     this.geo.attributes.position.needsUpdate = true;
     this.lines.position.set(playerPos.x, 0, playerPos.z);
-    this.mat.opacity = this.rain * 0.7;
+
+    // Streak tint follows the light: pale additive lines vanish against a
+    // bright daytime sky (the monsoon used to be invisible at noon), so by
+    // day the streaks run DARKER than the scene; at night they glow.
+    const dayCol = new THREE.Color(0x51616e);
+    const nightCol = new THREE.Color(0x9fb6cf);
+    this.mat.color.copy(dayCol).lerp(nightCol, nightFactor);
+    this.mat.opacity = this.rain * THREE.MathUtils.lerp(0.42, 0.6, nightFactor);
+    const wantBlend = nightFactor > 0.5
+      ? THREE.AdditiveBlending : THREE.NormalBlending;
+    if (this.mat.blending !== wantBlend) {
+      this.mat.blending = wantBlend;
+      this.mat.needsUpdate = true;
+    }
     this.lines.visible = this.rain > 0.02;
   }
 }

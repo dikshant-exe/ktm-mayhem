@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { roads, SPACING, GRID_N, ROAD_HALF } from './city.js';
-import { Assets } from './assets.js';
+import { Assets, deepClone } from './assets.js';
 
 // Unified vehicle system: every vehicle (scooter, hatchback, microbus, tempo,
 // police cruiser) is the same class in one of three modes:
 //   'ai'     — lane-driving traffic
 //   'player' — driven by the player
 //   'parked' — sitting still, free to be entered (jacked)
-// Cars, vans and trucks are real CC0 models (Kenney Car Kit). The scooter and
-// the tempo (auto-rickshaw) are composed bodies — smooth extruded shells over
-// real Kenney wheels — until CC0 GLB sources for them turn up.
+// Cars, vans and trucks are real CC0 models (Kenney Car Kit). The scooter is
+// a real CC-BY Poly model (see CREDITS.md); the tempo (auto-rickshaw) remains
+// a composed body — extruded shells over real Kenney wheels — until a GLB
+// source for it turns up.
 
 export const LANE = 2.6;
 
@@ -151,229 +152,82 @@ function kenneyWheel(color = 'wheel-default') {
   return w;
 }
 
-// Delivery scooter: extruded side-profile shells (real scooter silhouette,
-// not blobs), real wheels, rigged rider in the Sitting clip, delivery box.
+// Delivery scooter: the real "low poly scooter" GLB (CC-BY, see CREDITS)
+// dressed for work — rigged rider in the Sitting clip, delivery box on a
+// rack, taillight + plate. The GLB's wheels are baked into the mesh, so no
+// spin/steer animation (invisible at scooter speeds from the chase cam).
 export function buildScooterModel() {
   const group = new THREE.Group();
-  const paint = paintMat(SCOOTER_COLORS[Math.floor(Math.random() * SCOOTER_COLORS.length)]);
-  // Second panel tone — everything in one colour fused into a single blob
-  // from 3m behind; classic scooters run a darker pressed-steel lower body.
-  const paintDark = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(paint.color).multiplyScalar(0.62),
-    roughness: paint.roughness,
-  });
   const dark = trimMat();
   const chrome = new THREE.MeshStandardMaterial({ color: 0xc9d0da, roughness: 0.25, metalness: 0.8 });
 
-  // Extrude a closed 2D profile (x = forward, y = up) into a shell of the
-  // given width, bevelled so the edges read as pressed steel.
-  const extrudeSide = (shape, width, material) => {
-    const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: width - 0.07, bevelEnabled: true, bevelThickness: 0.035,
-      bevelSize: 0.035, bevelSegments: 3, curveSegments: 14,
+  // Body: the Poly scooter, per-instance materials so a shop respray only
+  // hits this one bike. It ships pale-blue/white; pick the "BLUE" panel as
+  // the paint channel (falls back to white).
+  const body = Assets.scooter ? deepClone(Assets.scooter) : null;
+  let paint = null;
+  if (body) {
+    body.traverse((o) => {
+      if (o.isMesh && o.material && !Array.isArray(o.material)) {
+        o.material.roughness = 0.62;
+        o.material.metalness = 0.08;
+        if (!paint && /blue/i.test(o.material.name || '')) paint = o.material;
+      }
     });
-    // Shape x (forward) -> world z; extrude depth -> world x (lateral)
-    geo.rotateY(-Math.PI / 2);
-    geo.translate(width / 2, 0, 0);
-    return new THREE.Mesh(geo, material);
-  };
-  const shell = (pts, width, material) => {
-    const s = new THREE.Shape();
-    s.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) {
-      const p = pts[i];
-      if (p.length === 4) s.quadraticCurveTo(p[0], p[1], p[2], p[3]);
-      else s.lineTo(p[0], p[1]);
-    }
-    s.closePath();
-    return extrudeSide(s, width, material);
-  };
+    group.add(body);
+  }
+  if (!paint) paint = paintMat(SCOOTER_COLORS[0]);
+  group.userData.paint = paint;
 
-  // Rear body: short cowl under the seat (Honda-Cub layout) — the tail ends
-  // before the wheel so the painted fender over the tyre stays visible from
-  // behind instead of the body slab hiding it.
-  const rear = shell([
-    [-0.42, 0.30],
-    [-0.46, 0.52, -0.40, 0.66],   // rounded tail
-    [-0.20, 0.84, 0.00, 0.80],    // cowl crest
-    [-0.04, 0.66, 0.04, 0.52],    // down to the seat lip
-    [0.10, 0.40],                 // under-seat dip
-    [0.06, 0.24],
-    [-0.36, 0.24],
-  ], 0.24, paintDark);
-  group.add(rear);
-
-  // Rear fender: painted arc hugging the tyre, exposed behind the body —
-  // and WIDER than the body so it reads as a flared mudguard from directly
-  // behind instead of vanishing behind the body's silhouette.
-  const fender = (() => {
-    const cx = -0.68, cy = WHEEL_R, rOut = WHEEL_R + 0.12, rIn = WHEEL_R + 0.03;
-    const s = new THREE.Shape();
-    s.absarc(cx, cy, rOut, -0.35, Math.PI + 0.35, false);
-    s.absarc(cx, cy, rIn, Math.PI + 0.35, -0.35, true);
-    s.closePath();
-    return extrudeSide(s, 0.30, paint);
-  })();
-  group.add(fender);
-  // Taillight lives ON the fender lip (was a floating red rectangle on the box)
+  // Taillight on the tail + white number plate below it — street-legal cues
+  // that break up the painted mass behind the rear wheel.
   const tailMat = mat(0x5a1010, 0xff2a2a, 0.55);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.06, 0.04), tailMat);
-  tail.position.set(0, 0.66, -1.00);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.04), tailMat);
+  tail.position.set(0, 0.62, -0.83);
   tail.rotation.x = -2.35;
   group.add(tail);
-  // White number plate below the taillight — a street-legal bike cue that
-  // breaks up the painted mass behind the wheel
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.13, 0.02), mat(0xf2f0e8));
-  plate.position.set(0, 0.52, -1.02);
+  plate.position.set(0, 0.48, -0.86);
   plate.rotation.x = -0.3;
   group.add(plate);
-  // Chrome grab rail behind the saddle — reads "motorcycle" from behind
-  const rail = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.016, 8, 16, Math.PI), chrome);
-  rail.position.set(0, 0.88, -0.52);
-  rail.rotation.x = Math.PI / 2 - 0.35;
-  group.add(rail);
 
-  // Floorboard: flat pressed deck joining body and leg shield (darker tone
-  // so shield / body / board read as three panels, not one mass).
-  const floor = shell([
-    [0.02, 0.24],
-    [0.72, 0.30, 0.86, 0.52],     // kicks up into the shield
-    [0.44, 0.38],
-    [0.06, 0.38],
-  ], 0.40, paintDark);
-  group.add(floor);
-
-  // Front leg shield: S-curve slab sweeping up to the handlebar base.
-  const shield = shell([
-    [0.62, 0.50],
-    [0.86, 0.72, 0.90, 0.98],     // belly out, then up
-    [0.86, 1.26, 0.72, 1.32],     // rounded top
-    [0.60, 1.24],
-    [0.52, 0.98, 0.56, 0.72],     // inner curve
-  ], 0.30, paint);
-  group.add(shield);
-
-  // Handlebar cape: swept panel bridging shield top -> steering column so
-  // the bar doesn't hover disconnected when seen from behind/above.
-  const cape = shell([
-    [0.50, 1.24],
-    [0.72, 1.30, 0.74, 1.38],
-    [0.66, 1.46, 0.56, 1.48],
-    [0.30, 1.42, 0.22, 1.34],
-    [0.24, 1.20],
-    [0.42, 1.14],
-  ], 0.22, paintDark);
-  cape.position.set(0, 0, 0.06);
-  group.add(cape);
-
-  // Seat: proper scooter saddle — dished flat top, rounded nose and tail —
-  // not a scaled capsule (which read as a pool noodle).
-  const seat = shell([
-    [-0.30, 0.90],
-    [-0.22, 0.97, -0.10, 0.99],   // tail rises a touch
-    [0.10, 0.96],
-    [0.20, 0.88, 0.16, 0.82],     // nose rolls under
-    [-0.10, 0.80],
-    [-0.24, 0.82],
-  ], 0.30, trimMat());
-  seat.position.set(0, 0.05, -0.36);
-  group.add(seat);
-
-  // Steering column, bar, grips, mirrors, round headlamp in a painted cowl.
-  const steerCol = new THREE.Group();
-  steerCol.position.set(0, 0.95, 0.70);
-  group.add(steerCol);
-  const colMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.34, 10), chrome);
-  colMesh.rotation.x = 0.5;
-  colMesh.position.y = 0.08;
-  steerCol.add(colMesh);
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.82, 8), chrome);
-  bar.rotation.z = Math.PI / 2;
-  bar.position.y = 0.26;
-  steerCol.add(bar);
-  for (const sx of [-0.40, 0.40]) {
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.13, 8), trimMat());
-    grip.rotation.z = Math.PI / 2;
-    grip.position.set(sx, 0.26, 0);
-    steerCol.add(grip);
-    // Mirrors on stalks — the clearest "motorbike, not toy" cue from behind.
-    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.16, 6), chrome);
-    stalk.position.set(sx * 1.05, 0.42, -0.02);
-    stalk.rotation.z = sx > 0 ? -0.35 : 0.35;
-    steerCol.add(stalk);
-    const mirror = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), dark);
-    mirror.scale.set(1.35, 0.8, 0.45);
-    mirror.position.set(sx * 1.18, 0.5, -0.03);
-    steerCol.add(mirror);
-  }
-  const lampRing = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.12, 14), paint);
-  lampRing.rotation.x = Math.PI / 2 - 0.35;
-  lampRing.position.set(0, 0.14, 0.26);
-  steerCol.add(lampRing);
+  // Headlamp lens on the front apron (the day/night loop drives the material)
   const headMat = mat(0x2e3236, 0xffc94d, 0.2);
-  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), headMat);
-  headlight.scale.set(1, 1, 0.55);
-  headlight.position.set(0, 0.14, 0.30);
-  steerCol.add(headlight);
+  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10), headMat);
+  headlight.scale.set(1, 1.15, 0.5);
+  headlight.position.set(0, 0.78, 0.70);
+  group.add(headlight);
 
-  // Delivery box on a rack over the fender — single pressed case with a
-  // moulded lid seam (the old separate black slab read as glued-on), branded
-  // back panel. Top sits below the rider's shoulders so the rider reads first.
-  const delBox = shell([
-    [-0.20, -0.21],
-    [0.06, -0.23, 0.20, -0.12],   // rounded bottom-right corner
-    [0.22, 0.10, 0.20, 0.21],     // rounded top-right corner
-    [-0.06, 0.23, -0.20, 0.13],   // rounded top-left corner
-    [-0.22, -0.08],
-  ], 0.44, mat(0xf2ead8));
-  delBox.position.set(0, 1.05, -0.62);
-  delBox.rotation.x = -0.04;
+  // Delivery box on a rack over the tail — pressed case, moulded lid seam,
+  // branded back panel. Top sits below the rider's shoulders so the rider
+  // reads first from behind.
+  const delBox = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.44, 0.44), mat(0xf2ead8));
+  delBox.position.set(0, 0.98, -0.60);
+  delBox.rotation.x = -0.03;
   group.add(delBox);
   const lidSeam = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.42), mat(0xd8cfb9));
-  lidSeam.position.set(0, 1.24, -0.62);
+  lidSeam.position.set(0, 1.17, -0.60);
   group.add(lidSeam);
-  // Brand plate on the back of the case
   const brand = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.16), new THREE.MeshBasicMaterial({ map: makeBrandTexture() }));
-  brand.position.set(0, 1.06, -0.875);
+  brand.position.set(0, 0.94, -0.835);
   brand.rotation.y = Math.PI;
   group.add(brand);
   // Rack tubes: body tail -> box underside
   for (const sx of [-0.14, 0.14]) {
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.44, 6), chrome);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.42, 6), chrome);
     tube.rotation.x = 0.8;
-    tube.position.set(sx, 0.74, -0.52);
+    tube.position.set(sx, 0.70, -0.52);
     group.add(tube);
   }
-  // Exhaust canister tucked along the fender's right side
-  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.44, 10), mat(0x9aa0a8));
-  exhaust.rotation.x = Math.PI / 2 - 0.10;
-  exhaust.position.set(0.10, 0.30, -0.50);
-  group.add(exhaust);
 
-  // Wheels (real Kenney wheels) — front one steers.
-  const wheels = [];
-  const wheelFront = new THREE.Group();
-  wheelFront.position.set(0, WHEEL_R, 0.78);
-  const wf = kenneyWheel();
-  if (wf) wheelFront.add(wf);
-  group.add(wheelFront);
-  wheels.push(wheelFront);
-  const wheelRear = new THREE.Group();
-  wheelRear.position.set(0, WHEEL_R, -0.68);
-  const wr = kenneyWheel('wheel-dark');
-  if (wr) wheelRear.add(wr);
-  group.add(wheelRear);
-  wheels.push(wheelRear);
-
-  group.userData.paint = paint;
   const riderParts = addRider(group);
   riderParts.rider.traverse((o) => { o.userData.keep = true; });
-  steerCol.traverse((o) => { o.userData.keep = true; }); // handlebar steers
+  group.traverse((o) => { if (o.isMesh && !o.userData.keep) o.castShadow = true; });
   mergeVehicleBody(group);
   // headlight must be the MATERIAL: the day/night loop drives
   // v.headlight.emissiveIntensity — passing the mesh left scooters glowing
   // amber at noon (the write landed on the Mesh, not the material).
-  return { group, wheels, steer: [wheelFront], driver: riderParts.rider, headlight: headMat, tailMat, rider: riderParts };
+  return { group, wheels: [], steer: null, driver: riderParts.rider, headlight: headMat, tailMat, rider: riderParts };
 }
 
 // The rider sits on the scooter (rigged, frozen Sitting clip).

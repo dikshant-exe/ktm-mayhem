@@ -97,12 +97,14 @@ function makeGroundDetailTexture() {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#967f5f';
   ctx.fillRect(0, 0, 512, 512);
-  // Dry-grass patches (olive, ragged edges via many small stamps)
+  // Dry-grass patches (dusty olive, ragged edges via many small stamps).
+  // Kept desaturated — greener stamps tiled into lawn-green patches between
+  // downtown buildings, reading as park grass in a wall-to-wall district.
   for (let i = 0; i < 220; i++) {
     const x = Math.random() * 512, y = Math.random() * 512;
     const r = 6 + Math.random() * 26;
-    const g = 96 + Math.random() * 34;
-    ctx.fillStyle = `rgba(${g - 18},${g + 8},${g - 42},${0.1 + Math.random() * 0.16})`;
+    const g = 108 + Math.random() * 30;
+    ctx.fillStyle = `rgba(${g + 26},${g + 10},${g - 28},${0.08 + Math.random() * 0.12})`;
     for (let s = 0; s < 14; s++) {
       ctx.beginPath();
       ctx.ellipse(x + (Math.random() - 0.5) * r * 2, y + (Math.random() - 0.5) * r * 2, r * (0.3 + Math.random() * 0.5), r * (0.2 + Math.random() * 0.4), Math.random() * 3, 0, Math.PI * 2);
@@ -257,9 +259,12 @@ const el = {
   cash: document.getElementById('cash'),
   speedNum: document.getElementById('speedNum'),
   speedo: document.getElementById('speedo'),
+  // hidden until the player enters a vehicle (was visible at 0 km/h on foot)
+
   toast: document.getElementById('toast'),
   vehicleName: document.getElementById('vehicleName'),
 };
+el.speedo.style.display = 'none';
 let toastTimer = null;
 function toast(msg, ms = 1200) {
   el.toast.textContent = msg;
@@ -463,7 +468,7 @@ if (urlTime) dayNight.time = parseFloat(urlTime) || 0;
 
 // ---------- Monsoon + weather polish ----------
 const monsoon = new Monsoon(scene);
-const weatherFX = new WeatherFX(scene, { roadMat: city.roadMat, roads, roadHalf: ROAD_HALF });
+const weatherFX = new WeatherFX(scene, { roadMats: city.roadMats, roads, roadHalf: ROAD_HALF });
 const urlRain = new URLSearchParams(location.search).get('rain');
 if (urlRain === '1') { monsoon.state = 'rain'; monsoon.timer = 9999; monsoon.rain = 0.9; }
 
@@ -798,14 +803,19 @@ function step(dt) {
     if (state.driving) stunts.update(dt, state.vehicle);
     missions.update(dt, f.pos, clock.elapsedTime);
 
-    monsoon.update(dt, f.pos);
+    monsoon.update(dt, f.pos, dayNight.nightFactor);
     if (state.driving) state.vehicle.grip = monsoon.gripFactor;
+    dayNight.rainDim = monsoon.rain;
     dayNight.update(dt);
     weatherFX.update(dt, f.pos, monsoon.rain, dayNight.sunHeight);
     {
       const wEl = document.getElementById('weather');
       const mLabel = monsoon.label;
-      const base = mLabel ? `${mLabel} · ${dayNight.label}` : dayNight.label;
+      // Raining at noon under a ☀️ Day icon read as a UI bug — dull the sun
+      // glyph whenever the monsoon label is up.
+      const base = mLabel
+        ? `${mLabel} · ${dayNight.label.replace('☀️', '🌥️')}`
+        : dayNight.label;
       wEl.textContent = dayNight.loadshedding ? `🕯️ Loadshedding · ${base}` : base;
       if (monsoon.rain > 0.02) {
         scene.background.lerp(_rainSky, monsoon.rain * 0.75);
@@ -825,16 +835,19 @@ function step(dt) {
       // flooded half the street white around the player at night. Keep the
       // center under ~1.0 too: 8 at 1.5m decayed past white and re-created
       // the flood pool directly underfoot.
-      headlightLight.intensity = dayNight.nightFactor * 1.8;
-      headlightLight.distance = 15;
-      headlightLight.angle = 0.38;
-      headlightLight.penumbra = 0.7;
+      // Dial the torch way down: at 1.8 int / 15m the beam stamped a ~6m
+      // milky-white disc on the road (worse than no light at all). This is a
+      // phone torch, not a floodlight — a soft pool just ahead of the feet.
+      headlightLight.intensity = dayNight.nightFactor * 0.5;
+      headlightLight.distance = 9;
+      headlightLight.angle = 0.52;
+      headlightLight.penumbra = 1.0;
       headlightLight.target.position.set(
-        player.pos.x + Math.sin(player.heading ?? 0) * 10,
+        player.pos.x + Math.sin(player.heading ?? 0) * 6,
         0,
-        player.pos.z + Math.cos(player.heading ?? 0) * 10
+        player.pos.z + Math.cos(player.heading ?? 0) * 6
       );
-      headGlow.intensity = dayNight.nightFactor * 0.6;
+      headGlow.intensity = dayNight.nightFactor * 0.22;
     }
     // Vehicle lights: running tails/headlamp glow at night, brake flare, dead
     // when the vehicle is a wreck.
@@ -854,7 +867,8 @@ function step(dt) {
         m.color.setHex(m.userData.base).multiplyScalar(0.35 + glow * 1.35);
       }
       // Street-lamp light pools glow with the night, die in power cuts
-      if (city.lampPoolMat) city.lampPoolMat.opacity = glow * 0.45;
+      // (0.34: at 0.45 the additive quad + bloom blew to a white flood)
+      if (city.lampPoolMat) city.lampPoolMat.opacity = glow * 0.34;
     }
 
     // Damaged vehicle smoke trail

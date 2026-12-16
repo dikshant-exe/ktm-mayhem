@@ -17,6 +17,7 @@ const PATHS = {
   car: 'assets/models/car/',
   cow: 'assets/models/cow/',
   city: 'assets/models/city/',
+  scooter: 'assets/models/scooter/',
 };
 
 const CHAR_FILES = [
@@ -40,6 +41,11 @@ const ANIMAL_FILES = ['Cow', 'Dog'];
 const NATURE_FILES = ['CommonTree_1', 'CommonTree_2', 'CommonTree_3'];
 
 const WHEEL_FILES = ['wheel-default', 'wheel-dark'];
+
+// Player/AI scooter: "low poly scooter" by Thomas Saint Pierre (s1pierro),
+// Google Poly archive, CC-BY 3.0 (see CREDITS.md). Static mesh — wheels are
+// part of the body, so no spin animation; the rider is posed on top.
+const SCOOTER_FILES = ['low-poly-scooter'];
 
 // Downtown City Megakit (Quaternius, CC0) — modular wall/window/roof/prop pieces.
 export const CITY_FILES = [
@@ -96,7 +102,7 @@ function normalize(scene, { targetHeight = null, targetLength = null, yaw = 0 } 
 
 // Clone a template deep (skeleton-safe) and, optionally, remap materials so
 // clones don't share wreck/paint state.
-function deepClone(template) {
+export function deepClone(template) {
   const clone = SkeletonUtils.clone(template);
   clone.traverse((o) => {
     if (o.isMesh || o.isSkinnedMesh) {
@@ -157,6 +163,7 @@ export const Assets = {
   cars: {},       // file stem -> Group
   wheels: {},     // file stem -> Group (spare wheels for scooter/tempo builds)
   animals: {},    // stem -> { template, rig }
+  scooter: null,  // Poly scooter template (static, normalized to 1.8m)
   city: {},       // Downtown City Megakit modules (native scale)
   trees: [],      // Nature kit trees, normalized to ~7m, feet at y=0
 
@@ -183,6 +190,17 @@ export const Assets = {
 
     for (const [f, gltf] of await loadAll(WHEEL_FILES, PATHS.car)) {
       this.wheels[f] = normalize(gltf.scene, { targetHeight: 0.62 });
+    }
+
+    for (const [f, gltf] of await loadAll(SCOOTER_FILES, PATHS.scooter)) {
+      // The Poly archive orients vehicles along +X; yaw it to the game's
+      // +Z forward before normalizing (normalize bakes the box AFTER, but
+      // measures it on the scene as loaded — so rotate the scene itself).
+      gltf.scene.rotation.y -= Math.PI / 2;
+      gltf.scene.updateMatrixWorld(true);
+      const t = normalize(gltf.scene, { targetLength: 1.8 });
+      t.name = f;
+      this.scooter = t;
     }
 
     // Street-fleet repaint prep: the Car Kit bakes every part colour into one

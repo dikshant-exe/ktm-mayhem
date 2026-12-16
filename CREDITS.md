@@ -1,8 +1,8 @@
 # Credits
 
 KTM Mayhem builds on generous CC0 asset packs. All characters, animals, cars,
-vans and trucks are real third-party models; the scooter, auto-rickshaw (tempo),
-streets and buildings are original work.
+vans, trucks and the scooter are real third-party models; the auto-rickshaw
+(tempo), streets and buildings are original work.
 
 ## 3D models (all CC0 / public domain)
 
@@ -20,6 +20,13 @@ streets and buildings are original work.
 - **Quaternius** — *Nature Kit* (Stylized Nature pack)
   - CommonTree_1/2/3 street trees (`.glb`, textures re-encoded to WebP
     via gltf-transform; instanced in the renderer).
+- **Thomas Saint Pierre (s1pierro)** — *"low poly scooter"*, Google Poly
+  archive — **CC-BY 3.0** (https://creativecommons.org/licenses/by/3.0/)
+  - Vespa-style step-through scooter the player rides (`.glb`, static mesh,
+    ~1.1k tris; rider, delivery box and lights added on top). Sourced from
+    the CC-BY-only Google Poly mirror dataset `codepawl/google-poly-glb`
+    (https://huggingface.co/datasets/codepawl/google-poly-glb). Modified
+    (rescaled/re-oriented); license requires credit — this file is it.
 
 Redistribution: the GLBs in `public/assets/models/` were optimized
 (animation pruning, keyframe decimation, vertex quantization via
@@ -30,8 +37,8 @@ from the https://github.com/shorepine/kenney mirror.
 
 ## Original work
 
-- Scooter and tempo (auto-rickshaw) bodies: composed geometry over Kenney
-  wheels (no CC0 GLB of either exists yet — see BOSS.md).
+- Tempo (auto-rickshaw) body: composed geometry over Kenney wheels (no CC0
+  GLB of one exists yet — see BOSS.md).
 - Streets, buildings, shopfronts, signs, trees, street furniture: procedural.
 - Audio: 100% WebAudio synthesis (engine, siren, radio stations, SFX).
 - All names, characters, story text and liveries are original.
