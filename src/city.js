@@ -440,6 +440,60 @@ function makeAsphaltTexture() {
   return t;
 }
 
+// One worn centre-line dash: broken paint with scuffed holes where tyres
+// chewed it, ragged edges, dust baked into the chalk. Alpha erosion is what
+// stops a dash reading as crisp masking tape on the asphalt.
+function makeDashTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 256;
+  const ctx = c.getContext('2d');
+  // Paint body (white drawn by instance color; this is just alpha coverage)
+  ctx.clearRect(0, 0, 64, 256);
+  ctx.fillStyle = 'rgba(255,255,255,1)';
+  const pad = 7;
+  ctx.fillRect(pad, 6, 64 - pad * 2, 244);
+  // Scuffed holes — clusters near the ends where wheels scrub the paint
+  const hole = (x, y, r, a) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(0,0,0,${a})`);
+    g.addColorStop(0.7, `rgba(0,0,0,${a * 0.5})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.globalCompositeOperation = 'source-over';
+  };
+  for (let i = 0; i < 26; i++) {
+    const nearEnd = Math.random() < 0.55;
+    const y = nearEnd ? (Math.random() < 0.5 ? Math.random() * 60 : 196 + Math.random() * 60) : 20 + Math.random() * 216;
+    hole(6 + Math.random() * 52, y, 3 + Math.random() * 7, 0.5 + Math.random() * 0.5);
+  }
+  // Thin horizontal scratch-outs (tyre drags across the line)
+  for (let i = 0; i < 7; i++) {
+    const y = Math.random() * 256;
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(4 + Math.random() * 20, y, 10 + Math.random() * 40, 1.5 + Math.random() * 2);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // Ragged edge nibbles
+  for (let i = 0; i < 30; i++) {
+    const side = Math.random() < 0.5 ? pad : 64 - pad;
+    hole(side, Math.random() * 256, 2 + Math.random() * 5, 0.6 + Math.random() * 0.4);
+  }
+  // Dust wash — faint grime baked into the remaining paint (keeps alpha, dims)
+  ctx.fillStyle = 'rgba(70,64,55,0.28)';
+  ctx.fillRect(0, 0, 64, 256);
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = `rgba(70,64,55,${0.08 + Math.random() * 0.1})`;
+    ctx.fillRect(Math.random() * 64, Math.random() * 256, 10 + Math.random() * 18, 10 + Math.random() * 18);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 // Rough paving slabs for footpaths (2.4m wide strips).
 function makePavingTexture() {
   const c = document.createElement('canvas');
@@ -1398,24 +1452,39 @@ export function buildCity(scene) {
   // --- Center lane dashes (instanced) ---
   // Lambert, not Basic: unlit chalk stayed full-bright inside shadowed
   // streets and read as giant white paint smears on the dark asphalt.
+  // Worn-paint texture + per-dash tone/scale jitter: crisp identical
+  // rectangles read as masking tape lying on the road.
+  const dashTex = makeDashTexture();
   const dashGeo = new THREE.PlaneGeometry(0.28, 2.0);
-  const dashMat = new THREE.MeshLambertMaterial({ color: 0xcdc7b2 });
+  const dashMat = new THREE.MeshLambertMaterial({ map: dashTex, transparent: true, depthWrite: false, color: 0xffffff });
   const perRoad = Math.ceil(len / 5) + 2;
   const dashCount = roads.length * 2 * perRoad;
   const dashes = new THREE.InstancedMesh(dashGeo, dashMat, dashCount);
   const qV = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
   const qH = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, Math.PI / 2));
+  const dashColor = new THREE.Color();
   let di = 0;
   for (const rx of roads) {
     for (let z = roads[0]; z <= roads[roads.length - 1]; z += 5) {
-      m4.compose(new THREE.Vector3(rx, 0.05, z), qV, new THREE.Vector3(1, 1, 1));
-      dashes.setMatrixAt(di++, m4);
+      const s = 0.85 + Math.random() * 0.3;
+      m4.compose(new THREE.Vector3(rx, 0.04, z), qV, new THREE.Vector3(0.8 + Math.random() * 0.3, s, 1));
+      dashes.setMatrixAt(di, m4);
+      // Per-dash paint tone: fresh cream through sun-bleached grey
+      const wear = Math.random();
+      dashColor.setRGB(0.80 - wear * 0.14, 0.78 - wear * 0.15, 0.70 - wear * 0.15);
+      dashes.setColorAt(di, dashColor);
+      di++;
     }
   }
   for (const rz of roads) {
     for (let x = roads[0]; x <= roads[roads.length - 1]; x += 5) {
-      m4.compose(new THREE.Vector3(x, 0.05, rz), qH, new THREE.Vector3(1, 1, 1));
-      dashes.setMatrixAt(di++, m4);
+      const s = 0.85 + Math.random() * 0.3;
+      m4.compose(new THREE.Vector3(x, 0.04, rz), qH, new THREE.Vector3(0.8 + Math.random() * 0.3, s, 1));
+      dashes.setMatrixAt(di, m4);
+      const wear = Math.random();
+      dashColor.setRGB(0.80 - wear * 0.14, 0.78 - wear * 0.15, 0.70 - wear * 0.15);
+      dashes.setColorAt(di, dashColor);
+      di++;
     }
   }
   dashes.count = di;
@@ -1525,7 +1594,7 @@ export function buildCity(scene) {
           geo.translate(x, y, z);
           staticBucket(mat).geos.push(geo);
         };
-        const house = (x, z, w, d, h, towardX, towardSign) => {
+        const house = (x, z, w, d, h, towardX, towardSign, plain = false) => {
           const fi = Math.floor(rng() * FACADES.length);
           addBox(facadeMatFor(fi, w, h), x, h / 2, z, w, h, d);
           obstacles.push({ x, z, hw: w / 2, hz: d / 2 });
@@ -1537,7 +1606,7 @@ export function buildCity(scene) {
             h += sh;
           }
           // Parapet ring on flat roofs
-          if (h > 4 && rng() < 0.6) {
+          if (!plain && h > 4 && rng() < 0.6) {
             const t = 0.14, ph = 0.55;
             addBox(clutterBkt(), x, h + ph / 2, z - d / 2 + t / 2, w, ph, t);
             addBox(clutterBkt(), x, h + ph / 2, z + d / 2 - t / 2, w, ph, t);
@@ -1545,7 +1614,7 @@ export function buildCity(scene) {
             addBox(clutterBkt(), x + w / 2 - t / 2, h + ph / 2, z, t, ph, d - t * 2);
           }
           // Rooftop shed room (dark box with a lighter door face)
-          if (h > 4.5 && rng() < 0.5) {
+          if (!plain && h > 4.5 && rng() < 0.5) {
             const shedMat = clutterMatFor(0x8d867e);
             const sw = 1.8 + rng(), sd = 1.6 + rng() * 0.6;
             const sx = x + (rng() - 0.5) * (w - sw - 0.6);
@@ -1553,13 +1622,13 @@ export function buildCity(scene) {
             addBox(shedMat, sx, h + 1.05, sz, sw, 2.1, sd);
           }
           // Black water tanks (very Kathmandu) — one or two
-          const tanks = h > 5 ? (rng() < 0.3 ? 2 : rng() < 0.75 ? 1 : 0) : 0;
+          const tanks = !plain && h > 5 ? (rng() < 0.3 ? 2 : rng() < 0.75 ? 1 : 0) : 0;
           for (let tk = 0; tk < tanks; tk++) {
             addCyl(clutterMatFor(0x1f2226),
               x + (rng() - 0.5) * w * 0.6, h + 0.45, z + (rng() - 0.5) * d * 0.6, 0.5, 0.9);
           }
           // Rebar stubs on unfinished tops
-          if (h > 5.5 && rng() < 0.3) {
+          if (!plain && h > 5.5 && rng() < 0.3) {
             const rustMat = clutterMatFor(0x6e4a3a);
             const n = 3 + Math.floor(rng() * 4);
             const bx = x + (rng() - 0.5) * w * 0.5;
@@ -1569,7 +1638,7 @@ export function buildCity(scene) {
             }
           }
           // TV antenna
-          if (h > 4 && rng() < 0.35) {
+          if (!plain && h > 4 && rng() < 0.35) {
             const darkMat = clutterMatFor(0x2a2d31);
             const ax = x + (rng() - 0.5) * w * 0.5;
             const az = z + (rng() - 0.5) * d * 0.5;
@@ -1577,7 +1646,7 @@ export function buildCity(scene) {
             addCyl(darkMat, ax, h + 1.5, az, 0.35, 0.03, 4);
           }
           // Neon trim strips on some taller houses (night glow)
-          if (h > 6 && rng() < 0.28) {
+          if (!plain && h > 6 && rng() < 0.28) {
             const color = NEON[Math.floor(rng() * NEON.length)];
             if (!neonMatCache.has(color)) {
               const nm = new THREE.MeshBasicMaterial({ color });
@@ -1603,7 +1672,7 @@ export function buildCity(scene) {
             addBox(shutMat, towardX ? x : x + (towardSign ? 1 : -1) * (w / 2 + 0.08), 1.3,
               towardX ? z + (towardSign ? 1 : -1) * (d / 2 + 0.08) : z,
               towardX ? w * 0.9 : 0.15, 2.6, towardX ? 0.15 : d * 0.9);
-            if (rng() < 0.5) {
+            if (!plain && rng() < 0.5) {
               const sMat = signMats[(i * 7 + j * 5 + Math.floor(rng() * SHOP_NAMES.length)) % signMats.length].mat;
               const out = (towardSign ? 1 : -1) * (towardX ? d / 2 + 0.2 : w / 2 + 0.2);
               if (towardX) {
@@ -1633,6 +1702,30 @@ export function buildCity(scene) {
             const mid = a + w / 2;
             if (edge.ax === 'x') house(cx + mid, edge.lat, w, d, h, true, edge.towardSign);
             else house(edge.lat, cz + mid, d, w, h, false, edge.towardSign);
+            a += w;
+          }
+        }
+        // Inboard row backing onto the perimeter houses: Kathmandu blocks are
+        // a solid mass of buildings, not a fence around bare dirt — through
+        // driveway gaps the old empty interiors read as unfinished lots.
+        // Skips roof clutter/neon/signs (rarely visible from the street).
+        for (const edge of edges) {
+          const inward = edge.ax === 'x' ? Math.sign(cz - edge.lat) : Math.sign(cx - edge.lat);
+          let a = -face + 2.5;
+          while (a < face - 3) {
+            let w = 3.6 + rng() * 3.6;
+            if (a + w > face - 2.5) w = face - 2.5 - a;
+            if (w < 2.6) break;
+            if (rng() < 0.16) { a += w + 1.6; continue; }
+            const d2 = 4.4 + rng() * 1.8;
+            // Tuck the front just past the deepest possible outer-row back
+            // (outer depth up to 8, centred on the face line) with a small
+            // courtyard gap; slight jitter so backs don't plane-align.
+            const lat = edge.lat + inward * (3.9 + rng() * 0.9 + d2 / 2);
+            const h = 3 + rng() * (hHi - hLo) * 0.7;
+            const mid = a + w / 2;
+            if (edge.ax === 'x') house(cx + mid, lat, w, d2, h, true, edge.towardSign, true);
+            else house(lat, cz + mid, d2, w, h, false, edge.towardSign, true);
             a += w;
           }
         }
@@ -2176,13 +2269,49 @@ export function buildCity(scene) {
     window.__mergeStats = { ok: mergeOk, fail: mergeFail, misses: window.__kitMiss || {} };
   }
 
+  buildObstacleGrid(obstacles);
   return { obstacles, buildingMats, neonMats, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza) };
+}
+
+// --- Obstacle spatial hash ---
+// Collision started as a linear scan over every facade AABB; with packed
+// block interiors the array passes ~5k entries and every entity was walking
+// all of them each frame. One uniform grid built once after city gen.
+let obsGrid = null;
+const OBS_CELL = 12;
+function buildObstacleGrid(obstacles) {
+  const map = new Map();
+  for (const o of obstacles) {
+    const x0 = Math.floor((o.x - o.hw) / OBS_CELL), x1 = Math.floor((o.x + o.hw) / OBS_CELL);
+    const z0 = Math.floor((o.z - o.hz) / OBS_CELL), z1 = Math.floor((o.z + o.hz) / OBS_CELL);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const k = cx * 1000 + cz;
+        let list = map.get(k);
+        if (!list) { list = []; map.set(k, list); }
+        list.push(o);
+      }
+    }
+  }
+  obsGrid = map;
 }
 
 // Circle vs AABB push-out. Mutates pos. Returns collision normal or null.
 export function collideCircle(pos, radius, obstacles) {
   let hit = null;
-  for (const o of obstacles) {
+  let list = obstacles;
+  if (obsGrid) {
+    list = [];
+    const x0 = Math.floor((pos.x - radius) / OBS_CELL), x1 = Math.floor((pos.x + radius) / OBS_CELL);
+    const z0 = Math.floor((pos.z - radius) / OBS_CELL), z1 = Math.floor((pos.z + radius) / OBS_CELL);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const cell = obsGrid.get(cx * 1000 + cz);
+        if (cell) list.push(...cell);
+      }
+    }
+  }
+  for (const o of list) {
     const dx = pos.x - o.x;
     const dz = pos.z - o.z;
     const px = Math.abs(dx) - (o.hw + radius);

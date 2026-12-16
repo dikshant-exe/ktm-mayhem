@@ -25,17 +25,22 @@ function cpBeamAlpha() {
   return cpAlpha;
 }
 
-// Circuit: clockwise-ish loop around town on the road grid
+// Circuit: a full lap of the 9x9 road grid (roads sit at multiples of 46).
+// Every leg runs axis-aligned ALONG a road — rivals steer straight at the
+// next checkpoint, so diagonal legs would cut through building blocks.
+// The old coordinates dated from the 7x7 grid: after the 9x9 expansion the
+// start ring sat inside a block on bare dirt and every checkpoint landed in
+// a courtyard between houses.
 const CIRCUIT = [
-  new THREE.Vector3(-46, 0, -30),
-  new THREE.Vector3(30, 0, -40),
-  new THREE.Vector3(52, 0, 20),
-  new THREE.Vector3(-10, 0, 40),
-  new THREE.Vector3(-60, 0, 10),
-  new THREE.Vector3(-23, 0, -23), // finish back at the plaza
+  new THREE.Vector3(0, 0, -92),    // north to the z=-92 road
+  new THREE.Vector3(92, 0, -92),   // east along z=-92
+  new THREE.Vector3(92, 0, 0),     // south down x=92
+  new THREE.Vector3(-46, 0, 0),    // west along z=0, south of the plaza
+  new THREE.Vector3(-46, 0, -92),  // north on x=-46
+  new THREE.Vector3(0, 0, -92),    // finish: lap closes at the first corner
 ];
 
-const START = new THREE.Vector3(-18, 0, -23);
+const START = new THREE.Vector3(0, 0, -30);
 
 export class Races {
   constructor(scene, vehicleSystem, obstacles) {
@@ -53,13 +58,44 @@ export class Races {
     this._time = 0;
     this.myTime = 0;
 
-    // Start ring
-    this.ring = new THREE.Mesh(
-      new THREE.TorusGeometry(2.2, 0.22, 8, 24),
-      new THREE.MeshToonMaterial({ color: 0xffd94d, emissive: 0xffd94d, emissiveIntensity: 1.3 })
+    // Start gate: two slim posts + hanging gold banner + a subtle ground ring.
+    // The old flat gold torus lying on the road read as a dropped coin from
+    // any glancing angle. Group sits AT the start so minimap/logic reads
+    // .position correctly; children are relative.
+    this.ring = new THREE.Group();
+    this.ring.position.copy(START);
+    const postGeo = new THREE.CylinderGeometry(0.09, 0.12, 3.4, 8);
+    const postMat = new THREE.MeshLambertMaterial({ color: 0x4a3f34 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xffd94d });
+    for (const sx of [-3, 3]) {
+      const post = new THREE.Mesh(postGeo, postMat);
+      post.position.set(sx, 1.7, 0);
+      post.castShadow = true;
+      this.ring.add(post);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), glowMat);
+      cap.position.set(sx, 3.42, 0);
+      this.ring.add(cap);
+    }
+    // Banner across the top, gold, self-lit so it reads at dusk
+    const banner = new THREE.Mesh(
+      new THREE.BoxGeometry(6.4, 0.5, 0.06),
+      new THREE.MeshToonMaterial({ color: 0xffd94d, emissive: 0xdda413, emissiveIntensity: 0.55 })
     );
-    this.ring.rotation.x = Math.PI / 2;
-    this.ring.position.set(START.x, 0.3, START.z);
+    banner.position.set(0, 3.1, 0);
+    this.ring.add(banner);
+    // Ground glow ring — additive so it dies into the asphalt at glancing
+    // angles instead of reading as a solid coin. Slow spin kept here (the old
+    // code spun the whole mesh; now it must not spin the posts).
+    this.halo = new THREE.Mesh(
+      new THREE.RingGeometry(1.9, 2.2, 28),
+      new THREE.MeshBasicMaterial({
+        color: 0xffd94d, transparent: true, opacity: 0.32,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      })
+    );
+    this.halo.rotation.x = -Math.PI / 2;
+    this.halo.position.set(0, 0.06, 0);
+    this.ring.add(this.halo);
     scene.add(this.ring);
 
     // Checkpoint markers (one reusable)
@@ -136,7 +172,7 @@ export class Races {
     this._time += dt;
     this.cooldown = Math.max(0, this.cooldown - dt);
     this._myPos = pos;
-    this.ring.rotation.z = this._time;
+    if (this.halo) this.halo.rotation.z = this._time * 0.8;
 
     if (this.state === 'idle') {
       this.ring.visible = this.cooldown <= 0;
