@@ -188,7 +188,7 @@ const smoke = new SmokePool(scene);
 const vehicles = new VehicleSystem(scene, { count: isCoarse ? 18 : 30, parked: isCoarse ? 16 : 28, lights: trafficLights, smoke });
 const explosions = new ExplosionPool(scene);
 const cows = new Cows(scene, city.obstacles, 9);
-const peds = new Peds(scene, city.obstacles, isCoarse ? 24 : 44, isCoarse ? 6 : 10);
+const peds = new Peds(scene, city.obstacles, isCoarse ? 28 : 72, isCoarse ? 6 : 10);
 const stunts = new Stunts(scene);
 const races = new Races(scene, vehicles, city.obstacles);
 

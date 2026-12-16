@@ -1,16 +1,21 @@
 import * as THREE from 'three';
 import { Assets } from './assets.js';
-import { roads, ROAD_HALF, GRID_N, collideCircle } from './city.js';
+import { roads, ROAD_HALF, GRID_N, SPACING, collideCircle } from './city.js';
 
 // Sidewalk life: rigged pedestrians strolling the footpaths and an animated
 // street dog. Peds scatter (and switch to a run clip) when a horn blares or
 // a vehicle bears down on them.
 
 const SIDEWALK = ROAD_HALF + 1.1;
+// Temple-square centre (same formula as city.js — between the middle roads)
+const PLAZA = roads[Math.floor(roads.length / 2)] + SPACING / 2;
+const PLAZA_R = 15; // stroll radius inside the temple square
 
 class Ped {
   // `core` peds haunt the central Thamel streets; others roam anywhere.
-  constructor(scene, obstacles, core = false) {
+  // `plaza` peds wander the temple square instead of the sidewalks — the
+  // hero space used to read dead because nobody ever set foot on it.
+  constructor(scene, obstacles, core = false, plaza = false) {
     const { scene: model, rig } = Assets.cloneChar();
     this.model = model;
     this.rig = rig;
@@ -18,6 +23,7 @@ class Ped {
     scene.add(this.model);
     this.obstacles = obstacles;
     this.core = core;
+    this.plaza = plaza;
 
     // Spawn on a random sidewalk, walking along its road
     this._newRoute(true);
@@ -25,10 +31,20 @@ class Ped {
     this.fleeTimer = 0;
     this.fleeDir = new THREE.Vector3();
     this.hitCd = 0;
+    // Window-shopping pause: road peds stop for a few seconds now and then
+    // (a street where everyone marches nonstop reads as a conveyor belt)
+    this.pause = 0;
     this.rig.play('Walk', { fade: 0 });
   }
 
   _newRoute(randomPos = false) {
+    if (this.plaza) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * PLAZA_R * 0.8;
+      this.pos = new THREE.Vector3(PLAZA + Math.cos(a) * r, 0, PLAZA + Math.sin(a) * r);
+      this.heading = Math.random() * Math.PI * 2;
+      return;
+    }
     this.vertical = Math.random() < 0.5;
     // Central roads bordering the Thamel blocks
     const central = [roads[GRID_N - 1], roads[GRID_N], roads[GRID_N + 1]];
@@ -38,11 +54,16 @@ class Ped {
     const side = Math.random() < 0.5 ? -1 : 1;
     const off = line + side * SIDEWALK;
     this.dir = Math.random() < 0.5 ? 1 : -1;
-    const along = roads[0] + Math.random() * (roads[roads.length - 1] - roads[0]);
+    // Core peds haunt the central ~170m (the Thamel stretch) so the streets
+    // people actually see read inhabited; spread over the whole 368m grid
+    // they averaged one pedestrian per ~60m of sidewalk — dead.
+    const minA = this.core ? -85 : roads[0];
+    const maxA = this.core ? 85 : roads[roads.length - 1];
+    const along = minA + Math.random() * (maxA - minA);
     if (this.vertical) {
-      this.pos = new THREE.Vector3(off, 0, randomPos ? along : (this.dir > 0 ? roads[0] : roads[roads.length - 1]));
+      this.pos = new THREE.Vector3(off, 0, randomPos ? along : (this.dir > 0 ? minA : maxA));
     } else {
-      this.pos = new THREE.Vector3(randomPos ? along : (this.dir > 0 ? roads[0] : roads[roads.length - 1]), 0, off);
+      this.pos = new THREE.Vector3(randomPos ? along : (this.dir > 0 ? minA : maxA), 0, off);
     }
   }
 
@@ -65,6 +86,31 @@ class Ped {
       // Face away from threat
       this.model.rotation.y = Math.atan2(vx, vz);
       this.rig.play('Run');
+    } else if (this.pause > 0 && !this.plaza) {
+      // Window-shopping pause — stand still, look around
+      this.pause -= dt;
+      vx = vz = 0;
+      this.rig.play('Idle');
+    } else if (this.plaza) {
+      // Temple-square stroll: gentle meander, stop to look at the stupa
+      if (this.pause > 0) {
+        this.pause -= dt;
+        vx = vz = 0;
+        this.rig.play('Idle');
+      } else {
+        const sp = this.speed * 0.8;
+        this.heading += (Math.random() - 0.5) * dt * 1.6;
+        vx = Math.sin(this.heading) * sp;
+        vz = Math.cos(this.heading) * sp;
+        this.model.rotation.y = this.heading;
+        this.rig.play('Walk', { speed: 0.9 });
+        if (Math.random() < dt * 0.22) this.pause = 1.5 + Math.random() * 4;
+      }
+      // Steer back toward the square if wandering out of it
+      const dx = this.pos.x - PLAZA, dz = this.pos.z - PLAZA;
+      if (Math.abs(dx) > PLAZA_R || Math.abs(dz) > PLAZA_R) {
+        this.heading = Math.atan2(-dx, -dz);
+      }
     } else {
       const sp = this.speed;
       if (this.vertical) { vx = 0; vz = sp * this.dir; }
@@ -72,12 +118,14 @@ class Ped {
       this.model.rotation.y = this.vertical ? (this.dir > 0 ? 0 : Math.PI) : (this.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
       this.rig.play('Walk', { speed: THREE.MathUtils.clamp(sp / 1.4, 0.8, 1.5) });
       // Reached the edge of town? turn around
-      const L = roads[roads.length - 1] - 4;
+      // turn around at the ped's own stretch (core peds stay central)
       const a = this.vertical ? this.pos.z : this.pos.x;
-      if (a > L) this.dir = -1;
-      else if (a < -L) this.dir = 1;
-      // Randomly switch routes at intersections
+      if (a > 85) this.dir = -1;
+      else if (a < -85) this.dir = 1;
+      // Randomly switch routes at intersections; occasionally just stop and
+      // window-shop for a few seconds
       if (Math.random() < dt * 0.06) this._newRoute(true);
+      if (Math.random() < dt * 0.05) this.pause = 1.5 + Math.random() * 4.5;
     }
 
     this.pos.x += vx * dt;
@@ -146,7 +194,11 @@ export class Peds {
     this.peds = [];
     this.dogs = [];
     this.obstacles = obstacles;
-    for (let i = 0; i < count; i++) this.peds.push(new Ped(scene, obstacles, i % 3 !== 2));
+    // ~a fifth of the crowd strolls the temple square instead of sidewalks
+    const plazaCount = Math.max(4, Math.round(count * 0.18));
+    for (let i = 0; i < count; i++) {
+      this.peds.push(new Ped(scene, obstacles, i % 3 !== 2, i < plazaCount));
+    }
     for (let i = 0; i < dogs; i++) this.dogs.push(new Dog(scene));
     this.onPedBump = null; // () => void
   }
