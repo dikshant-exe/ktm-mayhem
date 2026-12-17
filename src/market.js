@@ -273,8 +273,25 @@ export class StreetMarket {
       valGeo.translate(0, 2.34, 1.13);
     }
     add(canopyMat, valGeo, 0, 0, 0);
-    // Back cloth panel (blocks the footpath side)
-    add(canopyMat, new THREE.PlaneGeometry(3.6, 1.9, 8, 4), 0, 1.1, -1.15, 0, 1, 1, 1);
+    // Back cloth panel (blocks the footpath side). Billowed: the old dead-flat
+    // plane with straight vertical edges read as a paper sheet propped on the
+    // poles (s12 evidence) — cloth hangs in catenary curves and catches wind.
+    const backGeo = new THREE.PlaneGeometry(3.6, 1.9, 12, 6);
+    {
+      const pos = backGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const u = pos.getX(i) / 3.6 + 0.5, v = pos.getY(i) / 1.9 + 0.5;
+        // main backward bulge (tacked at the top corners, loose at the bottom)
+        // + cross ripples so the silhouette edges wobble
+        const hang = 1 - v; // 0 at top, 1 at bottom
+        pos.setZ(i,
+          -Math.sin(Math.PI * u) * (0.10 + 0.14 * hang)
+          + Math.sin(u * 9.2 + 1.7) * 0.035 * hang
+          + Math.sin(v * 6.5 + u * 3.0) * 0.028);
+      }
+      backGeo.computeVertexNormals();
+    }
+    add(canopyMat, backGeo, 0, 1.1, -1.15, 0, 1, 1, 1);
     for (const [px, pz] of [[-1.8, -1.0], [1.8, -1.0], [-1.8, 1.05], [1.8, 1.05]]) {
       add(wood, new THREE.CylinderGeometry(0.05, 0.06, 2.5, 6), px, 1.25, pz);
     }
