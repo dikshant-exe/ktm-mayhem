@@ -25,6 +25,44 @@ function cpBeamAlpha() {
   return cpAlpha;
 }
 
+// Painted cloth banner for the start gate: maroon field, gold rope trim,
+// stencilled event lettering, sun-fade streaks. Muted + textured so the gate
+// reads as a hung banner, not a glowing plastic plank.
+let bannerTexCache = null;
+function raceBannerTexture() {
+  if (bannerTexCache) return bannerTexCache;
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#7a2430';
+  ctx.fillRect(0, 0, 512, 64);
+  // subtle vertical cloth streaks
+  for (let i = 0; i < 60; i++) {
+    ctx.fillStyle = `rgba(${Math.random() < 0.5 ? '255,235,200' : '30,10,14'},${0.03 + Math.random() * 0.05})`;
+    ctx.fillRect(Math.random() * 512, 0, 1 + Math.random() * 2, 64);
+  }
+  // top/bottom rope trim
+  ctx.fillStyle = '#d9a13c';
+  ctx.fillRect(0, 2, 512, 4);
+  ctx.fillRect(0, 58, 512, 4);
+  // dusty fade toward the poles (ends nearest the posts)
+  const fade = ctx.createLinearGradient(0, 0, 512, 0);
+  fade.addColorStop(0, 'rgba(190,180,150,0.30)');
+  fade.addColorStop(0.25, 'rgba(190,180,150,0)');
+  fade.addColorStop(0.75, 'rgba(190,180,150,0)');
+  fade.addColorStop(1, 'rgba(190,180,150,0.30)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 512, 64);
+  ctx.font = 'bold 30px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f4d27a';
+  ctx.fillText('KTM MAYHEM  •  GAIRI ID JATRA', 256, 33);
+  bannerTexCache = new THREE.CanvasTexture(c);
+  bannerTexCache.colorSpace = THREE.SRGBColorSpace;
+  return bannerTexCache;
+}
+
 // Circuit: a full lap of the 9x9 road grid (roads sit at multiples of 46).
 // Every leg runs axis-aligned ALONG a road — rivals steer straight at the
 // next checkpoint, so diagonal legs would cut through building blocks.
@@ -76,12 +114,26 @@ export class Races {
       cap.position.set(sx, 3.42, 0);
       this.ring.add(cap);
     }
-    // Banner across the top, gold, self-lit so it reads at dusk
-    const banner = new THREE.Mesh(
-      new THREE.BoxGeometry(6.4, 0.5, 0.06),
-      new THREE.MeshToonMaterial({ color: 0xffd94d, emissive: 0xdda413, emissiveIntensity: 0.55 })
-    );
-    banner.position.set(0, 3.1, 0);
+    // Banner across the top: painted cloth (maroon field, gold trim, event
+    // lettering) hung with a slight sag. The old flat saturated-gold box read
+    // as a toy crash barrier from way down the street.
+    const bannerTex = raceBannerTexture();
+    const bannerGeo = new THREE.PlaneGeometry(6.4, 0.62, 16, 2);
+    {
+      const p = bannerGeo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i) / 3.2;                 // -1..1 across
+        const s = Math.sin((x * 0.5 + 0.5) * Math.PI); // 0 at posts, 1 mid
+        p.setZ(i, -s * 0.22);                      // sag back (toward approach)
+        p.setY(i, p.getY(i) * (1 - s * 0.12));     // cloth relaxes at mid
+      }
+      bannerGeo.computeVertexNormals();
+    }
+    const banner = new THREE.Mesh(bannerGeo, new THREE.MeshLambertMaterial({
+      map: bannerTex, side: THREE.DoubleSide,
+      emissive: 0xffd94d, emissiveMap: bannerTex, emissiveIntensity: 0.14,
+    }));
+    banner.position.set(0, 3.02, 0.1);
     this.ring.add(banner);
     // Ground glow ring — additive so it dies into the asphalt at glancing
     // angles instead of reading as a solid coin. Slow spin kept here (the old

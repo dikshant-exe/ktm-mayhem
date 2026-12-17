@@ -106,9 +106,16 @@ function addDriver(g, side = 0.45, scale = 0.85) {
   const driver = Assets.cloneBg(Math.random() < 0.5 ? 'Male_Sitting' : 'Female_Sitting');
   driver.scale.multiplyScalar(scale);
   const dBox = new THREE.Box3().setFromObject(driver);
+  let y = Math.max(0.02, min.y + size.y * 0.17 - dBox.min.y * scale);
+  // Head-through-the-roof clamp: on low bodies (sedan-sports hood decks,
+  // taxi roofs) the 17% seat factor sat the driver's skull in plain air
+  // above the roofline. Keep the whole head under the body top.
+  const headY = dBox.max.y * scale + y;
+  const maxHead = min.y + size.y - 0.06;
+  if (headY > maxHead) y = Math.max(0.02, y - (headY - maxHead));
   driver.position.set(
     min.x + size.x * side,
-    Math.max(0.02, min.y + size.y * 0.17 - dBox.min.y * scale),
+    y,
     min.z + size.z * 0.52
   );
   g.add(driver);
@@ -356,6 +363,34 @@ export function buildTempoModel() {
   shell.position.set(-0.575, 0.05, 0);
   g.add(shell);
 
+  // Dark rub strips along the tub sides — with tub + canopy in one paint
+  // colour the mass read monolithic (a brown loaf); the strip line and the
+  // canopy step give the two-body read real tempos have.
+  for (const sx of [-0.66, 0.66]) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, 2.5), dark);
+    strip.position.set(sx, 0.62, -0.05);
+    g.add(strip);
+  }
+
+  // CANOPY CABIN: the dominant auto-rickshaw feature — a tall rounded top
+  // hat rising well above the tub (real ones reach driver head height).
+  // The first canopy attempt was a thin lip buried in the shell roof and
+  // the silhouette still read as a bathtub with a driver's head poking
+  // through it.
+  const canopyProfile = new THREE.Shape();
+  canopyProfile.moveTo(-1.48, 0.98);
+  canopyProfile.quadraticCurveTo(-1.56, 1.28, -1.42, 1.46);  // rounded rear
+  canopyProfile.quadraticCurveTo(-0.8, 1.56, 0.3, 1.54);     // crown
+  canopyProfile.quadraticCurveTo(0.95, 1.5, 1.3, 1.38);      // front drop
+  canopyProfile.lineTo(1.42, 1.06);                          // visor tip
+  canopyProfile.quadraticCurveTo(0.9, 1.0, 0.0, 0.98);       // underside fwd
+  canopyProfile.lineTo(-1.3, 0.96);                          // underside rear
+  canopyProfile.quadraticCurveTo(-1.44, 0.96, -1.48, 0.98);
+  const canopy = new THREE.Mesh(new THREE.ExtrudeGeometry(canopyProfile, { depth: 1.3, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.04, bevelSegments: 2 }), paint);
+  canopy.rotation.y = Math.PI / 2;
+  canopy.position.set(-0.65, 0.05, 0);
+  g.add(canopy);
+
   // Windshield + side windows (dark inset panels)
   const winMat = mat(0x35404f, 0x11161d, 0.1);
   const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.45, 0.06), winMat);
@@ -366,6 +401,39 @@ export function buildTempoModel() {
     const side = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.38, 0.9), winMat);
     side.position.set(sx, 0.95, 0.15);
     g.add(side);
+  }
+
+  // REAR FACE — this is what the chase cam and every follower sees. Rear
+  // window in a paint frame, plate, and a spare wheel hung flat on the back
+  // (Nepali tempos run these; the bare curved tub read as a toy).
+  const rearWin = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.4, 0.05), winMat);
+  rearWin.position.set(0, 1.2, -1.47);
+  g.add(rearWin);
+  const rearFrame = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.52, 0.04), dark);
+  rearFrame.position.set(0, 1.2, -1.45);
+  g.add(rearFrame);
+  const spare = kenneyWheel('wheel-dark');
+  if (spare) {
+    spare.rotation.y = Math.PI / 2; // axis along Z so the face points back
+    spare.position.set(0, 0.62, -1.44);
+    g.add(spare);
+  }
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.03), mat(0xf2f0e8));
+  plate.position.set(0, 0.28, -1.46);
+  g.add(plate);
+
+  // Rear fenders: half-round shells so the rear wheels read as tucked IN
+  // (they used to stick out past the tub sides like glued-on rollers).
+  for (const sx of [-0.68, 0.68]) {
+    const fender = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.42, 0.42, 0.32, 10, 1, false, 0, Math.PI),
+      paint
+    );
+    // +90° about Z puts the cylinder axis along X (car width) and rotates
+    // the open half downward, so the shell arches OVER the wheel.
+    fender.rotation.z = Math.PI / 2;
+    fender.position.set(sx, 0.34, -0.95);
+    g.add(fender);
   }
 
   // Front bumper
@@ -391,11 +459,18 @@ export function buildTempoModel() {
   }
 
   const tempoDriver = addDriver(g, 0.35, 0.75);
+  // bbox placement drops him mid-tub (the spare wheel stretches the box);
+  // real drivers sit right behind the windshield, inside the cabin crown.
+  tempoDriver.position.z = 0.5;
   tempoDriver.traverse((o) => { o.userData.keep = true; });
+  // Two small taillights flanking the spare wheel (a single 0.5m bar used
+  // to cut straight through where the spare now hangs).
   const tailMat = mat(0x5a1010, 0xff2a2a, 0.15);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.06), tailMat);
-  tail.position.set(0, 0.85, -1.48);
-  g.add(tail);
+  for (const sx of [-0.44, 0.44]) {
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.05), tailMat);
+    tail.position.set(sx, 0.78, -1.46);
+    g.add(tail);
+  }
 
   const headMat = mat(0x2e3236, 0xffc94d, 0.2);
   const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), headMat);

@@ -1,0 +1,20 @@
+// s10: driver head census via window.__driverProbe.
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+const server = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => setTimeout(r, 2500));
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+await page.goto('http://localhost:4173/?time=0.5', { waitUntil: 'load' });
+await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+await page.evaluate(() => document.querySelector('#startBtn')?.click());
+await page.waitForTimeout(1500);
+const res = await page.evaluate(() => window.__driverProbe());
+const bad = res.filter(r => r.above > 0.01);
+console.log('vehicles:', res.length, 'heads-above-roof:', JSON.stringify(bad));
+const worst = res.slice().sort((a,b) => b.above - a.above).slice(0, 8);
+console.log('deepest sinks (top-8):', JSON.stringify(worst));
+console.log('ERRORS:', errors.length ? errors : 'none');
+await browser.close(); server.kill(); process.exit(0);

@@ -30,7 +30,12 @@ const smokeTex2 = (() => {
 
 class Fireball {
   constructor(scene, pos, scale = 1) {
-    const n = 40;
+    // 40 sprites at 2.2m world size stacked additively SATURATED to a
+    // giant pale wash that filled the frame even at a legitimate 6-10m
+    // viewing distance (the player who wrecks a car always stands that
+    // close). Fewer, smaller sprites + a dimmer ramp keep the fireball
+    // orange instead of milk-white.
+    const n = 30;
     const positions = new Float32Array(n * 3);
     const velocities = [];
     for (let i = 0; i < n; i++) {
@@ -45,7 +50,7 @@ class Fireball {
     this.geo = new THREE.BufferGeometry();
     this.geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     this.mat = new THREE.PointsMaterial({
-      size: 2.2 * scale, map: fireTex, transparent: true, depthWrite: false, opacity: 1,
+      size: 1.6 * scale, map: fireTex, transparent: true, depthWrite: false, opacity: 0.9,
       blending: THREE.AdditiveBlending,
     });
     this.points = new THREE.Points(this.geo, this.mat);
@@ -66,7 +71,7 @@ class Fireball {
       this.velocities[i].multiplyScalar(1 - 2.2 * dt);
     }
     this.geo.attributes.position.needsUpdate = true;
-    this.mat.opacity = Math.max(0, 1 - this.life / this.maxLife);
+    this.mat.opacity = Math.max(0, 0.9 * (1 - this.life / this.maxLife));
     this.points.quaternion.copy(billboard);
     return this.life < this.maxLife;
   }
@@ -80,9 +85,12 @@ class Fireball {
 
 class ShockRing {
   constructor(scene, pos) {
+    // Tube radius 0.05: the mesh scales to ~10x over its life, and a fat
+    // torus scaled 10x became a 5.6m-thick glowing donut that read as a
+    // giant yellow pancake hovering over the whole intersection.
     this.mesh = new THREE.Mesh(
-      new THREE.TorusGeometry(1, 0.28, 6, 24),
-      new THREE.MeshBasicMaterial({ color: 0xffc060, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.TorusGeometry(1, 0.05, 6, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffc060, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.position.set(pos.x, 0.5, pos.z);
@@ -95,8 +103,8 @@ class ShockRing {
   update(dt) {
     this.life += dt;
     const k = this.life / this.maxLife;
-    this.mesh.scale.setScalar(1 + k * 9);
-    this.mesh.material.opacity = 0.9 * (1 - k);
+    this.mesh.scale.set(1 + k * 9, 1 + k * 9, 1);
+    this.mesh.material.opacity = 0.75 * (1 - k);
     return this.life < this.maxLife;
   }
 
@@ -126,8 +134,8 @@ class SmokePuff {
     this.life += dt;
     const k = this.life / this.maxLife;
     this.mesh.position.addScaledVector(this.drift, dt);
-    this.mesh.scale.setScalar(1.5 + k * 5);
-    this.mesh.material.opacity = 0.8 * (1 - k);
+    this.mesh.scale.setScalar(1.5 + k * 3.5);
+    this.mesh.material.opacity = 0.65 * (1 - k);
     this.mesh.quaternion.copy(this.billboard());
     return this.life < this.maxLife;
   }

@@ -1035,3 +1035,17 @@ window.__giveCar = () => {
   if (v && !state.driving) enterVehicle(v);
   return state.vehicle ? state.vehicle.kind : null;
 };
+
+// Debug: how far each driver's head pokes above its vehicle body (world Y).
+// Positive = head in the air above the roofline.
+window.__driverProbe = () => {
+  const out = [];
+  for (const v of vehicles.vehicles) {
+    if (!v.driver || !v.driver.parent) continue;
+    v.mesh.updateMatrixWorld(true);
+    const vb = new THREE.Box3().setFromObject(v.mesh);
+    const db = new THREE.Box3().setFromObject(v.driver);
+    out.push({ kind: v.kind, above: +(db.max.y - vb.max.y).toFixed(3) });
+  }
+  return out;
+};
