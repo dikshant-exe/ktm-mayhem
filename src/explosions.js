@@ -8,12 +8,18 @@ const fireTex = (() => {
   c.width = c.height = 64;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-  g.addColorStop(0, 'rgba(255,255,235,1)');
-  g.addColorStop(0.4, 'rgba(255,170,60,0.9)');
-  g.addColorStop(1, 'rgba(200,60,20,0)');
+  // Deep-orange ramp: the old white-hot 40% core + additive over a bright
+  // noon street read as pale cream puffballs (s12 evidence). Only a small
+  // white seed now; the body is fire.
+  g.addColorStop(0, 'rgba(255,232,180,1)');
+  g.addColorStop(0.22, 'rgba(255,150,40,1)');
+  g.addColorStop(0.55, 'rgba(232,80,20,0.85)');
+  g.addColorStop(1, 'rgba(160,40,10,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 })();
 
 const smokeTex2 = (() => {
@@ -55,7 +61,32 @@ class Fireball {
     });
     this.points = new THREE.Points(this.geo, this.mat);
     scene.add(this.points);
+    // Hot core, NORMAL blending: additive fire is invisible against the
+    // bright daytime street (s12 evidence — the blast showed as a faint
+    // smoke wisp at noon while the same effect reads at night). A brief
+    // opaque-flame core carries the read in daylight.
+    const cn = 10;
+    const cpos = new Float32Array(cn * 3);
+    const cvel = [];
+    for (let i = 0; i < cn; i++) {
+      const dir = new THREE.Vector3(
+        Math.random() - 0.5, Math.random() * 0.8 + 0.15, Math.random() - 0.5
+      ).normalize().multiplyScalar((1 + Math.random() * 2.5) * scale);
+      cvel.push(dir);
+      cpos[i * 3] = pos.x;
+      cpos[i * 3 + 1] = pos.y + 0.6;
+      cpos[i * 3 + 2] = pos.z;
+    }
+    this.coreGeo = new THREE.BufferGeometry();
+    this.coreGeo.setAttribute('position', new THREE.BufferAttribute(cpos, 3));
+    this.coreMat = new THREE.PointsMaterial({
+      size: 3.0 * scale, map: fireTex, transparent: true, depthWrite: false,
+      blending: THREE.NormalBlending, opacity: 1,
+    });
+    this.core = new THREE.Points(this.coreGeo, this.coreMat);
+    scene.add(this.core);
     this.velocities = velocities;
+    this.coreVelocities = cvel;
     this.life = 0;
     this.maxLife = 0.9;
     this.scene = scene;
@@ -72,14 +103,30 @@ class Fireball {
     }
     this.geo.attributes.position.needsUpdate = true;
     this.mat.opacity = Math.max(0, 0.9 * (1 - this.life / this.maxLife));
-    this.points.quaternion.copy(billboard);
+    // NO billboard copy here: particle positions are ABSOLUTE world coords
+    // while the Points object sits at the origin, so rotating the object by
+    // the camera quaternion flung every particle across the map (the s12
+    // noon blast showed only smoke — the fire rendered 40m away in the sky).
+    // Point sprites face the camera by themselves.
+    // core: fast fade — visible ~0.35s, then the additive fringe takes over
+    const ck = Math.min(1, this.life / 0.35);
+    this.coreMat.opacity = Math.max(0, 1 - ck);
+    const cp = this.coreGeo.attributes.position.array;
+    for (let i = 0; i < this.coreVelocities.length; i++) {
+      cp[i * 3] += this.coreVelocities[i].x * dt;
+      cp[i * 3 + 1] += this.coreVelocities[i].y * dt;
+      cp[i * 3 + 2] += this.coreVelocities[i].z * dt;
+    }
+    this.coreGeo.attributes.position.needsUpdate = true;
     return this.life < this.maxLife;
   }
 
   dispose() {
-    this.scene.remove(this.points);
+    this.scene.remove(this.points, this.core);
     this.geo.dispose();
     this.mat.dispose();
+    this.coreGeo.dispose();
+    this.coreMat.dispose();
   }
 }
 
