@@ -869,6 +869,11 @@ function step(dt) {
       // Street-lamp light pools glow with the night, die in power cuts
       // (0.34: at 0.45 the additive quad + bloom blew to a white flood)
       if (city.lampPoolMat) city.lampPoolMat.opacity = glow * 0.34;
+      // Stupa butter-lamp glow: warm pool of real light on the temple square.
+      // Flames keep burning through loadshedding (half brightness), like a
+      // real shrine that doesn't run off the grid.
+      if (city.plazaLight) city.plazaLight.intensity =
+        dayNight.nightFactor * (dayNight.loadshedding ? 4 : 9);
     }
 
     // Damaged vehicle smoke trail

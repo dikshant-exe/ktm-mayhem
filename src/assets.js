@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Real CC0 assets, downloaded at build time into public/assets/models:
 //  - Characters: "Animated Men / Women" by Quaternius (CC0), rigged GLBs with
@@ -164,6 +165,7 @@ export const Assets = {
   wheels: {},     // file stem -> Group (spare wheels for scooter/tempo builds)
   animals: {},    // stem -> { template, rig }
   scooter: null,  // Poly scooter template (static, normalized to 1.8m)
+  scooterRest: null, // shared merged-body material (vertex-coloured)
   city: {},       // Downtown City Megakit modules (native scale)
   trees: [],      // Nature kit trees, normalized to ~7m, feet at y=0
 
@@ -200,7 +202,7 @@ export const Assets = {
       gltf.scene.updateMatrixWorld(true);
       const t = normalize(gltf.scene, { targetLength: 1.8 });
       t.name = f;
-      this.scooter = t;
+      this.scooter = this._consolidateScooter(t);
     }
 
     // Street-fleet repaint prep: the Car Kit bakes every part colour into one
@@ -301,6 +303,76 @@ export const Assets = {
   randomBgPose() {
     const keys = Object.keys(this.bgs);
     return keys[Math.floor(Math.random() * keys.length)];
+  },
+
+  // The Poly scooter GLB ships 12 primitives, each with its own material —
+  // every scooter on the road cost 12 body draw calls (~150+ across a busy
+  // street). All 12 are FLAT COLOURS (no textures), so: bake each colour
+  // into vertex colours, merge everything into TWO meshes — the paint
+  // panels (their material stays per-instance so the paint shop respray
+  // keeps working) and one shared vertex-coloured body (Assets.scooterRest,
+  // shared across every scooter). 12 draws -> 2 per scooter.
+  _consolidateScooter(t) {
+    t.updateMatrixWorld(true);
+    const inv = t.matrixWorld.clone().invert();
+    const paintGeos = [], restGeos = [];
+    let paintMat = null;
+    const doomed = [];
+    t.traverse((o) => {
+      if (!o.isMesh || Array.isArray(o.material) || !o.material) return;
+      const isPaint = /blue/i.test(o.material.name || '') && !/hard/i.test(o.material.name || '');
+      let geo = o.geometry.clone();
+      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      if (geo.index) geo = geo.toNonIndexed();
+      for (const attr of Object.keys(geo.attributes)) {
+        if (attr !== 'position' && attr !== 'normal' && attr !== 'uv') geo.deleteAttribute(attr);
+      }
+      // Bake the flat base colour into vertex colours (Color is already
+      // linear-managed, same space the renderer uses for material.color).
+      const n = geo.attributes.position.count;
+      const col = new Float32Array(n * 3);
+      const c = o.material.color || new THREE.Color(0.8, 0.8, 0.8);
+      for (let i = 0; i < n; i++) {
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      // All blue-family panels form the paint bucket (respray HSLs the
+      // material, so every panel recolours together).
+      if (isPaint) {
+        paintGeos.push(geo);
+        if (!paintMat) paintMat = o.material;
+      } else restGeos.push(geo);
+      doomed.push(o);
+    });
+    if (doomed.length < 2) return t;
+    const merge = (geos) => {
+      try { return geos.length ? BufferGeometryUtils.mergeGeometries(geos, false) : null; }
+      catch (e) { return null; }
+    };
+    const restGeo = merge(restGeos);
+    const paintGeo = merge(paintGeos);
+    if (!restGeo && !paintGeo) return t;
+    for (const o of doomed) o.parent.remove(o);
+    if (!this.scooterRest) {
+      this.scooterRest = new THREE.MeshStandardMaterial({
+        vertexColors: true, roughness: 0.62, metalness: 0.08,
+      });
+      this.scooterRest.name = 'scooter-rest';
+    }
+    if (restGeo) {
+      const mesh = new THREE.Mesh(restGeo, this.scooterRest);
+      mesh.name = 'scooter-rest';
+      mesh.castShadow = true;
+      t.add(mesh);
+    }
+    if (paintGeo && paintMat) {
+      paintMat.name = paintMat.name || 'blue';
+      const mesh = new THREE.Mesh(paintGeo, paintMat);
+      mesh.name = 'scooter-paint';
+      mesh.castShadow = true;
+      t.add(mesh);
+    }
+    return t;
   },
 
   // Kenney car by name, returned facing +Z with feet on the ground and

@@ -406,6 +406,51 @@ each verified in Playwright shots:
   interval) — real ArrowUp throttle wedges against footpath stalls.
   tools/s8drive2.mjs is the pattern.
 
+## Session 9 (Dec 2026) — the "parked car clip" solved, night plaza lit, scooter 12->2 draws
+Fresh evidence batch (s9*.png) over the session-8 carried-forward list. The parked-car
+mystery turned out to be a BUILDING bug, and three real fixes landed, each verified in
+Playwright shots:
+- [x] PARKED CARS CLIPPING BUILDINGS — root cause found, and it wasn't parking.
+      A deterministic census probe (tools/s9parkprobe.mjs: parked-vehicle footprints vs
+      building obstacle AABBs) showed 30 overlaps. The generic-block perimeter rows placed
+      each house CENTRED on the face line, so a deep house (d up to 8m) bulged up to 1.2m
+      PAST the block edge into the footpath and road — wall-to-wall rows were quietly
+      leaning over the kerb and kerbside cars hit their corners. Fix (city.js): house
+      centres now sit back d/2 so the FRONT sits exactly on the facade line. Census after:
+      30 -> 4 (all marginal circle-test false positives against stall/counter props,
+      real overlap <= 0.7m). The inboard-row courtyard gap also now holds at every depth.
+- [x] END WALLS facing cross streets: generic gables already carry the facade texture
+      (the s9 carried-forward note was stale for generic blocks), but they now also get
+      per-house dressing — small dark window + pale sill on ~70% of taller gables, a
+      drainpipe running to the roof on ~55% (merged into the static buckets, free).
+- [x] NIGHT PLAZA DARKNESS (the district's centerpiece went pitch-black): the four
+      corner lamps' 10.5m pools only reach ~5m from their posts, leaving the whole
+      middle of the 36m square a void (verified with loadshedding pinned OFF — the
+      random blackout state had been confounding earlier night shots). Fixes: four
+      mid-edge lamp posts close the ring; a ring of 16 butter lamps around the plinth
+      base (emissive, dials with the neon system — flames outlast loadshedding, like a
+      real shrine); one warm PointLight (0xffbf80) just off the dome that lifts the
+      stupa and nearby paving out of the dark, dialed by nightFactor in main.js.
+      First pass read molten-red on the dome (intensity 13, 0xffa95e) — toned to 9 /
+      gold. Night square now reads as a lit evening temple (s9p_night_onplaza).
+- [x] SCOOTER GLB CONSOLIDATION: the Poly scooter ships 12 flat-colour primitives,
+      each its own material = 12 body draws per scooter. All 12 materials are texture-
+      free, so assets.js _consolidateScooter() bakes every colour into vertex colours
+      and merges the GLB into TWO meshes: paint panels (material stays per-instance so
+      the paint-shop respray keeps working) + one SHARED vertex-coloured body
+      (Assets.scooterRest, swapped back over deepClone's copy in buildScooterModel).
+      Scooter group 26 -> 16 meshes (rider + props are the remainder). Verified by
+      mesh census + close shots; paint channel ('BLUE') still found, respray intact.
+- Gates: build passes; bughunt 40s clean (no errors, no NaNs, bad:[]); story campaign
+  end-to-end 7/7 chapters, Rs 3350, no errors; perf phone 1236 calls / 2.38M tris
+  (BETTER than the s8 baseline 1365-1584 calls — the consolidation more than paid for
+  the plaza lamps). Desktop census half of perf2 died on a Playwright context-dispose
+  flake; phone number is the gate.
+- Carried forward: real-device GPU profiling still pending (no device in this env);
+  scooter props are still 7 small per-instance draws (tail/headlight must stay
+  per-instance for brake/wreck states; box/plate/lid/tubes could share materials for
+  ~4 more draws each); sign textures verified fine; story/mission markers unchanged.
+
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
   redo weak work. Never mark done just because code exists.

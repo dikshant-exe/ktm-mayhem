@@ -169,6 +169,10 @@ export function buildScooterModel() {
   if (body) {
     body.traverse((o) => {
       if (o.isMesh && o.material && !Array.isArray(o.material)) {
+        // The merged rest body uses the SHARED vertex-coloured material —
+        // swapping back the clone deepClone made keeps every scooter's
+        // body in one draw call bucket.
+        if (o.material.name === 'scooter-rest') { o.material = Assets.scooterRest; return; }
         o.material.roughness = 0.62;
         o.material.metalness = 0.08;
         if (!paint && /blue/i.test(o.material.name || '')) paint = o.material;

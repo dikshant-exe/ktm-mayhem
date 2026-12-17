@@ -1686,6 +1686,39 @@ export function buildCity(scene) {
               }
             }
           }
+          // Gable-end dressing: rows used to end in blank plaster walls that
+          // stared back from every cross street. A small dark window + pale
+          // sill and a drainpipe running to the roof break the planes up.
+          // (Merged into the static buckets, so the dressing is free.)
+          if (!plain && h > 3.5) {
+            const glassMat = clutterMatFor(0x262b33);
+            const trimMat = clutterMatFor(0x9d968a);
+            const pipeMat = clutterMatFor(0x3b3e42);
+            const endSgn = rng() < 0.5 ? 1 : -1;
+            if (towardX) {
+              const ex = x + endSgn * (w / 2 + 0.01);
+              if (h > 4.5 && rng() < 0.7) {
+                const wy = 2.6 + rng() * (h - 4.2);
+                addBox(glassMat, ex, wy, z, 0.08, 1.15, 0.95);
+                addBox(trimMat, ex, wy - 0.65, z, 0.1, 0.1, 1.15);
+              }
+              if (rng() < 0.55) {
+                const pz = z + (rng() < 0.5 ? 1 : -1) * (d / 2 - 0.16);
+                addCyl(pipeMat, ex + endSgn * 0.04, h / 2, pz, 0.05, h, 5);
+              }
+            } else {
+              const ez = z + endSgn * (d / 2 + 0.01);
+              if (h > 4.5 && rng() < 0.7) {
+                const wy = 2.6 + rng() * (h - 4.2);
+                addBox(glassMat, x, wy, ez, 0.95, 1.15, 0.08);
+                addBox(trimMat, x, wy - 0.65, ez, 1.15, 0.1, 0.1);
+              }
+              if (rng() < 0.55) {
+                const px = x + (rng() < 0.5 ? 1 : -1) * (w / 2 - 0.16);
+                addCyl(pipeMat, px, h / 2, ez + endSgn * 0.04, 0.05, h, 5);
+              }
+            }
+          }
         };
         // Perimeter rows: along the two X edges and two Z edges of the block
         const edges = [
@@ -1704,8 +1737,14 @@ export function buildCity(scene) {
             const d = 5.5 + rng() * 2.5;
             const h = hLo + rng() * (hHi - hLo);
             const mid = a + w / 2;
-            if (edge.ax === 'x') house(cx + mid, edge.lat, w, d, h, true, edge.towardSign);
-            else house(edge.lat, cz + mid, d, w, h, false, edge.towardSign);
+            // Front sits ON the facade line (the face edge was the house
+            // CENTRE before — deep houses bulged up to 1.2m past the block
+            // edge into the footpath and road, and kerbside parked cars
+            // clipped their corners).
+            const inward = edge.lat === cz - face || edge.lat === cx - face ? 1 : -1;
+            const latC = edge.lat + inward * (d / 2);
+            if (edge.ax === 'x') house(cx + mid, latC, w, d, h, true, edge.towardSign);
+            else house(latC, cz + mid, d, w, h, false, edge.towardSign);
             a += w;
           }
         }
@@ -1931,6 +1970,9 @@ export function buildCity(scene) {
   // only sit at road corners, and this block is interior) — the district's
   // centerpiece went pitch-dark after dusk. Four posts at the square's
   // corners, sharing the street-lamp night systems (neon glow + pool quads).
+  // The corner pools alone still left the whole middle of the square black
+  // (a 10.5m pool reaches only ~5m from its post) — four mid-edge posts
+  // close the ring so the square reads lamp-lit, not void.
   {
     const poleGeo = new THREE.CylinderGeometry(0.08, 0.11, 5.4, 6);
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a4148 });
@@ -1938,9 +1980,12 @@ export function buildCity(scene) {
     headMat.userData.base = 0xfff2c4;
     neonMats.push(headMat);
     const off = inner / 2 - 3.2;
+    const mid = inner / 2 - 8.5;
     const spots = [
       [plaza - off, plaza - off], [plaza + off, plaza - off],
       [plaza - off, plaza + off], [plaza + off, plaza + off],
+      [plaza - mid, plaza], [plaza + mid, plaza],
+      [plaza, plaza - mid], [plaza, plaza + mid],
     ];
     const poles = new THREE.InstancedMesh(poleGeo, poleMat, spots.length);
     const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 0.2, 0.35), headMat, spots.length);
@@ -1957,6 +2002,38 @@ export function buildCity(scene) {
     poles.castShadow = true;
     pools.renderOrder = 2;
     cityGroup.add(poles, heads, pools);
+  }
+
+  // --- Butter-lamp ring + stupa glow: even with lamp posts ringing the
+  // square, the middle stayed a murky void — fake pools only cover spots,
+  // and nothing lit the stupa itself. Temple squares carry their own light:
+  // a ring of butter lamps at the plinth base (emissive, dials with the
+  // neon system so they survive loadshedding like real flames) and one
+  // warm point light that lifts the dome and nearby paving out of the dark.
+  let plazaLight = null;
+  {
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa54d });
+    flameMat.userData.base = 0xffa54d;
+    neonMats.push(flameMat);
+    const flameGeo = new THREE.ConeGeometry(0.055, 0.16, 6);
+    const flames = new THREE.InstancedMesh(flameGeo, flameMat, 16);
+    const cupMat = new THREE.MeshStandardMaterial({ color: 0x7a6a4d, roughness: 0.9 });
+    const cupGeo = new THREE.CylinderGeometry(0.09, 0.13, 0.14, 8);
+    const cups = new THREE.InstancedMesh(cupGeo, cupMat, 16);
+    const q0 = new THREE.Quaternion();
+    const BR = 8.15; // just off the lowest terrace edge (7.5 half-width)
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const bx = plaza + Math.cos(a) * BR, bz = plaza + Math.sin(a) * BR;
+      m4.compose(new THREE.Vector3(bx, 0.82, bz), q0, new THREE.Vector3(1, 1, 1));
+      flames.setMatrixAt(i, m4);
+      m4.compose(new THREE.Vector3(bx, 0.72, bz), q0, new THREE.Vector3(1, 1, 1));
+      cups.setMatrixAt(i, m4);
+    }
+    cityGroup.add(cups, flames);
+    plazaLight = new THREE.PointLight(0xffbf80, 0, 34, 2);
+    plazaLight.position.set(plaza, 5.2, plaza + BR); // just off the dome, south side
+    cityGroup.add(plazaLight);
   }
 
   // --- Prayer-flag banners strung across the Thamel streets ---
@@ -2306,7 +2383,7 @@ export function buildCity(scene) {
   }
 
   buildObstacleGrid(obstacles);
-  return { obstacles, buildingMats, neonMats, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza) };
+  return { obstacles, buildingMats, neonMats, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza), plazaLight };
 }
 
 // --- Obstacle spatial hash ---
