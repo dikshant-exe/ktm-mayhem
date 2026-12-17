@@ -598,6 +598,41 @@ wreck, story, race, jack, night rain, dawn rain) with fresh harsh judgment:
       canyon-fill fix in daynight.js confirmed by bright day shots.
 - [x] Perf census re-run: phone 1571 calls / 2.43M tris, desktop 3465 /
       5.07M — within the recent band, no regression.
+
+## Session 13 (Dec 2026) — gameplay markers joined the daylight-glow fix class
+Fresh evidence batch (tools/s13evidence.mjs) over scenes never or rarely judged
+on their own: tempo parade, police chase + roadblock, busted state, ped/dog
+close-ups, prayer flags, full-city aerial, stunt jump. One real defect found;
+fixed and verified:
+- [x] MISSION/STORY/RACE MARKERS GLOWED AT NOON (visible in 3 of 9 shots): the
+      pickup beam (additive 0.32), story beams, and the race start halo
+      (additive 0.32 constant) all rendered as glowing slabs/coins in daylight —
+      the same bug class as the s12 neon-trim / traffic-lens fixes, never
+      applied to gameplay markers. All three systems now take nightFactor
+      (set in main.js) and dial: beam colours 0.16 + night*0.84, marker icon
+      emissive 0.22 + night*1.28, race halo opacity 0.05 + night*0.27, cp ring
+      emissive + cp beam colour same treatment. Noon A/B: beam invisible, ring +
+      spinning diamond carry the wayfinding; night unchanged (full glow).
+      races.js also gained named cpRingMat/cpBeamMat (was a per-frame
+      children.find hack).
+- Verified: noon/night marker A/B, race ring at noon (tools/s13verify.mjs,
+  s13v_*). Gates: build passes; bughunt 40s clean; story campaign end-to-end
+  7/7 chapters, Rs 3350, no errors; perf phone 1556 calls / 2.47M tris,
+  desktop 3721 / 5.25M — within the recent band.
+- Harness verdicts (NOT scene bugs): parade shot still unjudgeable — three
+  pose strategies (ahead of lead, behind tail, behind innermost car) all
+  engulfed the camera (convoy spawns at the grid edge heading outbound, and
+  road-edge teleports land inside kerbside parked cars — the s4 trap);
+  the tempos themselves were rebuilt and judged in s10, so dropped. Aerial
+  needs the frozen-frame custom camera (tools/s13aerial.mjs) — the chase cam
+  overrides manual camera moves; at 260m the fog washes roofs to near-white
+  and the ridge cylinders read as dark bands from above (aerial-only, mild).
+  Roadblock/busted/jump shots didn't trigger their states in headless slow-mo
+  (cruisers spawn far, busted needs the proximity timer, vehicle teleports
+  don't stick) — the underlying systems were verified in s10/s11 probes.
+- Never-judged scenes that PASS: rigged peds at 4.5m (s13e), street dog
+  close (s13f), prayer flags + market canopies (s13g/s13i), plaza with
+  crowds (s13d), night chase street (s13b).
 - [x] Market stall BACK PANELS billowed (was a dead-flat plane sharing the
       canopy material — straight vertical edges + uniform brightness read as
       paper sheets propped on the poles). Now tacked at the top corners with

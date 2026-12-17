@@ -166,20 +166,22 @@ export class Races {
 
     // Checkpoint markers (one reusable)
     this.cpMarker = new THREE.Group();
+    this.cpRingMat = new THREE.MeshToonMaterial({ color: 0x69f0ae, emissive: 0x69f0ae, emissiveIntensity: 1.3 });
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(CP_RADIUS, 0.35, 8, 28),
-      new THREE.MeshToonMaterial({ color: 0x69f0ae, emissive: 0x69f0ae, emissiveIntensity: 1.3 })
+      this.cpRingMat
     );
     ring.rotation.x = Math.PI / 2;
     ring.position.y = 0.3;
     this.cpMarker.add(ring);
+    this.cpBeamMat = new THREE.MeshBasicMaterial({
+      color: 0x69f0ae, transparent: true, opacity: 0.15,
+      alphaMap: cpBeamAlpha(), blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide, depthWrite: false,
+    });
     const beam = new THREE.Mesh(
       new THREE.CylinderGeometry(CP_RADIUS * 0.3, CP_RADIUS * 0.4, 5, 12, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: 0x69f0ae, transparent: true, opacity: 0.15,
-        alphaMap: cpBeamAlpha(), blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide, depthWrite: false,
-      })
+      this.cpBeamMat
     );
     beam.position.y = 2.6;
     this.cpMarker.add(beam);
@@ -239,6 +241,12 @@ export class Races {
     this.cooldown = Math.max(0, this.cooldown - dt);
     this._myPos = pos;
     if (this.halo) this.halo.rotation.z = this._time * 0.8;
+    // Glow materials sit dark in daylight (main.js sets nightFactor) — the
+    // additive halo used to read as a glowing gold coin on noon asphalt.
+    const night = this.nightFactor || 0;
+    this.halo.material.opacity = 0.05 + night * 0.27;
+    this.cpRingMat.emissiveIntensity = 0.22 + night * 1.08;
+    this.cpBeamMat.color.setHex(0x69f0ae).multiplyScalar(0.16 + night * 0.84);
 
     if (this.state === 'idle') {
       this.ring.visible = this.cooldown <= 0;

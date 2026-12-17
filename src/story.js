@@ -67,6 +67,7 @@ function marker(color) {
   g.add(icon);
   g.userData.icon = icon;
   g.userData.beam = beam;
+  g.userData.color = color; // base hex — the day/night loop re-derives from it
   return g;
 }
 
@@ -253,11 +254,16 @@ export class Story {
 
   update(dt, pos, { driving, vehicleKmh, stars }) {
     this._time += dt;
+    // Markers sit dark in daylight (main.js sets nightFactor) — same additive
+    // glow-at-noon class as the missions markers.
+    const night = this.nightFactor || 0;
     // marker bob + distance-faded beam
     for (const m of [this.markerGiver, this.markerGoal]) {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = this._time * 2.2;
       m.userData.icon.position.y = 1.9 + Math.sin(this._time * 3) * 0.25;
+      m.userData.icon.material.emissiveIntensity = 0.22 + night * 1.28;
+      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar(0.16 + night * 0.84);
       m.userData.beam.material.opacity = 0.28 * THREE.MathUtils.clamp((m.position.distanceTo(pos) - 9) / 26, 0.1, 1);
     }
 

@@ -808,6 +808,11 @@ function step(dt) {
     market.update(dt, f.pos, dayNight.nightFactor);
     shops.update(dt, f.pos, { driving: state.driving, vehicle: state.vehicle, night: dayNight.nightFactor });
     races.update(dt, f.pos, state.driving);
+    // Gameplay markers dim their glow in daylight (s13: additive marker
+    // pillars read as glowing slabs at noon — same class as the s12 fixes)
+    races.nightFactor = dayNight.nightFactor;
+    story.nightFactor = dayNight.nightFactor;
+    missions.nightFactor = dayNight.nightFactor;
     if (state.driving) stunts.update(dt, state.vehicle);
     missions.update(dt, f.pos, clock.elapsedTime);
 

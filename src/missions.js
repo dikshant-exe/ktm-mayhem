@@ -62,6 +62,7 @@ function buildMarker(color) {
   g.add(icon);
   g.userData.icon = icon;
   g.userData.beam = beam;
+  g.userData.color = color; // base hex — the day/night loop re-derives from it
   g.visible = false;
   return g;
 }
@@ -122,11 +123,17 @@ export class Missions {
   }
 
   update(dt, playerPos, time) {
+    // Markers sit dark in daylight (main.js sets nightFactor): an additive
+    // yellow pillar at full strength at noon read as a glowing banana slab
+    // over the street. Same class as the s12 neon-trim / traffic-lens fix.
+    const night = this.nightFactor || 0;
     // Marker + arrow animation
     for (const m of [this.pickup, this.dropoff]) {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = time * 2;
       m.userData.icon.position.y = 1.9 + Math.sin(time * 3) * 0.25;
+      m.userData.icon.material.emissiveIntensity = 0.22 + night * 1.28;
+      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar(0.16 + night * 0.84);
       // Beam is strong from afar (it's the wayfinding cue) but fades out up
       // close, where it would otherwise fill the screen like frosted glass
       const d = m.position.distanceTo(playerPos);
