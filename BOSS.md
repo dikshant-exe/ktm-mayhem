@@ -451,6 +451,56 @@ Playwright shots:
   per-instance for brake/wreck states; box/plate/lid/tubes could share materials for
   ~4 more draws each); sign textures verified fine; story/mission markers unchanged.
 
+## Session 10 (Dec 2026, completed across two envs) — explosion wash solved, tempo finally a tempo, race banner cloth, driver heads clamped
+Picked up the interrupted session-10 probes (s10evidence + a stack of
+half-run bisect tools). Fresh evidence batch first, each fix verified in
+Playwright shots:
+- [x] GIANT PALE BLOB (s10_boom) — TWO stacked causes, both fixed:
+      (1) the fireball was 40 additive PointsMaterial sprites at 2.2m WORLD
+      size; stacked additive at a legitimate 6-10m viewing distance (the
+      player who wrecks a car always stands that close) saturated to a pale
+      wash that filled the frame. Now 30 sprites at 1.6m with a dimmer ramp
+      — reads orange, street detail survives behind it.
+      (2) THE BIGGER ONE: the ShockRing torus (tube 0.28) scales to ~10x
+      over its life — a 5.6m-THICK glowing donut that read as a giant flat
+      yellow pancake hovering over the whole intersection (this is what the
+      earlier bisect probes were really chasing; their results were invalid
+      anyway because randomRoadPoint re-randomizes the pickup every page
+      load — pinned probes required). Tube now 0.05: a slim expanding ring.
+- [x] TEMPO REBUILT (worst vehicle toy-tell: a rounded tub with a wheel
+      glued to its back and a driver's head poking through the roof).
+      Tall canopy cabin rising to head height (first attempt was a lip
+      buried in the shell roof — judged and redone), rear window + frame,
+      spare wheel hung flat on the tail, plate, rear fenders arching over
+      the rear wheels, two small taillights, side rub strips so tub and
+      canopy don't read as one monolithic loaf, driver seated forward
+      behind the windshield. Verified at parked 3/4 — reads as a tempo.
+- [x] RACE GATE: the flat saturated-gold plank on posts read as a toy
+      crash barrier from way down the street. Now a sagging painted cloth
+      banner (maroon field, gold rope trim, stencilled "KTM MAYHEM • GAIRI
+      ID JATRA", sun-fade toward the poles, mild emissive so it reads at
+      dusk) hung between the posts. Head-on and glancing verified.
+- [x] DRIVER HEADS THROUGH ROOFS (found while judging the tempo fix): on
+      low bodies (sedan-sports, taxi) addDriver's 17% seat factor put the
+      skull in plain air above the roofline. Head-below-roof clamp added;
+      new window.__driverProbe census (Box3 head vs body top): 77/77
+      drivers at or below the roofline.
+- Gates: build passes; bughunt 40s clean x2 (after tempo + after driver
+  clamp); story campaign end-to-end 7/7 chapters, Rs 3350, no errors;
+  phone perf census 7753 calls / 12.78M tris (3-frame sum — fewest calls
+  yet recorded on this method; tris +7% vs the s8 ~11.9M from the tempo
+  cabin, acceptable).
+- Harness notes: vehicle TELEPORT probes don't stick — the sim keeps
+  moving the vehicle (mode='parked' doesn't hold it); judge vehicles at
+  their NATURAL parked spot by deriving the player pose from v.pos/v.heading
+  (tools/s10tempo2.mjs is the pattern). Heading convention: forward =
+  (sin h, 0, cos h), so heading -PI/2 faces -X. page.evaluate string bodies
+  must be IIFEs. THREE is not on window — add Box3-based debug hooks to
+  main.js (window.__driverProbe) instead of probing geometry from the tool.
+- Carried forward: micro/van rear pentagon plate is a Kenney GLB quirk
+  (mild); real-device GPU profiling still pending; the yellow race-gate
+  posts + gold caps are now the plainest thing on the street (fine).
+
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
   redo weak work. Never mark done just because code exists.
