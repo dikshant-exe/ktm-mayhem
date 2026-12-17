@@ -71,11 +71,17 @@ export class DayNight {
     // Low sun cuts through dust: deep amber at dawn/dusk, near-white at noon
     const sunWarmth = 1 - THREE.MathUtils.clamp(this.sunHeight * 1.8, 0, 1);
     this.sun.color.setHex(0xfff1dc).lerp(new THREE.Color(0xffb066), sunWarmth * 0.85);
-    this.hemi.intensity = (0.42 + daylight * 0.95) * (1 - rain * 0.28) + rain * 0.16;
-    // Day fill: desaturated a touch toward gray so shadowed asphalt reads
-    // dusty rather than navy-violet against warm paving (KTM shade bounce is
-    // dust-colored, not sky-blue). Rain pushes it overcast-gray.
-    this.hemi.color.setHex(0xc9d6de).lerp(new THREE.Color(0x2a3560), this._night)
+    // Sky+bounce fill. The old curve (0.42 + daylight*0.95) left shadowed
+    // street canyons at 15-25/255 luminance from mid-morning to mid-evening
+    // (sunHeight 0.3-0.7, s12 evidence) — the sun was fully blocked by
+    // facades and the ambient could not carry the street, so "Day" read as
+    // night with a navy cast. Real canyon shade lives on sky + facade
+    // bounce, so ambient must carry most of the daytime street.
+    this.hemi.intensity = (0.42 + daylight * 2.4) * (1 - rain * 0.55) + rain * 1.6 * daylight + rain * 0.16;
+    // Day fill: warm dust-grey (KTM shade bounce is dust-colored, not
+    // sky-blue). The old 0xc9d6de read navy-violet on shadowed asphalt.
+    // Rain pushes it overcast-gray.
+    this.hemi.color.setHex(0xd3d6cb).lerp(new THREE.Color(0x2a3560), this._night)
       .lerp(new THREE.Color(0x9aa7b4), rain * 0.7);
     if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color).lerp(new THREE.Color(0x3a2f26), this._night * 0.6);
 

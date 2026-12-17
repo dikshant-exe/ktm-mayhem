@@ -55,8 +55,9 @@ const post = createPost(renderer, scene, camera, { coarse: isCoarse });
 post.setPixelRatio(renderer.getPixelRatio());
 
 const hemi = new THREE.HemisphereLight(0xbfd8ef, 0x9a8464, 1.0);
-// Shadowless fill from the opposite quadrant — city canyons live on ambient
-const fill = new THREE.DirectionalLight(0xcfe0f2, 0.22);
+// Shadowless fill from the opposite quadrant — city canyons live on ambient.
+// Warm dust tone: the old cool blue 0xcfe0f2 pushed shadowed asphalt navy.
+const fill = new THREE.DirectionalLight(0xe8dccb, 0.45);
 fill.position.set(-50, 40, -30);
 scene.add(fill);
 scene.add(hemi);
@@ -1038,6 +1039,8 @@ startBtn.addEventListener('click', () => {
 
 // Debug/test hook
 window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, explosions, fireworks, scene, camera, renderer, dayNight, post, assets: Assets };
+window.THREE = THREE; // probe hook for tools/*.mjs raycasts
+window.__setPaused = (v) => { paused = v; }; // probe hook: freeze the world
 
 // Cheat: spawn a rideable vehicle for tests
 window.__giveCar = () => {
