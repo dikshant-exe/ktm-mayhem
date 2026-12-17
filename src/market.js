@@ -23,10 +23,10 @@ const STALL_HUES = [
 ];
 
 const GOODS = [
-  { color: 0xf4a261, kind: 'pile', r: 0.16 },   // suntala (oranges)
-  { color: 0xd62828, kind: 'pile', r: 0.15 },   // apples
-  { color: 0x588157, kind: 'pile', r: 0.14 },   // peas (kerau)
-  { color: 0xe9c46a, kind: 'pile', r: 0.18 },   // bananas
+  { color: 0xf4a261, kind: 'pile', r: 0.085 },  // suntala (oranges)
+  { color: 0xd62828, kind: 'pile', r: 0.08 },   // apples
+  { color: 0x588157, kind: 'pile', r: 0.075 },  // peas (kerau)
+  { color: 0xe9c46a, kind: 'pile', r: 0.07 },   // bananas (bunched)
   { color: 0x7f5539, kind: 'crate', h: 0.5 },   // clay pots
   { color: 0x0f4c81, kind: 'crate', h: 0.4 },   // dyed cloth
   { color: 0xcb997e, kind: 'crate', h: 0.6 },   // handcraft baskets
@@ -289,21 +289,29 @@ export class StreetMarket {
       if (item.kind === 'pile') {
         const gm = this._goodsMat(item.color);
         add(this.platterMat, new THREE.CylinderGeometry(0.42, 0.38, 0.03, 12), gx, 0.9, 0);
-        // 3-2-1 pyramid, slightly irregular like a real fruit heap
-        let n = 0;
-        for (const [ox, oy] of [[-0.13, -0.1], [0.13, -0.1], [0, 0.12], [-0.06, 0.06], [0.1, 0.04], [0, -0.02]]) {
-          add(gm, new THREE.SphereGeometry(item.r, 8, 6),
-            gx + ox + (Math.random() - 0.5) * 0.04,
-            0.93 + item.r * 0.8 + oy * 1.4 + (n >= 3 ? item.r * 0.9 : 0) + (n >= 5 ? item.r * 0.9 : 0),
-            oy * 1.6 + (Math.random() - 0.5) * 0.04);
-          n++;
+        // Heap of many small squashed fruits (rows 4-3-2-1 with jitter and
+        // per-item scale variance). The old 3-2-1 pyramid of 0.15-0.18
+        // cannonballs read as toy balls from the street — real stall heaps
+        // are dozens of fist-size fruit.
+        const r = item.r;
+        const rows = [[-0.21, -0.12], [-0.07, -0.12], [0.07, -0.12], [0.21, -0.12],
+          [-0.14, 0.0], [0, 0.0], [0.14, 0.0],
+          [-0.07, 0.11], [0.07, 0.11], [0, 0.2]];
+        for (let n = 0; n < rows.length; n++) {
+          const [ox, oz] = rows[n];
+          const s = r * (0.85 + Math.random() * 0.3);
+          add(gm, new THREE.SphereGeometry(s, 8, 6).scale(1, 0.85, 1),
+            gx + ox + (Math.random() - 0.5) * 0.05,
+            0.92 + s * 0.75 + (n >= 4 ? s * 0.85 : 0) + (n >= 7 ? s * 0.85 : 0) + (n >= 9 ? s * 0.8 : 0),
+            oz + (Math.random() - 0.5) * 0.05);
         }
       } else {
         add(wood2, new THREE.BoxGeometry(0.75, item.h, 0.75), gx + 0.3, 0.89 + item.h / 2, 0.1);
         const gm = this._goodsMat(item.color);
-        for (let k = 0; k < 5; k++) {
-          add(gm, new THREE.SphereGeometry(0.09, 7, 5),
-            gx + 0.3 + (Math.random() - 0.5) * 0.5, 0.9 + item.h + 0.05, 0.1 + (Math.random() - 0.5) * 0.5);
+        for (let k = 0; k < 9; k++) {
+          const s = 0.055 + Math.random() * 0.04;
+          add(gm, new THREE.SphereGeometry(s, 7, 5).scale(1, 0.85, 1),
+            gx + 0.3 + (Math.random() - 0.5) * 0.55, 0.9 + item.h + s * 0.7, 0.1 + (Math.random() - 0.5) * 0.55);
         }
       }
       gx += 1.0;

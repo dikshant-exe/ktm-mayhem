@@ -23,6 +23,7 @@ class Burst {
   constructor(scene, pos, color) {
     const n = 60;
     this.pos = pos.clone();
+    this.n = n;
     this.vels = [];
     const positions = new Float32Array(n * 3);
     const colors = new Float32Array(n * 3);
@@ -49,6 +50,27 @@ class Burst {
     });
     this.points = new THREE.Points(this.geo, this.mat);
     scene.add(this.points);
+    // Streak trails: one line segment per particle, prev frame pos -> current
+    // pos, additive over the night sky. Soft orbs alone read as floating
+    // dots up close (s11 carry-forward); the motion streak sells "firework".
+    this.prev = positions.slice();
+    const segs = new Float32Array(n * 6);
+    const segCols = new Float32Array(n * 6);
+    for (let i = 0; i < n; i++) {
+      const c = [colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]];
+      segCols.set(c, i * 6);
+      segCols.set(c, i * 6 + 3);
+    }
+    this.trailGeo = new THREE.BufferGeometry();
+    this.trailGeo.setAttribute('position', new THREE.BufferAttribute(segs, 3));
+    this.trailGeo.setAttribute('color', new THREE.BufferAttribute(segCols, 3));
+    this.trailMat = new THREE.LineBasicMaterial({
+      vertexColors: true, transparent: true, opacity: 0.55,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    this.trail = new THREE.LineSegments(this.trailGeo, this.trailMat);
+    this.trail.frustumCulled = false;
+    scene.add(this.trail);
     this.life = 0;
     this.maxLife = 2.1;
   }
@@ -66,13 +88,30 @@ class Burst {
     }
     this.geo.attributes.position.needsUpdate = true;
     this.mat.opacity = Math.max(0, 1 - this.life / this.maxLife);
+    // trails: seg = prev->cur, then roll prev forward
+    const tp = this.trailGeo.attributes.position.array;
+    for (let i = 0; i < this.n; i++) {
+      tp[i * 6] = this.prev[i * 3];
+      tp[i * 6 + 1] = this.prev[i * 3 + 1];
+      tp[i * 6 + 2] = this.prev[i * 3 + 2];
+      tp[i * 6 + 3] = p[i * 3];
+      tp[i * 6 + 4] = p[i * 3 + 1];
+      tp[i * 6 + 5] = p[i * 3 + 2];
+      this.prev[i * 3] = p[i * 3];
+      this.prev[i * 3 + 1] = p[i * 3 + 1];
+      this.prev[i * 3 + 2] = p[i * 3 + 2];
+    }
+    this.trailGeo.attributes.position.needsUpdate = true;
+    this.trailMat.opacity = 0.55 * this.mat.opacity;
     return this.life < this.maxLife;
   }
 
   dispose(scene) {
-    scene.remove(this.points);
+    scene.remove(this.points, this.trail);
     this.geo.dispose();
     this.mat.dispose();
+    this.trailGeo.dispose();
+    this.trailMat.dispose();
   }
 }
 
@@ -80,6 +119,7 @@ class Rocket {
   constructor(scene, from) {
     this.vel = new THREE.Vector3((Math.random() - 0.5) * 3, 13 + Math.random() * 5, (Math.random() - 0.5) * 3);
     this.pos = from.clone();
+    this.prev = from.clone();
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0]), 3));
     this.geo = geo;
@@ -90,6 +130,17 @@ class Rocket {
     this.points = new THREE.Points(geo, this.mat);
     this.points.position.copy(from);
     scene.add(this.points);
+    // ascending spark streak (prev frame -> current)
+    const segs = new Float32Array(6).fill(0);
+    this.trailGeo = new THREE.BufferGeometry();
+    this.trailGeo.setAttribute('position', new THREE.BufferAttribute(segs, 3));
+    this.trailMat = new THREE.LineBasicMaterial({
+      color: 0xfff176, transparent: true, opacity: 0.5,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    this.trail = new THREE.LineSegments(this.trailGeo, this.trailMat);
+    this.trail.frustumCulled = false;
+    scene.add(this.trail);
     this.scene = scene;
     this.life = 0;
     this.fuse = 0.75 + Math.random() * 0.4;
@@ -100,13 +151,20 @@ class Rocket {
     this.vel.y -= 9 * dt;
     this.pos.addScaledVector(this.vel, dt);
     this.points.position.copy(this.pos);
+    const tp = this.trailGeo.attributes.position.array;
+    tp[0] = this.prev.x; tp[1] = this.prev.y; tp[2] = this.prev.z;
+    tp[3] = this.pos.x; tp[4] = this.pos.y; tp[5] = this.pos.z;
+    this.trailGeo.attributes.position.needsUpdate = true;
+    this.prev.copy(this.pos);
     return this.life < this.fuse;
   }
 
   dispose() {
-    this.scene.remove(this.points);
+    this.scene.remove(this.points, this.trail);
     this.geo.dispose();
     this.mat.dispose();
+    this.trailGeo.dispose();
+    this.trailMat.dispose();
   }
 }
 
