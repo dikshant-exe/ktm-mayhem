@@ -559,6 +559,42 @@ and fixed, each verified in Playwright shots:
   per-instance draws; dawn shot could carry slightly more ambient warmth
   (acceptable now).
 
+## Session 12 (Dec 2026) — daylight-glow bug class finished off, noon mountains measured
+Ran the never-executed s12 evidence batch (on-foot, stalls, cows, explosion,
+wreck, story, race, jack, night rain, dawn rain) with fresh harsh judgment:
+- [x] NEON TRIM STRIPS GLOWED AT NOON (worst offender, 3 shots): magenta/cyan
+      trim bars over buildings were in neonMats whose 0.35x day floor is
+      LINEAR — MeshBasic 0.35 linear renders as ~63% display brightness, i.e.
+      still neon. Split into city.neonTrimMats, dialled 0.10 + glow*1.6 (same
+      1.7 night ceiling; verified #e040fb -> #4d1058 at noon, #ff53ff at night).
+- [x] TRAFFIC LIGHT LENSES glowed at noon (emissive 1.7 around the clock — the
+      same class as the s7 headlamp bug). Active lens now 0.22 + night*1.48;
+      night unchanged.
+- [x] SHOP DRIVE-IN HALO glowed teal on rain-dark asphalt at dawn: idle opacity
+      now 0.04 + night*0.13 (was constant 0.15). Dawn A/B reads as wet paint.
+- [x] NOON MOUNTAINS (carried forward twice): ridge shader thins haze 30% under
+      a high sun and widens the flank-shading range (0.60-1.25 -> 0.44-1.34 at
+      dayClear). Measured A/B on a fixed out-of-town pose (tools/s12mount.mjs):
+      band mean -8 pts, stddev 40.4 -> 43.3. Dawn/dusk paths untouched
+      (dayClear is 0 there). Improvement is real but moderate — still the
+      weakest background element.
+- Harness artifacts SOLVED, not scene bugs: (1) the "giant fat gold ring"
+  around explosions in s12d/e is the RACE START HALO — the chase camera lags
+  ~45m behind a teleported player in headless slow-mo, so the gate at (0,-30)
+  fills the frame with the fireball 33m beyond lining up inside it; the crop's
+  28-segment edge matches RingGeometry(1.9,2.2,28) exactly. (2) The "intact
+  ambulance next to the fire" is an unrelated AI car — takeDamage(999) on a
+  teleported AI vehicle snaps back to its route while explode() plays at the
+  teleport spot; husk charring itself verified 11/11 meshes -> #18181c.
+  (3) The "tipped scooter" is a parked scooter with seated rider seen side-on
+  (probe: parked rotation.z all 0.00).
+- Gates: build passes; bughunt 40s clean x2; story campaign end-to-end 7/7,
+  Rs 3350, no errors.
+- Carried forward: noon mountains could still take another touch; stall side
+  panels (vertical cloth walls) are near-plain and read slightly paper;
+  distant signboards mip to flat coloured slabs past ~40m (inherent to canvas
+  textures, mild); real-device GPU profiling still pending.
+
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
   redo weak work. Never mark done just because code exists.
