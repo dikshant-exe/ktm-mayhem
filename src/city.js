@@ -701,6 +701,97 @@ function makeStoneTexture() {
   return t;
 }
 
+// Dark fired-brick courses for the pagoda temple walls: one tight hue family
+// (the plaza-paving lesson — per-brick hue scatter read as candy confetti),
+// staggered courses, lime-mortar haze in the joints, dust washes + soot near
+// the eaves line.
+function makeTempleBrickTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#7e4636';
+  ctx.fillRect(0, 0, 256, 256);
+  const N = 8, S = 256 / N;
+  for (let y = 0; y < N; y++) {
+    const off = (y % 2) * S * 0.5;
+    for (let i = -1; i < N + 1; i++) {
+      const v = Math.random();
+      const r = 118 + v * 22, g = 62 + v * 12, b = 48 + v * 10;
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(i * S + off + 1.2, y * S + 1.2, S - 2.4, S - 2.4);
+    }
+  }
+  // grey mortar haze over the joints
+  for (let y = 0; y <= N; y++) ctx.fillStyle = 'rgba(150,142,126,0.55)', ctx.fillRect(0, y * S - 1, 256, 2);
+  for (let i = 0; i <= N; i++) ctx.fillStyle = 'rgba(150,142,126,0.45)', ctx.fillRect(i * S - 1, 0, 2, 256);
+  // dust washes
+  for (let i = 0; i < 26; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, r = 20 + Math.random() * 60;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(196,178,148,${0.05 + Math.random() * 0.1})`);
+    g.addColorStop(1, 'rgba(196,178,148,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 1600; i++) {
+    ctx.fillStyle = `rgba(58,38,30,${Math.random() * 0.15})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.4, 1.4);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// Timber shingle roof for the pagoda tiers: planks running DOWN the slope
+// (canvas x = around, y = up the slope), warm dark brown with silvered
+// weathering, shadow lines at each plank joint, lichen flecks near the eave.
+function makePagodaRoofTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#4a3524';
+  ctx.fillRect(0, 0, 256, 256);
+  const PW = 26;
+  for (let x = 0; x < 256; x += PW) {
+    const v = Math.random();
+    ctx.fillStyle = `rgb(${58 + v * 26},${42 + v * 18},${28 + v * 12})`;
+    ctx.fillRect(x + 1, 0, PW - 2, 256);
+    // plank joint shadow
+    ctx.fillStyle = 'rgba(20,14,9,0.6)';
+    ctx.fillRect(x, 0, 2, 256);
+    // grain streaks
+    for (let i = 0; i < 7; i++) {
+      ctx.fillStyle = `rgba(${Math.random() < 0.5 ? '30,22,14' : '96,76,54'},${0.08 + Math.random() * 0.1})`;
+      ctx.fillRect(x + 3 + Math.random() * (PW - 6), Math.random() * 256, 1.6, 30 + Math.random() * 90);
+    }
+  }
+  // course lines across the slope
+  for (let y = 0; y < 256; y += 34) {
+    ctx.fillStyle = 'rgba(22,16,10,0.4)';
+    ctx.fillRect(0, y, 256, 2);
+  }
+  // silvered weathering + lichen near edges
+  for (let i = 0; i < 20; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, r = 12 + Math.random() * 40;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(148,142,128,${0.05 + Math.random() * 0.09})`);
+    g.addColorStop(1, 'rgba(148,142,128,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 900; i++) {
+    ctx.fillStyle = `rgba(20,14,9,${Math.random() * 0.16})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 1.5);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 // Soft radial glow (used for lamp light pools + halo sprites).
 export function makeGlowTexture(inner = 'rgba(255,236,190,0.55)', outer = 'rgba(255,236,190,0)') {
   const c = document.createElement('canvas');
@@ -1779,8 +1870,44 @@ export function buildCity(scene) {
           }
         }
         // Courtyard building in the middle sometimes
-        if (rng() < 0.5) {
-          house(cx + (rng() - 0.5) * 8, cz + (rng() - 0.5) * 8, 6 + rng() * 4, 6 + rng() * 4, 3.2 + rng() * 4, true, true);
+        const courtyardHouse = rng() < 0.5
+          ? { x: cx + (rng() - 0.5) * 8, z: cz + (rng() - 0.5) * 8, hw: 3 + rng() * 2.2, hz: 3 + rng() * 2.2 }
+          : null;
+        if (courtyardHouse) {
+          house(courtyardHouse.x, courtyardHouse.z, courtyardHouse.hw * 2, courtyardHouse.hz * 2, 3.2 + rng() * 4, true, true);
+        }
+        // Courtyard scatter: the mid-block yards read as unfinished lots when
+        // bare (s14j). Brick stacks, tin-sheet piles, water tanks and wood
+        // stored between the inboard rows and the courtyard house.
+        {
+          const nScatter = 3 + Math.floor(rng() * 5);
+          for (let s = 0; s < nScatter; s++) {
+            // reject positions that fall inside the courtyard house
+            let px, pz, tries = 0;
+            do {
+              px = cx + (rng() - 0.5) * (inner - 14);
+              pz = cz + (rng() - 0.5) * (inner - 14);
+            } while (courtyardHouse &&
+              Math.abs(px - courtyardHouse.x) < courtyardHouse.hw + 1.5 &&
+              Math.abs(pz - courtyardHouse.z) < courtyardHouse.hz + 1.5 &&
+              ++tries < 8);
+            const roll = rng();
+            if (roll < 0.4) {
+              // brick stack: 2-4 courses of dark fired brick
+              const n = 2 + Math.floor(rng() * 3);
+              for (let k = 0; k < n; k++) {
+                const w2 = 1.6 - k * 0.15, d2 = 1.1 - k * 0.1;
+                addBox(clutterMatFor(0x84452f), px, 0.18 + k * 0.34, pz, w2, 0.32, d2, rng() * 0.5);
+              }
+            } else if (roll < 0.7) {
+              // tin-sheet / lumber pile, low and lean
+              addBox(clutterMatFor(0x7d8288), px, 0.09, pz, 1.8, 0.18, 1.1, rng() * 1.2);
+              if (rng() < 0.6) addBox(clutterMatFor(0x6e5a3e), px + 0.5, 0.32, pz - 0.3, 1.2, 0.16, 0.9, rng() * 1.2);
+            } else {
+              // black Sintex tank (courtyards hold them off the roofline)
+              addCyl(clutterMatFor(0x23262b), px, 0.55, pz, 0.62, 1.1, 10);
+            }
+          }
         }
       }
     }
@@ -2090,35 +2217,146 @@ export function buildCity(scene) {
   {
     const tx = (roads[GRID_N - 2] + roads[GRID_N - 1]) / 2;
     const tz = (roads[GRID_N - 2] + roads[GRID_N - 1]) / 2;
-    // Stepped stone plinth (jagged mandala-style platforms)
-    for (let s = 0; s < 3; s++) {
-      const w = 16 - s * 3;
-      staticAdd(stoneMat, new THREE.BoxGeometry(w, 0.55, w), tx, 0.28 + s * 0.55, tz);
+    // Newar tiered pagoda (Maju-Dega class). The old build was 3 flat black
+    // planks + a gold cone — the single worst toy tell left in the city.
+    // Massing: stepped brick plinth with projecting moldings + corner steps,
+    // brick cella with timber door + torana, TWO real hip roofs (sloped
+    // frustums with overhang, exposed strut ends under the eave), a brick
+    // attic between tiers, and a gilded gajur finial.
+    const brickTex = makeTempleBrickTexture();
+    brickTex.repeat.set(2.5, 1.6);
+    const templeBrickMat = new THREE.MeshStandardMaterial({ color: 0xa8563e, map: brickTex, roughness: 0.92 });
+    const roofTex = makePagodaRoofTexture();
+    roofTex.repeat.set(3, 1.4);
+    const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, color: 0xb08a6a, roughness: 0.62, metalness: 0.05 });
+    const timberMat = new THREE.MeshStandardMaterial({ color: 0x45301e, roughness: 0.8 });
+    const strutMat = new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.85 });
+    // --- plinth: two brick terraces, each crowned by a projecting stone
+    // molding course (the shadow line that makes stepped plinths read) ---
+    const plinthW = [16.4, 12.6];
+    let plinthTop = 0;
+    for (let s = 0; s < 2; s++) {
+      const w = plinthW[s];
+      staticAdd(templeBrickMat, new THREE.BoxGeometry(w, 0.72, w), tx, plinthTop + 0.36, tz);
+      staticAdd(stoneMat, new THREE.BoxGeometry(w + 0.55, 0.22, w + 0.55), tx, plinthTop + 0.74, tz);
+      plinthTop += 0.95;
     }
-    // Shrine body
-    staticAdd(brickMat, new THREE.BoxGeometry(6.5, 4, 6.5), tx, 3.8, tz);
-    // Doorway + lintel facing the street
-    staticAdd(woodMat, new THREE.BoxGeometry(1.6, 2.6, 0.3), tx, 2.4, tz + 3.3);
-    staticAdd(goldMat, new THREE.BoxGeometry(2.6, 0.5, 0.4), tx, 3.9, tz + 3.35);
-    // Three tiered roofs, shrinking, with gold ridges
-    const pagodaRoofMat = new THREE.MeshStandardMaterial({ color: 0x4a2c1a });
-    for (let r = 0; r < 3; r++) {
-      const size = 8.6 - r * 2.1;
-      const yTop = 5.9 + r * 2.1;
-      staticAdd(pagodaRoofMat, new THREE.ConeGeometry(size, 1.5, 4), tx, yTop, tz, Math.PI / 4);
-      const ridge = new THREE.TorusGeometry(size * 0.72, 0.14, 6, 4);
-      ridge.rotateZ(Math.PI / 4);
-      ridge.rotateX(Math.PI / 2);
-      ridge.translate(tx, yTop - 0.35, tz);
-      staticBucket(goldMat).geos.push(ridge);
+    // Corner steps up the south face: six stone treads rising from the
+    // square (ground = plinthTop - 1.9) to the terrace top
+    {
+      const ground = plinthTop - 1.9;
+      for (let k = 0; k < 6; k++) {
+        const sw = 2.7 - k * 0.12;
+        staticAdd(stoneMat, new THREE.BoxGeometry(sw, 0.24, 1.0),
+          tx, ground + 0.16 + k * 0.317, tz + 9.2 - k * 0.22);
+      }
     }
-    // Golden finial
-    staticAdd(goldMat, new THREE.ConeGeometry(0.5, 1.6, 8), tx, 12.5, tz);
-    // Guardian lion-ish statues (abstract originals) flanking the steps
+    // --- cella: brick shrine room ---
+    const cellaH = 4.4;
+    staticAdd(templeBrickMat, new THREE.BoxGeometry(6.4, cellaH, 6.4), tx, plinthTop + cellaH / 2, tz);
+    // plinth course at the cella base + cornice band at its head
+    staticAdd(stoneMat, new THREE.BoxGeometry(6.9, 0.3, 6.9), tx, plinthTop + 0.15, tz);
+    staticAdd(timberMat, new THREE.BoxGeometry(7.1, 0.34, 7.1), tx, plinthTop + cellaH - 0.06, tz);
+    // Timber door frame + gilded torana on the south face
+    staticAdd(timberMat, new THREE.BoxGeometry(2.0, 3.0, 0.24), tx, plinthTop + 1.5, tz + 3.28);
+    staticAdd(new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.85 }), new THREE.BoxGeometry(1.5, 2.5, 0.1), tx, plinthTop + 1.25, tz + 3.34);
+    staticAdd(goldMat, new THREE.BoxGeometry(2.5, 0.42, 0.18), tx, plinthTop + 3.12, tz + 3.36);
+    staticAdd(goldMat, new THREE.BoxGeometry(0.42, 0.42, 0.18), tx, plinthTop + 3.55, tz + 3.36);
+    // Lattice windows flanking the door on the south + one per other face
+    for (const [wx, wz, ry] of [[-2.1, 3.3, 0], [2.1, 3.3, 0], [3.3, -1.6, Math.PI / 2], [-3.3, -1.6, Math.PI / 2], [3.3, 1.6, Math.PI / 2], [-3.3, 1.6, Math.PI / 2]]) {
+      const g = new THREE.BoxGeometry(0.9, 1.1, 0.12);
+      if (ry) g.rotateY(ry);
+      g.translate(tx + wx, plinthTop + 2.7, tz + wz);
+      staticBucket(timberMat).geos.push(g);
+      const g2 = new THREE.BoxGeometry(0.66, 0.86, 0.06);
+      if (ry) g2.rotateY(ry);
+      g2.translate(tx + wx, plinthTop + 2.7, tz + wz + (wz > 2.5 ? 0.06 : wz < -2.5 ? -0.06 : 0));
+      staticBucket(goldMat).geos.push(g2);
+    }
+    // --- tiered roofs: sloped square frustums (real pitch + overhang) ---
+    // struts: small light posts under the eave, the classic ainak jhya band
+    const tier = (y0, hwLo, hwHi, h) => {
+      const geo = new THREE.CylinderGeometry(hwHi * 1.4142, hwLo * 1.4142, h, 4, 1);
+      geo.rotateY(Math.PI / 4);
+      geo.translate(tx, y0 + h / 2, tz);
+      staticBucket(roofMat).geos.push(geo);
+      // eave fascia ring: thin dark band hugging the roof edge
+      const nF = 4;
+      for (let f = 0; f < nF; f++) {
+        const g = new THREE.BoxGeometry(hwLo * 2 + 0.3, 0.28, 0.3);
+        g.rotateY((f % 2) * Math.PI / 2);
+        g.translate(tx, y0 + 0.06, tz);
+        staticBucket(timberMat).geos.push(g);
+      }
+      // strut band along each eave
+      const nS = 10;
+      for (let f = 0; f < 4; f++) {
+        for (let i = 0; i < nS; i++) {
+          const t = (i + 0.5) / nS - 0.5;
+          const g = new THREE.BoxGeometry(0.14, 0.62, 0.14);
+          let px, pz, ry;
+          if (f === 0) { px = t * hwLo * 2; pz = hwLo + 0.12; ry = 0; }
+          else if (f === 1) { px = t * hwLo * 2; pz = -hwLo - 0.12; ry = 0; }
+          else if (f === 2) { px = hwLo + 0.12; pz = t * hwLo * 2; ry = Math.PI / 2; }
+          else { px = -hwLo - 0.12; pz = t * hwLo * 2; ry = Math.PI / 2; }
+          g.rotateY(ry);
+          g.translate(tx + px, y0 + 0.18, tz + pz);
+          staticBucket(strutMat).geos.push(g);
+        }
+      }
+    };
+    // roof 1 sits on the cella cornice
+    tier(plinthTop + cellaH + 0.12, 5.6, 2.5, 1.7);
+    // brick attic storey between the tiers, with its own cornice
+    const atticY = plinthTop + cellaH + 1.7;
+    staticAdd(templeBrickMat, new THREE.BoxGeometry(4.4, 2.0, 4.4), tx, atticY + 1.0, tz);
+    staticAdd(timberMat, new THREE.BoxGeometry(4.9, 0.3, 4.9), tx, atticY + 1.92, tz);
+    // attic shutter slits
+    for (const sx of [-0.85, 0.85]) {
+      staticAdd(timberMat, new THREE.BoxGeometry(0.7, 0.8, 0.14), tx + sx, atticY + 1.05, tz + 2.24);
+      staticAdd(timberMat, new THREE.BoxGeometry(0.7, 0.8, 0.14), tx + sx, atticY + 1.05, tz - 2.24);
+      staticAdd(timberMat, new THREE.BoxGeometry(0.14, 0.8, 0.7), tx + 2.24, atticY + 1.05, tz + sx);
+      staticAdd(timberMat, new THREE.BoxGeometry(0.14, 0.8, 0.7), tx - 2.24, atticY + 1.05, tz + sx);
+    }
+    // roof 2 on the attic
+    tier(atticY + 2.1, 3.7, 1.6, 1.35);
+    // --- gajur: gilded bell finial ---
+    const gajurY = atticY + 3.45;
+    staticAdd(goldMat, new THREE.CylinderGeometry(0.85, 1.05, 0.28, 14), tx, gajurY, tz);
+    staticAdd(goldMat, new THREE.SphereGeometry(0.72, 14, 10), tx, gajurY + 0.42, tz);
+    staticAdd(goldMat, new THREE.CylinderGeometry(0.1, 0.3, 0.5, 10), tx, gajurY + 1.1, tz);
+    staticAdd(goldMat, new THREE.ConeGeometry(0.09, 0.55, 8), tx, gajurY + 1.55, tz);
+    // --- guardian statues flanking the steps: pedestal, seated form with
+    // tapered torso and head (still abstract, but sculpted, not a cube).
+    // They stand ON THE SQUARE (ground y=0), outside the plinth footprint. ---
     for (const sx of [-1, 1]) {
-      staticAdd(stoneMat, new THREE.BoxGeometry(0.9, 1.2, 0.9), tx + sx * 5.4, 1.9, tz + 7.2);
+      const gx = tx + sx * 2.2, gz = tz + 9.6;
+      staticAdd(stoneMat, new THREE.BoxGeometry(1.1, 0.5, 1.1), gx, 0.25, gz);
+      const torso = new THREE.CylinderGeometry(0.34, 0.5, 0.85, 5);
+      torso.translate(gx, 0.92, gz);
+      staticBucket(stoneMat).geos.push(torso);
+      staticAdd(stoneMat, new THREE.SphereGeometry(0.26, 8, 7), gx, 1.45, gz);
+      staticAdd(stoneMat, new THREE.BoxGeometry(0.3, 0.16, 0.2), gx, 1.38, gz + 0.2);
     }
-    obstacles.push({ x: tx, z: tz, hw: 8, hz: 8 });
+    obstacles.push({ x: tx, z: tz, hw: 8.6, hz: 8.6 });
+    // --- the square itself: a bronze bell on a timber frame (west side),
+    // two carved stone shrines (north corners) so the temple square isn't
+    // one monument alone on a brick lot ---
+    const bx = tx - 9.5, bz = tz + 5.5;
+    staticAdd(timberMat, new THREE.BoxGeometry(0.22, 2.4, 0.22), bx - 0.8, 1.2, bz);
+    staticAdd(timberMat, new THREE.BoxGeometry(0.22, 2.4, 0.22), bx + 0.8, 1.2, bz);
+    staticAdd(timberMat, new THREE.BoxGeometry(2.1, 0.2, 0.3), bx, 2.42, bz);
+    staticAdd(timberMat, new THREE.BoxGeometry(1.9, 0.16, 0.9), bx, 2.2, bz);
+    const bell = new THREE.CylinderGeometry(0.34, 0.55, 0.66, 12);
+    staticAdd(goldMat, bell, bx, 1.62, bz);
+    staticAdd(goldMat, new THREE.SphereGeometry(0.16, 8, 6), bx, 1.98, bz);
+    for (const [sx, sz] of [[-9.5, -9.5], [9.5, -9.5]]) {
+      const sxp = tx + sx, szp = tz + sz;
+      staticAdd(stoneMat, new THREE.BoxGeometry(1.7, 0.5, 1.7), sxp, 0.25, szp);
+      staticAdd(templeBrickMat, new THREE.BoxGeometry(1.2, 1.5, 1.2), sxp, 1.25, szp);
+      staticAdd(stoneMat, new THREE.BoxGeometry(1.5, 0.24, 1.5), sxp, 2.1, szp);
+      staticAdd(new THREE.MeshStandardMaterial({ color: 0x1d1512, roughness: 0.9 }), new THREE.BoxGeometry(0.55, 0.85, 0.12), sxp, 1.2, szp + 0.61);
+    }
   }
 
   // --- Landmark: whitewashed eyes-stupa with prayer wheels (east).
@@ -2210,21 +2448,9 @@ export function buildCity(scene) {
     }
   }
 
-  // --- Landmark: pagoda temple in one corner block ---
-  {
-    const tx = roads[GRID_N - 2] + SPACING / 2;
-    const tz = roads[GRID_N + 2] - SPACING / 2;
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b3a2f });
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x5a3a28 });
-    const tiers = 3;
-    for (let t = 0; t < tiers; t++) {
-      const s = 9 - t * 2.4;
-      staticAdd(roofMat, new THREE.BoxGeometry(s, 0.7, s), tx, 2 + t * 2.2, tz);
-      staticAdd(roofMat, new THREE.ConeGeometry(s * 0.22, 1.2, 4), tx, 2.8 + t * 2.2, tz);
-      staticAdd(postMat, new THREE.BoxGeometry(s * 0.7, 1.5, s * 0.7), tx, 1.2 + t * 2.2, tz);
-    }
-    obstacles.push({ x: tx, z: tz, hw: 5.5, hz: 5.5 });
-  }
+  // (The old corner "pagoda" — 3 stacked slabs + cones jammed into a generic
+  // block's courtyard at (-69,69), houses crowding its walls — is gone. The
+  // west temple square carries the pagoda; that courtyard is generic again.)
 
   // --- Utility poles + tangled wires ---
   {

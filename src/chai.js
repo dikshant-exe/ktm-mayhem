@@ -36,16 +36,24 @@ function makeTinTexture(base) {
   const ctx = c.getContext('2d');
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, 128, 128);
+  // corrugation: soft ridge highlight + hard shadow valley per rib
   for (let x = 0; x < 128; x += 16) {
-    ctx.fillStyle = 'rgba(255,255,255,0.13)';
-    ctx.fillRect(x, 0, 5, 128);
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
-    ctx.fillRect(x + 10, 0, 4, 128);
+    const g = ctx.createLinearGradient(x, 0, x + 16, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0.05)');
+    g.addColorStop(0.45, 'rgba(255,255,255,0.16)');
+    g.addColorStop(0.62, 'rgba(0,0,0,0.3)');
+    g.addColorStop(1, 'rgba(0,0,0,0.08)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, 16, 128);
   }
-  // rust streaks
-  for (let i = 0; i < 10; i++) {
+  // rust streaks + grime so the sheet doesn't read galvanised-new
+  for (let i = 0; i < 14; i++) {
     ctx.fillStyle = `rgba(140,80,40,${0.12 + Math.random() * 0.2})`;
     ctx.fillRect(Math.random() * 128, Math.random() * 100, 2 + Math.random() * 4, 10 + Math.random() * 26);
+  }
+  for (let i = 0; i < 500; i++) {
+    ctx.fillStyle = `rgba(60,58,52,${Math.random() * 0.14})`;
+    ctx.fillRect(Math.random() * 128, Math.random() * 128, 1.4, 1.4);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -88,7 +96,10 @@ export class ChaiStop {
     // ---- shared materials ----
     const woodMat = new THREE.MeshStandardMaterial({ map: makePlankTexture('#7a5230'), roughness: 0.9 });
     const wood2Mat = new THREE.MeshStandardMaterial({ map: makePlankTexture('#96683c'), roughness: 0.9 });
-    const tinMat = new THREE.MeshStandardMaterial({ map: makeTinTexture('#8a9096'), roughness: 0.6, metalness: 0.35 });
+    // Low metalness: 0.35 under ACES + bloom blew the roof out to a blank
+    // white slab in full sun (s14n) — corrugated tin is dull, painted-over
+    // metal here, not galvanised mirror.
+    const tinMat = new THREE.MeshStandardMaterial({ map: makeTinTexture('#6d7278'), roughness: 0.78, metalness: 0.1 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.8 });
     const steelMat = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.35, metalness: 0.7 });
     const glassMat = new THREE.MeshStandardMaterial({ color: 0xa8ccd4, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.3 });

@@ -61,6 +61,7 @@ function buildMarker(color) {
   icon.position.y = 1.9;
   g.add(icon);
   g.userData.icon = icon;
+  g.userData.ring = ring;
   g.userData.beam = beam;
   g.userData.color = color; // base hex — the day/night loop re-derives from it
   g.visible = false;
@@ -134,6 +135,8 @@ export class Missions {
       m.userData.icon.position.y = 1.9 + Math.sin(time * 3) * 0.25;
       m.userData.icon.material.emissiveIntensity = 0.22 + night * 1.28;
       m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar(0.16 + night * 0.84);
+      // the toon ring too — saturated candy gold in full sun otherwise
+      m.userData.ring.material.color.setHex(m.userData.color).multiplyScalar(0.34 + night * 0.66);
       // Beam is strong from afar (it's the wayfinding cue) but fades out up
       // close, where it would otherwise fill the screen like frosted glass
       const d = m.position.distanceTo(playerPos);
