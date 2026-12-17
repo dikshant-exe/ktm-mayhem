@@ -590,10 +590,22 @@ wreck, story, race, jack, night rain, dawn rain) with fresh harsh judgment:
   (probe: parked rotation.z all 0.00).
 - Gates: build passes; bughunt 40s clean x2; story campaign end-to-end 7/7,
   Rs 3350, no errors.
-- Carried forward: noon mountains could still take another touch; stall side
-  panels (vertical cloth walls) are near-plain and read slightly paper;
-  distant signboards mip to flat coloured slabs past ~40m (inherent to canvas
-  textures, mild); real-device GPU profiling still pending.
+- [x] Pre-applied interrupted-session work verified: fireworks streak trails
+      render (thin radiating lines beside the orb cluster, s12fw3/4 — snap on
+      a POLLED burst, not a timer: headless slow-mo drains a rocket fuse
+      0.05 per ~2s real, so a burst needs ~35s real, not the 15s a timer
+      guess gives); noon blast reads orange with the slim shock ring;
+      canyon-fill fix in daynight.js confirmed by bright day shots.
+- [x] Perf census re-run: phone 1571 calls / 2.43M tris, desktop 3465 /
+      5.07M — within the recent band, no regression.
+- [x] Market stall BACK PANELS billowed (was a dead-flat plane sharing the
+      canopy material — straight vertical edges + uniform brightness read as
+      paper sheets propped on the poles). Now tacked at the top corners with
+      a backward wind bulge + cross ripples and recomputed normals; verified
+      in the s12b pose. Bughunt clean after.
+- Carried forward: noon mountains could still take another touch; distant
+  signboards mip to flat coloured slabs past ~40m (inherent to canvas
+  textures, mild); real-device GPU profiling still pending (no device here).
 
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
