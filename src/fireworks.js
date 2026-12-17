@@ -137,14 +137,23 @@ export class Fireworks {
     this.rockets.push(new Rocket(this.scene, from));
   }
 
-  update(dt, playerPos, scare = null) {
+  update(dt, playerPos, scare = null, fwd = null) {
     // Chaos mode cadence
     if (this.chaosTimer > 0) {
       this.chaosTimer -= dt;
       this.launchTimer -= dt;
       if (this.launchTimer <= 0) {
         this.launchTimer = 0.35 + Math.random() * 0.3;
-        const off = new THREE.Vector3((Math.random() - 0.5) * 11, 0, (Math.random() - 0.5) * 11);
+        // Launch AHEAD of travel: bursts pop at 10-13m altitude, and rockets
+        // that launch at the player's feet burst OUTSIDE the chase camera's
+        // frustum (score ticked, nothing visible — s11 fireworks probe).
+        let off;
+        if (fwd) {
+          const side = (Math.random() - 0.5) * 12;
+          off = new THREE.Vector3(fwd.x * 17 - fwd.z * side, 0, fwd.z * 17 + fwd.x * side);
+        } else {
+          off = new THREE.Vector3((Math.random() - 0.5) * 11, 0, (Math.random() - 0.5) * 11);
+        }
         this._launchAt(playerPos.clone().add(off));
       }
       if (this.chaosTimer <= 0 && this.onChaosEnd) this.onChaosEnd();

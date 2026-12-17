@@ -186,12 +186,16 @@ scene.add(macroGround);
 const city = buildCity(scene);
 const trafficLights = new TrafficLights(scene);
 const smoke = new SmokePool(scene);
+// Stunts first: ramp footprints feed the vehicle system (parked slots skip
+// the swing band, lane traffic swings toward the kerb around them, police
+// cruisers deflect). The player is never blocked by them — the climb
+// physics owns the deck.
+const stunts = new Stunts(scene);
 // Phones: less traffic to simulate + draw
-const vehicles = new VehicleSystem(scene, { count: isCoarse ? 18 : 30, parked: isCoarse ? 16 : 28, lights: trafficLights, smoke });
+const vehicles = new VehicleSystem(scene, { count: isCoarse ? 18 : 30, parked: isCoarse ? 16 : 28, lights: trafficLights, smoke, ramps: stunts.obstacles });
 const explosions = new ExplosionPool(scene);
 const cows = new Cows(scene, city.obstacles, 9);
 const peds = new Peds(scene, city.obstacles, isCoarse ? 28 : 72, isCoarse ? 6 : 10);
-const stunts = new Stunts(scene);
 const races = new Races(scene, vehicles, city.obstacles);
 
 stunts.onStunt = (airTime, dist, score) => {
@@ -609,6 +613,9 @@ story.onEvent = (type, info) => {
 
 // ---------- Police / wanted ----------
 const police = new PoliceSystem(scene, vehicles, city.obstacles, audio);
+// Ramp footprints deflect cruisers too (they charge direct inside 25m — a
+// ramp mid-street would otherwise be driven straight through).
+police.obstacles.push(...stunts.obstacles);
 const elStars = document.getElementById('stars');
 function starsLabel(n) { return '★'.repeat(n) + '☆'.repeat(5 - n); }
 police.onWantedChange = (n) => {
@@ -910,6 +917,9 @@ function step(dt) {
       audio.chaosSting();
       police.addCrime(1.2);
     }
+    const _fwFwd = f.heading !== undefined
+      ? { x: Math.sin(f.heading), z: Math.cos(f.heading) }
+      : null;
     fireworks.update(dt, f.pos, (pos, radius) => {
       for (const v of vehicles.vehicles) {
         if (v !== state.vehicle && v.getPos(_tmp).distanceTo(pos) < radius) v.stopTimer = Math.max(v.stopTimer, 1.5);
@@ -918,7 +928,7 @@ function step(dt) {
         if (c.pos.distanceTo(pos) < radius * 0.6) c.startle();
       }
       peds.scare(pos, radius);
-    });
+    }, _fwFwd);
     elMission.panel.style.display = missions.state === 'idle' ? 'none' : 'block';
     if (missions.state !== 'idle') {
       elMission.text.textContent = missions.label;
@@ -1027,7 +1037,7 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, explosions, scene, camera, renderer, dayNight, post, assets: Assets };
+window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, explosions, fireworks, scene, camera, renderer, dayNight, post, assets: Assets };
 
 // Cheat: spawn a rideable vehicle for tests
 window.__giveCar = () => {

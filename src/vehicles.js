@@ -676,7 +676,7 @@ export class Vehicle {
 
   // Teleport an out-of-range AI vehicle onto a lane near `near` (never within
   // 85 units, so it never pops in front of the camera).
-  relocateNear(near) {
+  relocateNear(near, ramps = null) {
     const span = GRID_N * SPACING;
     for (let tries = 0; tries < 14; tries++) {
       this.axis = Math.random() < 0.5 ? 'x' : 'z';
@@ -689,6 +689,15 @@ export class Vehicle {
       this._syncFromLane();
       const dx = this.pos.x - near.x, dz = this.pos.z - near.z;
       if (dx * dx + dz * dz > 85 * 85) return true;
+      // Never teleport INTO a ramp footprint (that was the van standing
+      // inside the wedge flank in the s11 evidence shot)
+      if (ramps && ramps.length) {
+        let bad = false;
+        for (const o of ramps) {
+          if (Math.abs(this.pos.x - o.x) < o.hw + 2.5 && Math.abs(this.pos.z - o.z) < o.hz + 2.5) { bad = true; break; }
+        }
+        if (bad) continue;
+      }
     }
     return false;
   }
@@ -748,7 +757,36 @@ export class Vehicle {
     this._pickNext();
   }
 
-  updateAI(dt, playerPos, vehicles, lights) {
+  // Ramp swing-out: a stunt ramp occupies the road centre of its segment, so
+  // the normal lane (±2.6) clips its flank (blue van inside the wedge, s11).
+  // While a ramp is ahead on this road, drift the lateral line toward the
+  // kerb on the SAME side (never across the oncoming lane), then fall back.
+  _rampSwing(ramps, dt) {
+    if (!ramps || !ramps.length) return;
+    const roadLine = (() => {
+      // recover the centreline from the lane offset (LANE = 2.6)
+      const lat = this.axis === 'z' ? this.fixed : this.fixed;
+      let best = roads[0];
+      for (const r of roads) if (Math.abs(r - lat) < Math.abs(best - lat)) best = r;
+      return best;
+    })();
+    const lat = this.fixed - roadLine;                 // signed lane side
+    let target = roadLine + Math.sign(lat || 1) * LANE; // default: normal lane
+    for (const o of ramps) {
+      const rampLat = this.axis === 'z' ? o.x : o.z;
+      const rampAhead = this.axis === 'z'
+        ? (o.z - this.along) * this.dir
+        : (o.x - this.along) * this.dir;
+      if (Math.abs(rampLat - roadLine) < 8 && rampAhead > -3 && rampAhead < 18) {
+        // swing to the outer lane on our own side (kerb at ROAD_HALF=5)
+        target = roadLine + Math.sign(lat || 1) * (ROAD_HALF - 1.2);
+        break;
+      }
+    }
+    this.fixed += (target - this.fixed) * Math.min(1, dt * 2.2);
+  }
+
+  updateAI(dt, playerPos, vehicles, lights, ramps = null) {
     if (this.stopTimer > 0) {
       this.braking = true;
       this.stopTimer -= dt;
@@ -993,19 +1031,29 @@ export class SmokePool {
 
 // ---------- The whole vehicle population ----------
 export class VehicleSystem {
-  constructor(scene, { count = 22, parked = 12, lights = null, smoke = null } = {}) {
+  constructor(scene, { count = 22, parked = 12, lights = null, smoke = null, ramps = null } = {}) {
     this.scene = scene;
     this.vehicles = [];
     this.lights = lights;
     this.smoke = smoke;
     this.playerVehicle = null;
     this.onDestroy = null; // set by main.js
+    this.rampObstacles = ramps; // stunt ramp footprints (lane swing-out)
 
     const kinds = ['car', 'car', 'car', 'tempo', 'scooter', 'micro'];
     for (let i = 0; i < count; i++) {
       this.add(new Vehicle(kinds[i % kinds.length], 'ai'));
     }
     this._spawnParked(parked);
+  }
+
+  // True if (x,z) sits inside any ramp footprint expanded by m
+  _nearRamp(x, z, m) {
+    if (!this.rampObstacles) return false;
+    for (const o of this.rampObstacles) {
+      if (Math.abs(x - o.x) < o.hw + m && Math.abs(z - o.z) < o.hz + m) return true;
+    }
+    return false;
   }
 
   // Register a vehicle (traffic, parked, or police) so everyone shares the
@@ -1025,6 +1073,9 @@ export class VehicleSystem {
       const v = new Vehicle(kinds[ki++ % kinds.length], 'parked');
       // Kerbside on the asphalt edge, Kathmandu-style: traffic squeezes past
       const off = line + side * (ROAD_HALF - 1.3);
+      const px = vertical ? off : along;
+      const pz = vertical ? along : off;
+      if (this._nearRamp(px, pz, 2.5)) return; // never park inside a ramp's swing band
       if (vertical) v.parkAt(new THREE.Vector3(off, 0, along), side * (Math.random() < 0.5 ? 0 : Math.PI));
       else v.parkAt(new THREE.Vector3(along, 0, off), side > 0 ? Math.PI / 2 : -Math.PI / 2);
       this.add(v);
@@ -1072,10 +1123,10 @@ export class VehicleSystem {
       if (v.driver && v.driver.visible !== (d2 < DRIVER_FADE)) v.driver.visible = d2 < DRIVER_FADE;
       if (v.mode !== 'ai') continue;
       if (d2 > 165 * 165) {
-        v.relocateNear(playerPos);
+        v.relocateNear(playerPos, this.rampObstacles);
         continue;
       }
-      v.updateAI(dt, playerPos, this.vehicles, this.lights);
+      v.updateAI(dt, playerPos, this.vehicles, this.lights, this.rampObstacles);
     }
   }
 

@@ -129,10 +129,24 @@ export class Races {
       }
       bannerGeo.computeVertexNormals();
     }
-    const banner = new THREE.Mesh(bannerGeo, new THREE.MeshLambertMaterial({
+    const bannerMat = new THREE.MeshLambertMaterial({
       map: bannerTex, side: THREE.DoubleSide,
       emissive: 0xffd94d, emissiveMap: bannerTex, emissiveIntensity: 0.14,
-    }));
+    });
+    const banner = new THREE.Mesh(bannerGeo, bannerMat);
+    // Back face: DoubleSide showed the SAME canvas MIRRORED from the -z
+    // approach ("KTM MAYHEM" backwards — reads as a bug at a glance, s11).
+    // Second cloth with u-flipped UVs reads correctly from behind; parked
+    // 2cm forward of the front cloth so they never z-fight.
+    const backGeo = bannerGeo.clone();
+    {
+      const uvs = backGeo.attributes.uv;
+      for (let i = 0; i < uvs.count; i++) uvs.setX(i, 1 - uvs.getX(i));
+      backGeo.computeVertexNormals();
+    }
+    const backBanner = new THREE.Mesh(backGeo, bannerMat);
+    backBanner.position.set(0, 3.02, 0.08);
+    this.ring.add(backBanner);
     banner.position.set(0, 3.02, 0.1);
     this.ring.add(banner);
     // Ground glow ring — additive so it dies into the asphalt at glancing

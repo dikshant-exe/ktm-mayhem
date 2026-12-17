@@ -501,6 +501,64 @@ Playwright shots:
   (mild); real-device GPU profiling still pending; the yellow race-gate
   posts + gold caps are now the plainest thing on the street (fine).
 
+## Session 11 (Dec 2026) — stunt ramp rebuilt solid, banner back face, dawn fixed, fireworks made visible, traffic no longer drives through ramps
+Fresh evidence batch (s11*) over scenes never or rarely judged: sunrise, stunt
+ramps, fireworks, police cruisers, tempo parade, HUD. Five real defects found
+and fixed, each verified in Playwright shots:
+- [x] STUNT RAMP WAS A FLOATING PLANK (worst offender in the batch): the "ramp"
+      was a thin box tilted at the incline angle — it floated over the road with
+      open triangles underneath and its sunlit UNDERSIDE read as a giant flat
+      saturated-orange plank in the middle of a Thamel street. Rebuilt as a
+      solid triangular-prism wedge (custom BufferGeometry with per-face
+      material groups — an array material on ungrouped geometry draws nothing)
+      dressed as a hand-built timber ramp: worn plank deck with tire streaks and
+      a faded chevron band at the lip, red-oxide X-braced plank sides, plank
+      back wall with a worn STUNT stencil, slope rails + hazard lip board, and
+      Lambert approach chevrons (the old MeshBasicMaterial yellow planes glowed
+      unlit through shadow — the classic chalk-smear bug class).
+- [x] TRAFFIC DROVE THROUGH THE RAMP: lane-following AI never receives
+      obstacles. A swung-kerb pass is the only lateral band that fits on a 10m
+      road, so RAMP_W went 4 -> 3.2; ramps must now be built BEFORE the vehicle
+      system (parked slots skip the swing band — a swung car landing on the
+      kerbside parked row was the s11v pile-up); relocateNear rejects ramp
+      footprints (the original "van inside the wedge"); lane traffic drifts
+      toward the kerb on its OWN side while a ramp is ahead (<18m) and falls
+      back after; police obstacles get the ramp list too. The player is never
+      blocked by ramp obstacles — climb physics owns the deck. Verified: clean
+      approach shot, parade files past the ramp line single-file.
+- [x] RACE-GATE BANNER MIRRORED from the north approach (DoubleSide showed the
+      same canvas backwards — "KTM MAYHEM" reversed reads as a bug). Second
+      cloth behind the front one with u-flipped UVs, 2cm forward; text now
+      reads correctly from both sides (verified from the north).
+- [x] DAWN READ AS EVENING: the label keyed on sunHeight>0, which covers both
+      morning and evening — 8am was labelled "Evening". Now keyed on the day
+      fraction (time<0.5 = Dawn). Also: the sunset-tint band died by
+      |sunHeight|*4 so 0.28 (sun 0.19 up) got NO warm tint, and windows ran a
+      linear _night glow that had them fully lit against a bright blue sky.
+      Tint band widened (*2.6); window glow now smoothsteps 0.5..0.95 so
+      windows stay dark until daylight genuinely fades. Dawn shot verified.
+- [x] FIREWORKS WERE INVISIBLE IN PLAY: rockets launch AT the player and burst
+      at 10-13m altitude — outside the chase camera's frustum; score ticked,
+      nothing on screen (probes: tools/s11fwprobe.mjs prints rocket/burst/camera
+      state per frame). Chaos launches now go ~17m AHEAD of the focus's travel
+      direction (+-6m lateral). Verified: multi-colour shell bursts fill the
+      upper frame over a night street. Carried forward: particles are soft
+      PointsMaterial orbs (no trails) — reads as fireworks at a glance, but
+      streak trails would read better up close.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors); story campaign
+  end-to-end 7/7 chapters, Rs 3350, no errors; perf phone 1540 calls / 2.56M
+  tris (within the recent 1365-1584 / 2.28-2.53M band — no regression).
+- Harness notes: fireworks are now on window.__game (startChaos(seconds) is the
+  deterministic trigger; KeyF races a 16s cooldown). Headless slow-mo needs
+  ~13-17s real from startChaos to a visible burst. The (4,-18) pose is inside
+  the plaza stall engulf trap — road-centre coordinates only. Line-to-target
+  player poses STILL land inside shopfronts (swarm evidence) — pose along the
+  target's own lane instead (tools/s11verify2.mjs pattern).
+- Carried forward: firework streak trails; real-device GPU profiling still
+  pending; micro/van rear pentagon plate (Kenney quirk); scooter props ~7
+  per-instance draws; dawn shot could carry slightly more ambient warmth
+  (acceptable now).
+
 ## Rules
 - Playwright screenshots after each change (`node tools/screenshot.mjs`); judge harshly,
   redo weak work. Never mark done just because code exists.

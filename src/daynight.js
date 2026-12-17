@@ -36,7 +36,11 @@ export class DayNight {
 
   get label() {
     if (this._night > 0.75) return '🌙 Night';
-    if (this._night > 0.3) return this.sunHeight > 0 ? '🌇 Evening' : '🌅 Dawn';
+    if (this._night > 0.3) {
+      // sunHeight > 0 covers BOTH morning and evening — the old check
+      // labelled 8am "Evening" (s11 evidence). Use the day fraction.
+      return this.time < 0.5 ? '🌅 Dawn' : '🌇 Evening';
+    }
     return '☀️ Day';
   }
 
@@ -77,7 +81,10 @@ export class DayNight {
 
     // Sky: blend night -> sunset -> day
     const c = this._c.copy(SKY_NIGHT).lerp(SKY_DAY, daylight);
-    const sunsetAmt = THREE.MathUtils.clamp(1 - Math.abs(this.sunHeight) * 4, 0, 1) * 0.6;
+    // Warm band used to die by |sunHeight|*4, so 0.28 (sun 0.19 up) got NO
+    // sunset tint — dawn read as a hazy blue day while windows glowed.
+    // Widen to *2.6 so the warm band covers the whole low-sun period.
+    const sunsetAmt = THREE.MathUtils.clamp(1 - Math.abs(this.sunHeight) * 2.6, 0, 1) * 0.6;
     c.lerp(SKY_SUNSET, sunsetAmt * daylight);
     this.sky.copy(c);
     if (this.fog) {
@@ -86,8 +93,11 @@ export class DayNight {
       this.fog.color.copy(c).lerp(FOG_DUST, 0.45 * (1 - this._night)).lerp(FOG_NIGHT, this._night * 0.4);
     }
 
-    // Windows glow at night — unless the power is out
-    const glow = this._night * (this.powerOn ? 1.0 : 0.05);
+    // Windows glow at night — unless the power is out. The old linear
+    // _night ramp had windows at ~half glow through late afternoon light
+    // (bright-blue sky + fully lit windows read wrong in the s11 dawn shot);
+    // smoothstep keeps them dark until daylight is genuinely fading.
+    const glow = THREE.MathUtils.smoothstep(this._night, 0.5, 0.95) * (this.powerOn ? 1.0 : 0.05);
     for (const m of this.buildingMats) m.emissiveIntensity = glow;
     // Headlights at night (spotlight, physical falloff)
     if (this.headlight) this.headlight.intensity = this._night * 60;
