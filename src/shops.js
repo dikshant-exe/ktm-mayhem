@@ -167,8 +167,11 @@ export class Shops {
       const near = Math.hypot(pos.x - s.world.x, pos.z - s.world.z) < 3.4;
       const ready = near && ctx.driving && ctx.vehicle && !ctx.vehicle.wrecked && ctx.vehicle.speed < 1.5 && s.cooldown <= 0;
       // Halo brightens when the player is stopped in the bay — the only
-      // "game affordance" left; the apron itself stays diegetic.
-      s.ring.material.opacity = ready ? 0.5 : 0.15;
+      // "game affordance" left; the apron itself stays diegetic. The idle
+      // halo dies back in daylight: additive teal over rain-dark asphalt
+      // read as a glowing neon outline at dawn (s12 evidence).
+      const idle = 0.04 + (ctx.night ?? 1) * 0.13;
+      s.ring.material.opacity = ready ? 0.5 : idle;
       if (ready) {
         s.dwell += dt;
         if (s.dwell >= 0.9) {

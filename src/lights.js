@@ -71,14 +71,18 @@ class AxisHead {
     this.full = [0, 1, 2].map((i) => new THREE.Color(dimColors[i]));
   }
 
-  // active: 0 red, 1 yellow, 2 green
-  setState(active) {
+  // active: 0 red, 1 yellow, 2 green. Lamps sit dark-ish in daylight — a
+  // full 1.7 emissive lens at noon read as a glowing ball glued to the pole
+  // (same class as the s7 headlamp bug). The full glow only fades in with
+  // night; by day the lens still reads as the coloured light through its
+  // visor, just not luminous.
+  setState(active, night = 1) {
     this.meshes.forEach((m, i) => {
       const mat = m.material;
       const c = i === active ? this.full[i] : this.dim[i];
       mat.color.copy(c);
       mat.emissive.copy(c);
-      mat.emissiveIntensity = i === active ? 1.7 : 0.05;
+      mat.emissiveIntensity = i === active ? 0.22 + night * 1.48 : 0.05;
     });
   }
 }
@@ -135,12 +139,12 @@ export class TrafficLights {
     return axis === 'z' ? this._ns : this._ew;
   }
 
-  update(dt) {
+  update(dt, night = 1) {
     this.t = (this.t + dt) % CYCLE;
-    this._apply();
+    this._apply(night);
   }
 
-  _apply() {
+  _apply(night = 1) {
     const t = this.t;
     let ns, ew;
     if (t < NS_GREEN) { ns = 'green'; ew = 'red'; }
@@ -148,7 +152,7 @@ export class TrafficLights {
     else if (t < NS_GREEN + NS_YELLOW + EW_GREEN) { ns = 'red'; ew = 'green'; }
     else { ns = 'red'; ew = 'yellow'; }
     this._ns = ns; this._ew = ew;
-    this.ns.setState(ns === 'red' ? 0 : ns === 'yellow' ? 1 : 2);
-    this.ew.setState(ew === 'red' ? 0 : ew === 'yellow' ? 1 : 2);
+    this.ns.setState(ns === 'red' ? 0 : ns === 'yellow' ? 1 : 2, night);
+    this.ew.setState(ew === 'red' ? 0 : ew === 'yellow' ? 1 : 2, night);
   }
 }

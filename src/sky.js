@@ -138,7 +138,12 @@ void main() {
   float p0 = profile(az);
   float slope = (profile(az + eps) - profile(az - eps)) / (2.0 * eps);
   float sunAz = atan(sunDir.x, sunDir.z);
-  float face = clamp(0.92 + 2.4 * cos(az - sunAz) * slope, 0.6, 1.25);
+  // Day contrast: under a high sun the flank shading range widens (the old
+  // 0.6..1.25 range left every face within ~15% grey of its neighbour, and
+  // with haze on top the noon ring read as one uniform pale sawtooth).
+  float dayClear = smoothstep(0.15, 0.55, sunDir.y);
+  float face = clamp(0.92 + 2.4 * cos(az - sunAz) * slope,
+                     mix(0.60, 0.44, dayClear), mix(1.25, 1.34, dayClear));
 
   float hNorm = pow(p0, uPeakPow);
   float hWorld = uHeight * max(0.10, hNorm);
@@ -184,8 +189,12 @@ void main() {
   vec3 duskMult = mix(vec3(0.60, 0.55, 0.85), vec3(1.35, 1.00, 0.82), flank);
   col *= mix(vec3(1.0), duskMult, uGlowK * (0.55 + 0.30 * elev));
 
-  // Aerial perspective: dust pools at the foot of each range
+  // Aerial perspective: dust pools at the foot of each range. At high sun the
+  // wash thins (~30%) — midday haze over every ring at full strength fused
+  // all four depth layers into one pale lavender band (s12 noon evidence).
+  // Dawn/dusk haze is untouched; that thickness is the point there.
   float hz = uHaze * (1.15 - 0.35 * elev) + exp(-max(vPos.y, 0.0) * 0.05) * 0.12;
+  hz *= 1.0 - dayClear * 0.30;
   col = mix(col, hazeColor, clamp(hz, 0.0, 1.0));
   col *= nightK;
   gl_FragColor = vec4(col, a);

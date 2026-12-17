@@ -824,6 +824,12 @@ function clutterMatFor(hex) {
 const buildingMats = [];
 // Emissive neon materials — dialed up at night, dimmed by loadshedding.
 const neonMats = [];
+// Pure-colour neon TRIM strips (no map) — these read as glowing neon tubes
+// even at the old 0.35x day floor, because MeshBasic 0.35 linear renders as
+// ~63% display brightness: saturated magenta/cyan bars over sunlit plaster.
+// Dialled far harder at day (main.js) — a real neon tube in daylight is dark
+// glass, not a coloured stripe.
+const neonTrimMats = [];
 
 // ---------- City-wide static geometry merger ----------
 // Every static builder (generic blocks, Thamel blocks, footpaths, signs,
@@ -1655,7 +1661,7 @@ export function buildCity(scene) {
             if (!neonMatCache.has(color)) {
               const nm = new THREE.MeshBasicMaterial({ color });
               nm.userData.base = color;
-              neonMats.push(nm);
+              neonTrimMats.push(nm); // NOT in neonMats — trims die at daylight
               neonMatCache.set(color, nm);
             }
             const nm = neonMatCache.get(color);
@@ -2383,7 +2389,7 @@ export function buildCity(scene) {
   }
 
   buildObstacleGrid(obstacles);
-  return { obstacles, buildingMats, neonMats, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza), plazaLight };
+  return { obstacles, buildingMats, neonMats, neonTrimMats, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza), plazaLight };
 }
 
 // --- Obstacle spatial hash ---

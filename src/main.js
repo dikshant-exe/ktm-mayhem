@@ -731,7 +731,7 @@ function step(dt) {
       headGlow.position.set(player.pos.x, 1.1, player.pos.z);
     }
 
-    trafficLights.update(dt);
+    trafficLights.update(dt, dayNight.nightFactor);
     vehicles.update(dt, f.pos, state.vehicle);
     swarm.update(dt, f.pos, vehicles.vehicles);
     cows.update(dt, clock.elapsedTime);
@@ -806,7 +806,7 @@ function step(dt) {
 
     chaiStop.update(dt, f.pos, f, clock.elapsedTime);
     market.update(dt, f.pos, dayNight.nightFactor);
-    shops.update(dt, f.pos, { driving: state.driving, vehicle: state.vehicle });
+    shops.update(dt, f.pos, { driving: state.driving, vehicle: state.vehicle, night: dayNight.nightFactor });
     races.update(dt, f.pos, state.driving);
     if (state.driving) stunts.update(dt, state.vehicle);
     missions.update(dt, f.pos, clock.elapsedTime);
@@ -873,6 +873,12 @@ function step(dt) {
       const glow = dayNight.nightFactor * (dayNight.loadshedding ? 0.15 : 1);
       for (const m of city.neonMats) {
         m.color.setHex(m.userData.base).multiplyScalar(0.35 + glow * 1.35);
+      }
+      // Neon TRIM strips: dark glass in daylight (0.10 linear reads as a
+      // muted colour stripe, not a glowing tube), full neon at night. Same
+      // night ceiling as neonMats (0.35+1.35) so the dusk look is unchanged.
+      for (const m of city.neonTrimMats) {
+        m.color.setHex(m.userData.base).multiplyScalar(0.10 + glow * 1.6);
       }
       // Street-lamp light pools glow with the night, die in power cuts
       // (0.34: at 0.45 the additive quad + bloom blew to a white flood)
