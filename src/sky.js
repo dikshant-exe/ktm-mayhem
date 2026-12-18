@@ -209,6 +209,16 @@ void main() {
   float strata = sin((elev * 9.0 + ridged(t, 20.0, uSeed + 8.8) * 2.2 + pat * 1.4) * 3.14159);
   col *= 0.93 + strata * 0.09 * (1.0 - snowK);
 
+  // Noon lift: the static slate albedo + flank shading (face to 0.44) +
+  // gully/patch multipliers + the 55% dayClear haze thinning stacked until
+  // EVERY heading of the noon ring rendered DARKER than the sky — a torn
+  // charcoal cutout (s15m 8-heading sweep). Real ranges under a high sun
+  // sit in bright attenuated light. The lift is gated to dayClear (dawn/
+  // dusk alpenglow and night untouched) and concentrates in shaded faces,
+  // so sunlit snow keeps its sparkle and the rock structure survives.
+  float lift = dayClear * (0.16 + 0.34 * (1.0 - clamp(face, 0.0, 1.0)));
+  col += (vec3(1.0) - col) * lift;
+
   // Alpenglow: when the sun rides the horizon, sun-facing flanks take a warm
   // burn while shaded flanks sink toward violet. Without this split the dusk
   // ring reads as one uniform purple sawtooth.
