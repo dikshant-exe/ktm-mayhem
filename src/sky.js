@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildRidgeField } from './ridgefield.js';
 
 // Sky dome (gradient + sun scatter + fbm cloud layer in-shader), sun disc,
 // and a snow-capped Himalayan-style backdrop range ringing the valley.
@@ -462,6 +463,17 @@ export class Sky {
     mkRidge({ radius: 332, height: 72, color: 0x5e6d68, rockColor: 0x4a554e, snow: 0.72, seed: 5.9, peakPow: 1.15, haze: 0.18 });
     // Valley rim hills — warm terraced green-brown foothills, close and low
     mkRidge({ radius: 290, height: 40, color: 0x747a50, rockColor: 0x5e5f3e, snow: 0, seed: 2.2, peakPow: 1.0, haze: 0.12 });
+    // s19: the analytic curtains are REPLACED by a real displaced heightfield
+    // (src/ridgefield.js) — CPU-baked h(az, r) with meandering crestlines and
+    // real normals, aerial haze from true fragment distance. The cylinders
+    // stay built (hidden) so probes can A/B old vs new.
+    this.field = buildRidgeField(scene);
+    this.setFieldVisible(true);
+  }
+
+  setFieldVisible(on) {
+    this.field.mesh.visible = on;
+    for (const r of this.ridges) r.mesh.visible = !on;
   }
 
   // Called after DayNight/Monsoon update. skyColor = scene.background.
@@ -502,6 +514,29 @@ export class Sky {
       r.mat.uniforms.uGlowK.value = glowK;
       r.mat.uniforms.hazeColor.value.copy(this.domeUniforms.horizonColor.value);
       if (sunDirWorld) r.mat.uniforms.sunDir.value.copy(sunDirWorld);
+    }
+
+    // s19 heightfield backdrop: same nightK/glow/haze pipeline, plus real
+    // sun/ambient light colours derived from sun elevation so the range
+    // tracks the day cycle (amber at dawn/dusk, neutral bright at noon).
+    {
+      const u = this.field.uniforms;
+      if (sunDirWorld) u.uSunDir.value.copy(sunDirWorld);
+      u.uNightK.value = ridgeK;
+      u.uGlowK.value = glowK;
+      u.uDayK.value = 1 - nightFactor;
+      u.uHazeColor.value.copy(this.domeUniforms.horizonColor.value);
+      const sy = sunDirWorld ? sunDirWorld.y : 0.5;
+      const sunI = THREE.MathUtils.lerp(0.12, 1.35, THREE.MathUtils.clamp((sy + 0.05) / 0.45, 0, 1));
+      // Amber near the horizon -> near-neutral white when the sun climbs
+      const warm = new THREE.Color(1.25, 0.72, 0.42), white = new THREE.Color(1.08, 1.05, 0.97);
+      u.uSunCol.value.copy(warm).lerp(white, THREE.MathUtils.clamp((sy - 0.06) / 0.34, 0, 1)).multiplyScalar(sunI);
+      // Ambient: the horizon tone (matches the dome/fog wash) lifted toward
+      // a cool sky fill, fading at night.
+      const ambI = THREE.MathUtils.lerp(0.10, 0.72, THREE.MathUtils.clamp((sy + 0.08) / 0.5, 0, 1));
+      u.uAmbCol.value.copy(this.domeUniforms.horizonColor.value)
+        .lerp(new THREE.Color(0.72, 0.78, 0.86), 0.45)
+        .multiplyScalar(ambI);
     }
   }
 
