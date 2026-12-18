@@ -77,7 +77,7 @@ export class DayNight {
     // facades and the ambient could not carry the street, so "Day" read as
     // night with a navy cast. Real canyon shade lives on sky + facade
     // bounce, so ambient must carry most of the daytime street.
-    this.hemi.intensity = (0.42 + daylight * 2.4) * (1 - rain * 0.55) + rain * 1.6 * daylight + rain * 0.16;
+    this.hemi.intensity = (0.5 + daylight * 3.3) * (1 - rain * 0.55) + rain * 1.6 * daylight + rain * 0.16;
     // Day fill: warm dust-grey (KTM shade bounce is dust-colored, not
     // sky-blue). The old 0xc9d6de read navy-violet on shadowed asphalt.
     // Rain pushes it overcast-gray.

@@ -647,3 +647,34 @@ fixed and verified:
   redo weak work. Never mark done just because code exists.
 - `npm run build` must pass; commit after each improvement.
 - Never edit `.github`, never commit secrets.
+
+## Session 14 (Dec 2026) — the "burnt facade" bug class found and fixed
+Fresh final-boss evidence batch (tools/fb1_evidence.mjs — stupa close/side,
+Thamel day/night, facade close, plaza) with harsh judgment. Verdicts:
+- [x] UPPER FACADES READ AS BURNT (worst offender, 4 shots): dark recessed
+      window modules + unlit facades. Two-part fix, measured:
+      (1) Module mix: tools/fb3c_each.mjs isolates every upper-storey kit
+      module — Brick_Window_CurvedDouble (dark arched grid) and
+      Brick_RedWhite_DoubleWindow (tall slate panes) read as charred voids
+      at street distance; they were 40% of the window mix. planLot now
+      weights the light modules (Square_Single/Inset_Window/Inset_Curved)
+      and keeps the dark doubles as ~22% accents only.
+      (2) Fill: west/east facades get no sun at noon (sun azimuth is due
+      south at noon, sunOffset.z=24) — they live on hemi alone, and the kit's
+      baked window-recess AO crushed to near-black. Noon hemi 2.82 -> 3.8
+      (0.5 + daylight*3.3). Measured west-wall band (tools fb2 pose,
+      PIL region mean): 91/57/56 -> 154/103/70 R. Night floor 0.42 -> 0.5;
+      night shots re-judged, still moody, not washed.
+- HARNESS BUG: `vite preview` (spawned by every tools/*.mjs) serves the
+  STALE dist/ build — screenshot A/B runs after source edits were no-ops
+  until `npm run build`. All evidence runs must rebuild first. Detected by
+  probing live light intensities (tools/fb5_probe.mjs: hemi showed 2.66
+  after an edit that set 3.8).
+- Carried forward from fresh judgment: stupa dome still reads as a smooth
+  egg from plaza distance; hero plaza has a large empty brick apron with
+  visible tiling repeat and no pilgrim flow; road lane markings sit at
+  wrong angles in places + one flat mustard macro-overlay rectangle reads
+  as a pasted patch (fb1_facade bottom-left); mountains still pale paper
+  curtains (fb1_stupa_side); banner text can crop mid-word.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors); story 7/7,
+  Rs 3350, no errors.

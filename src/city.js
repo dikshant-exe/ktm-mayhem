@@ -1087,16 +1087,29 @@ function planLot(mods, stories, rng) {
       parts.push({ name: pick(['Metal_FirstFloor_Window', 'Metal_FullWindow', 'Metal_Window_Half', 'Trim_FirstFloor_Window_001']), x, y: 0 });
     }
   }
-  // Upper stories: brick with windows
-  const WINDOWS = ['Brick_Inset_Window', 'Brick_Window_Square_Single', 'Brick_RedWhite_DoubleWindow', 'Brick_Window_CurvedDouble', 'Brick_Plain_3'];
+  // Upper stories: brick with windows. Module verdicts from the isolation
+  // lineup (tools/fb3c_each.mjs, shots/fb3c_*): Brick_Window_CurvedDouble
+  // (dark arched grid) and Brick_RedWhite_DoubleWindow (tall slate panes)
+  // read as charred voids at street distance — 40% of the old window mix,
+  // which is why whole blocks looked burnt. The light modules (Inset_Window,
+  // Square_Single, Inset_Window_Curved) read as real windows; keep one dark
+  // double as an occasional accent only.
   const BRICKS = ['Brick_Plain_3', 'Brick_Plain_4', 'Metal_Plain_3'];
+  const pickWindow = (rng) => {
+    const r = rng();
+    if (r < 0.30) return 'Brick_Window_Square_Single';
+    if (r < 0.55) return 'Brick_Inset_Window';
+    if (r < 0.78) return 'Brick_Inset_Window_Curved';
+    if (r < 0.90) return 'Brick_RedWhite_DoubleWindow';
+    return 'Brick_Window_CurvedDouble';
+  };
   for (let s = 1; s < stories; s++) {
     const top = s === stories - 1; // top story is the decorated cornice band
     for (let m = 0; m < mods; m++) {
       const x = m * KIT_W + KIT_W / 2;
       const y = s * KIT_STORY;
       if (top) { parts.push({ name: 'Brick_TopTrim', x, y }); continue; }
-      const name = rng() < 0.55 ? pick(WINDOWS) : pick(BRICKS);
+      const name = rng() < 0.55 ? pickWindow(rng) : pick(BRICKS);
       // 4m-wide modules need an even slot
       if (name.startsWith('Brick_Inset') || name.startsWith('Brick_RedWhite') || name.startsWith('Brick_Window_Curved')) {
         if (m + 1 >= mods || (m % 2 === 1)) parts.push({ name: 'Brick_Plain_3', x, y });
