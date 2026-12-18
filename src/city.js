@@ -806,14 +806,23 @@ function makeDomeMaps() {
     path();
     ctx.fillStyle = '#8f5a44';
     ctx.fill();
-    // brick tone variation + mortar courses, clipped to the outline
+    // brick tone variation + mortar courses, clipped to the outline.
+    // s17 carried-forward fix: the old pass drew 5 broad tone washes over the
+    // fill, so patch interiors read as one flat brown. Real exposed brickwork
+    // varies BRICK BY BRICK (firing, weathering) — fill each cell with its
+    // own tone from one hue family, then draw the mortar courses over it.
     ctx.save();
     path(); ctx.clip();
-    for (let i = 0; i < 5; i++) {
-      ctx.fillStyle = `rgba(${120 + Math.random() * 40 | 0},${70 + Math.random() * 25 | 0},50,0.25)`;
-      ctx.fillRect(x - r * 1.4 + Math.random() * r * 2, y - r + Math.random() * r * 2, r * (0.5 + Math.random()), r * (0.3 + Math.random() * 0.5));
-    }
     const courseH = 8 + Math.random() * 4;
+    const brickW = courseH * 2.2;
+    for (let yy = y - r, row = 0; yy < y + r; yy += courseH, row++) {
+      const off = row % 2 ? brickW : 0;
+      for (let xx = x - r * 1.5 + off; xx < x + r * 1.5; xx += brickW) {
+        const t = Math.random();
+        ctx.fillStyle = `rgba(${(138 + t * 44) | 0},${(86 + t * 26) | 0},${(62 + t * 20) | 0},${0.5 + Math.random() * 0.45})`;
+        ctx.fillRect(xx + 1, yy + 1, brickW - 2, courseH - 2);
+      }
+    }
     ctx.strokeStyle = 'rgba(92,56,42,0.55)';
     ctx.lineWidth = 2;
     for (let yy = y - r; yy < y + r; yy += courseH) {
@@ -1125,10 +1134,16 @@ export function makeSignTexture(name, color) {
     ctx.font = `bold ${size}px "Trebuchet MS", sans-serif`;
   }
   ctx.fillStyle = '#fff8e7';
+  // s17: a dark outline around the letters doubles the distance at which the
+  // name survives minification — mip averaging keeps edge contrast instead
+  // of blending white glyphs into the board colour (flat-slab verdict).
+  ctx.strokeStyle = 'rgba(30,26,22,0.85)';
+  ctx.lineWidth = 5;
+  ctx.strokeText(name, 256, 66);
   ctx.fillText(name, 256, 66);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
