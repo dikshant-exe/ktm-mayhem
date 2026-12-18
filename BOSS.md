@@ -701,3 +701,29 @@ aimlessly, and the brick repeat read as wallpaper across 42m.
 - Gates: build passes; bughunt 40s clean; story 7/7, Rs 3350, no errors.
 - Carried forward: stupa dome egg-read from plaza distance; road marking
   angles + mustard macro-overlay patch; mountains as pale paper curtains.
+
+## Session 14c — the mountain curtain fixed at the root
+fb7/s14 verdict: noon ridges still read as pale paper curtains. Root cause
+found in RIDGE_FRAG — TWO 1D-along-azimuth terms painted vertical bands:
+- [x] SNOWLINE DITHER was azimuth-only, so the threshold waved around the
+      ring and painted vertical white stripes. Now: amplitude halved (0.22
+      -> 0.10) + a second octave slides with elevation (patches, not bars)
+      + the line sits lower on shaded flanks (snow pools on north faces);
+      transition widened 0.10 -> 0.16.
+- [x] FLANK SHADING was azimuth-only — every height on a flank shared one
+      brightness, perfect vertical bands foot-to-crest. Crossed with
+      elevation via spur/gully noise (ridged(t*3+elev*1.1) * ridged(t*2.2-
+      elev*0.7)), face *= 0.84 + spur*0.5; dayClear range widened to
+      0.38..1.42. Silhouettes: warp 0.06 -> 0.09, first octave 5 -> 6 (six
+      massifs, not five curtain panels). Verified fb7 before/after (sharp
+      triangle sawtooth + white bars -> irregular crests + 2D spur shading);
+      dawn/dusk/night re-judged, no regression.
+- PERF RECONCILIATION: perfphone now reports ~7.8k calls / 12.7M tris on
+  Pixel-5 emulation vs the old 1.5k/2.4M band — but the ORIGINAL baseline
+  commit 6f135fa measures 8.7k/12.6M with the same tool/build. No session
+  regression (HEAD is ~900 calls better than baseline); the old band was
+  measured under different emulation/browser conditions. Treat 8.7k/12.6M
+  as the honest baseline going forward.
+- Note: the fs:5->6 + warp change re-seeds all four rings' silhouettes
+  (different mountains than pre-fb7 — intentional).
+- Gates: build passes; bughunt 40s clean; story 7/7, Rs 3350, no errors.
