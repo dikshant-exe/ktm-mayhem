@@ -727,3 +727,27 @@ found in RIDGE_FRAG — TWO 1D-along-azimuth terms painted vertical bands:
 - Note: the fs:5->6 + warp change re-seeds all four rings' silhouettes
   (different mountains than pre-fb7 — intentional).
 - Gates: build passes; bughunt 40s clean; story 7/7, Rs 3350, no errors.
+
+## Session 14d — street-level junction fixes + the mustard rectangle solved
+- [x] CENTERLINES NOW BREAK AT INTERSECTIONS: the dash runs painted a V dash
+      and an H dash on top of each other inside every crossing square —
+      read as randomly rotated markings scattered across junctions. Dashes
+      now skip |along - road| < ROAD_HALF + 2.2.
+- [x] ROAD Z-FIGHT SEAMS: V and H road planes shared y across the whole
+      intersection square — faint swimming polygon outlines. H planes now
+      sit 4mm above V.
+- [x] MUSTARD RECTANGLE (3 wrong theories before the win): not the macro
+      overlay, not the detail texture (their clipped-canvas blobs were real
+      bugs and are now drawn at 9 wrapped offsets each — macro switched
+      from MultiplyBlending to normal RGBA alpha), but the SUN SHADOW
+      FRUSTUM EDGE: ground outside the ±62m shadow box gets no shadow
+      evaluation and pops to raw sun brightness along a perfectly straight
+      line. Proven by widening the shadow camera in-page (fb10d: edge
+      vanishes). Fix: frustum ±62 -> ±90 (texels ~9cm at 2048, still crisp;
+      perf unchanged: 7868 calls vs 7790 baseline).
+- Diagnostics kept: tools/fb10c_ray.mjs (settled-camera raycast — note the
+  chase cam needs ~8s to catch up after a teleport in headless), fb10b
+  material scan.
+- Gates: build passes; bughunt 40s clean; story 7/7, Rs 3350, no errors.
+- Carried forward: stupa dome egg-read from plaza distance; banner text
+  crops mid-word ("GAIRI ID JATRA" cut at the right pole).

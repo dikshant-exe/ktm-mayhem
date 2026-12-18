@@ -67,12 +67,14 @@ const sun = new THREE.DirectionalLight(0xffe3bb, 1.4);
 sun.position.set(40, 60, 20);
 sun.castShadow = true;
 sun.shadow.mapSize.set(isCoarse ? 1024 : 2048, isCoarse ? 1024 : 2048);
-// Tighter shadow frustum: distant buildings lose contact shadows but haze
-// and the horizon hide the cutoff, and the shadow pass stays cheap.
-sun.shadow.camera.left = -62;
-sun.shadow.camera.right = 62;
-sun.shadow.camera.top = 62;
-sun.shadow.camera.bottom = -62;
+// Shadow frustum: the old ±62 box put a hard straight brightness edge
+// across open block corners — ground outside the frustum gets no shadow
+// evaluation and pops to raw sun brightness (fb10d A/B: enlarge to ±90 and
+// the mustard rectangle vanishes). ±90 keeps texels ~9cm at 2048.
+sun.shadow.camera.left = -90;
+sun.shadow.camera.right = 90;
+sun.shadow.camera.top = 90;
+sun.shadow.camera.bottom = -90;
 sun.shadow.camera.near = 10;
 sun.shadow.camera.far = 220;
 sun.shadow.bias = -0.0006;
@@ -113,13 +115,19 @@ function makeGroundDetailTexture() {
       ctx.fill();
     }
   }
-  // Bare dirt sweeps
+  // Bare dirt sweeps. Drawn at all 9 wrapped offsets: clipped ellipses
+  // tiled into giant straight-edged flat mustard rectangles (the fb9
+  // bottom-left patch — same bug class as the macro overlay).
   for (let i = 0; i < 120; i++) {
     const x = Math.random() * 512, y = Math.random() * 512;
     ctx.fillStyle = `rgba(${168 + Math.random() * 24},${148 + Math.random() * 18},${112 + Math.random() * 16},${0.08 + Math.random() * 0.14})`;
-    ctx.beginPath();
-    ctx.ellipse(x, y, 10 + Math.random() * 34, 6 + Math.random() * 22, Math.random() * 3, 0, Math.PI * 2);
-    ctx.fill();
+    for (let ox = -512; ox <= 512; ox += 512) {
+      for (let oy = -512; oy <= 512; oy += 512) {
+        ctx.beginPath();
+        ctx.ellipse(x + ox, y + oy, 10 + Math.random() * 34, 6 + Math.random() * 22, Math.random() * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
   // Grit + small stones
   for (let i = 0; i < 2400; i++) {
@@ -142,22 +150,45 @@ function makeGroundDetailTexture() {
   return t;
 }
 function makeGroundMacroTexture() {
-  // Multiplied over the world ground at 0.5 opacity. The old dark ellipses
-  // (v 60-90, alpha up to 0.26, several overlapping per tile) stacked to a
-  // ~0.35 multiplier — big soft patches of dirt went near-black from street
-  // level. Base now sits near-white and blobs stay in a gentle tonal band.
+  // RGBA overlay, NORMAL blending (fb9 evidence: multiply blending couldn't
+  // fade out at the per-block piece boundaries — a dark blob cut by the
+  // edge stamped a giant straight-sided mustard rectangle that repeated
+  // world-wide). Blobs now carry their own low alpha, drawn dark for dust
+  // and pale for dustings, and every blob is drawn at all 9 wrapped offsets
+  // so the tile is seamless under RepeatWrapping.
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#eae6dc';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 60; i++) {
-    const dark = Math.random() < 0.5;
-    const v = dark ? 178 + Math.random() * 26 : 218 + Math.random() * 20;
-    ctx.fillStyle = `rgba(${v},${v - 6},${v - 22},${0.1 + Math.random() * 0.1})`;
-    ctx.beginPath();
-    ctx.ellipse(Math.random() * 256, Math.random() * 256, 20 + Math.random() * 60, 16 + Math.random() * 50, Math.random() * 3, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.clearRect(0, 0, 256, 256);
+  const blob = (x, y, rx, ry, rot, r, g, b, a) => {
+    for (let ox = -256; ox <= 256; ox += 256) {
+      for (let oy = -256; oy <= 256; oy += 256) {
+        const gr = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, Math.max(rx, ry));
+        gr.addColorStop(0, `rgba(${r},${g},${b},${a})`);
+        gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        ctx.fillStyle = gr;
+        ctx.save();
+        ctx.translate(x + ox, y + oy);
+        ctx.rotate(rot);
+        ctx.scale(1, ry / Math.max(rx, ry));
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(rx, ry), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  };
+  for (let i = 0; i < 34; i++) {
+    // dark dust patches
+    blob(Math.random() * 256, Math.random() * 256,
+      20 + Math.random() * 60, 16 + Math.random() * 50, Math.random() * 3,
+      92, 78, 58, 0.08 + Math.random() * 0.12);
+  }
+  for (let i = 0; i < 22; i++) {
+    // pale dustings / dry-grass drifts
+    blob(Math.random() * 256, Math.random() * 256,
+      18 + Math.random() * 46, 14 + Math.random() * 40, Math.random() * 3,
+      214, 202, 172, 0.06 + Math.random() * 0.09);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -183,7 +214,7 @@ scene.add(ground);
 const macroTex = makeGroundMacroTexture();
 macroTex.repeat.set(2, 2);
 {
-  const macroMat = new THREE.MeshBasicMaterial({ map: macroTex, transparent: true, opacity: 0.5, blending: THREE.MultiplyBlending, depthWrite: false });
+  const macroMat = new THREE.MeshBasicMaterial({ map: macroTex, transparent: true, depthWrite: false });
   const worldW = WORLD.half * 2 + 40; // macro ground extent (matches old plane)
   const inner = SPACING - ROAD_HALF * 2; // 36m block
   const band = inner - 2 * FOOTPATH_W; // skip footpath + road strips

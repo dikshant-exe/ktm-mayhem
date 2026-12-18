@@ -1679,10 +1679,13 @@ export function buildCity(scene) {
   const roadMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, map: asphaltTex, roughness: 0.94, metalness: 0 });
   const roadMatH = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, map: asphaltTexH, roughness: 0.94, metalness: 0 });
   // All V roads merge into one mesh, all H roads into another (2 draws).
+  // H planes sit 4mm above V: the two layers overlap across every
+  // intersection square, and identical heights z-fight there — faint
+  // polygon outlines swimming on the asphalt (fb1_facade evidence).
   const roadVGeos = [], roadHGeos = [];
   for (const r of roads) {
     roadVGeos.push(roadGeoV.clone().rotateX(-Math.PI / 2).translate(r, 0.02, 0));
-    roadHGeos.push(roadGeoH.clone().rotateX(-Math.PI / 2).translate(0, 0.02, r));
+    roadHGeos.push(roadGeoH.clone().rotateX(-Math.PI / 2).translate(0, 0.024, r));
   }
   const roadV = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(roadVGeos), roadMat);
   const roadH = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(roadHGeos), roadMatH);
@@ -1728,8 +1731,14 @@ export function buildCity(scene) {
   const qH = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, Math.PI / 2));
   const dashColor = new THREE.Color();
   let di = 0;
+  // Centerlines BREAK at intersections — the old runs painted a V dash and
+  // an H dash on top of each other inside every crossing square, which read
+  // as randomly rotated markings scattered across the junction
+  // (fb1_facade evidence).
+  const inCrossing = (a) => roads.some((r) => Math.abs(a - r) < ROAD_HALF + 2.2);
   for (const rx of roads) {
     for (let z = roads[0]; z <= roads[roads.length - 1]; z += 5) {
+      if (inCrossing(z)) continue;
       const s = 0.85 + Math.random() * 0.3;
       m4.compose(new THREE.Vector3(rx, 0.04, z), qV, new THREE.Vector3(0.8 + Math.random() * 0.3, s, 1));
       dashes.setMatrixAt(di, m4);
@@ -1742,6 +1751,7 @@ export function buildCity(scene) {
   }
   for (const rz of roads) {
     for (let x = roads[0]; x <= roads[roads.length - 1]; x += 5) {
+      if (inCrossing(x)) continue;
       const s = 0.85 + Math.random() * 0.3;
       m4.compose(new THREE.Vector3(x, 0.04, rz), qH, new THREE.Vector3(0.8 + Math.random() * 0.3, s, 1));
       dashes.setMatrixAt(di, m4);
