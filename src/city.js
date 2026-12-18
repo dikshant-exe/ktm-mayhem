@@ -433,9 +433,75 @@ function makeAsphaltTexture() {
   ctx.fill();
   ctx.fillStyle = 'rgba(96,90,82,0.30)';
   ctx.fillRect(0, 240 + Math.random() * 120, 512, 9);
+  // Utility cuts (s18): KTM streets are lattice-work of dug-up-and-refilled
+  // trenches — a slightly fresher tar rectangle with a seal bead, running
+  // along the road. One per tile, off-centre (the first draw sat dead on the
+  // centre dash and read as a rail trench every 12m).
+  {
+    const w = 26 + Math.random() * 30;             // ~0.5-1.1m wide
+    const h = 100 + Math.random() * 160;           // 2-5m long
+    const x = (Math.random() < 0.5 ? 60 : 290) + Math.random() * 130;
+    const y = Math.random() * (512 - h);
+    ctx.fillStyle = `rgba(56,51,46,${0.13 + Math.random() * 0.07})`;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(34,30,26,0.18)';       // tar seal bead
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    // patch interior is fresher aggregate: lighter crumbly speckle
+    for (let s = 0; s < w * h / 44; s++) {
+      const g = 88 + Math.random() * 60;
+      ctx.fillStyle = `rgba(${g},${g - 2},${g - 8},0.3)`;
+      ctx.fillRect(x + 3 + Math.random() * (w - 6), y + 3 + Math.random() * (h - 6), 1.6, 1.6);
+    }
+  }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// s18: bump + roughness companion for the asphalt. Bright = rough aggregate
+// standing proud (shades under the sun, raises roughness); the wheel tracks
+// are polished smooth and slightly recessed (dark = lower roughness, so the
+// two tyre lanes catch a specular streak — the #1 real-asphalt tell). One
+// canvas serves as both bumpMap and roughnessMap; polarities agree.
+function makeAsphaltSurfaceMap() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#9a9a9a';
+  ctx.fillRect(0, 0, 256, 256);
+  // aggregate: dense fine speckle, bright stones over mid base
+  for (let i = 0; i < 3600; i++) {
+    const g = 120 + Math.random() * 100;
+    ctx.fillStyle = `rgba(${g},${g},${g},${0.35 + Math.random() * 0.45})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.2, 1.2);
+  }
+  for (let i = 0; i < 500; i++) {
+    const g = 70 + Math.random() * 70;
+    ctx.fillStyle = `rgba(${g},${g},${g},${0.4 + Math.random() * 0.4})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 2.2, 2.2);
+  }
+  // polished wheel tracks: dark (smooth + slightly recessed). Same lane
+  // geometry as the color map: lanes at ±2.2m of a 10m road => ±0.44 U.
+  for (const u of [-0.44, 0.44]) {
+    const x = 128 + u * 110;
+    const g = ctx.createRadialGradient(x, 128, 4, x, 128, 44);
+    g.addColorStop(0, 'rgba(52,52,52,0.55)');
+    g.addColorStop(0.7, 'rgba(70,70,70,0.3)');
+    g.addColorStop(1, 'rgba(70,70,70,0)');
+    ctx.fillStyle = g;
+    ctx.save();
+    ctx.translate(x, 128);
+    ctx.scale(1, 256 / 88);
+    ctx.beginPath();
+    ctx.arc(0, 0, 44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 4;
   return t;
 }
@@ -1793,16 +1859,25 @@ export function buildCity(scene) {
   const asphaltTex = makeAsphaltTexture();
   const asphaltTexH = asphaltTex.clone();
   asphaltTexH.needsUpdate = true;
+  // bump+roughness share one canvas; the H copy needs the same UV rotation
+  // as its color map so tracks stay aligned with the lanes.
+  const roadSurface = makeAsphaltSurfaceMap();
+  const roadSurfaceH = roadSurface.clone();
+  roadSurfaceH.needsUpdate = true;
   const len = roads[roads.length - 1] - roads[0] + ROAD_HALF * 2;
   const roadGeoV = new THREE.PlaneGeometry(ROAD_HALF * 2, len);
   const roadGeoH = new THREE.PlaneGeometry(len, ROAD_HALF * 2);
   asphaltTex.repeat.set(1, len / 12);
   asphaltTexH.repeat.set(1, len / 12);
+  roadSurface.repeat.set(1, len / 12);
+  roadSurfaceH.repeat.set(1, len / 12);
   // The H geometry's long axis is X, i.e. the U coordinate — rotate the UVs.
   asphaltTexH.rotation = Math.PI / 2;
   asphaltTexH.center.set(0.5, 0.5);
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, map: asphaltTex, roughness: 0.94, metalness: 0 });
-  const roadMatH = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, map: asphaltTexH, roughness: 0.94, metalness: 0 });
+  roadSurfaceH.rotation = Math.PI / 2;
+  roadSurfaceH.center.set(0.5, 0.5);
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, map: asphaltTex, roughnessMap: roadSurface, bumpMap: roadSurface, bumpScale: 0.045, roughness: 1.0, metalness: 0 });
+  const roadMatH = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, map: asphaltTexH, roughnessMap: roadSurfaceH, bumpMap: roadSurfaceH, bumpScale: 0.045, roughness: 1.0, metalness: 0 });
   // All V roads merge into one mesh, all H roads into another (2 draws).
   // H planes sit 4mm above V: the two layers overlap across every
   // intersection square, and identical heights z-fight there — faint

@@ -1,0 +1,24 @@
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+const server = spawn('npx', ['vite', 'preview', '--port', '4227', '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => setTimeout(r, 2500));
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+await page.goto('http://localhost:4227/?time=0.32', { waitUntil: 'load' });
+await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+await page.evaluate(() => document.querySelector('#startBtn')?.click());
+await page.waitForTimeout(800);
+await page.evaluate(() => { window.__raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; });
+await page.waitForTimeout(300);
+await page.evaluate(() => {
+  const g = window.__game;
+  const cam = new (g.camera.constructor)(62, 16 / 9, 0.3, 4000);
+  cam.position.set(0, 2.2, -40);
+  cam.lookAt(0, 2.5, 40);
+  cam.updateMatrixWorld(true);
+  g.renderer.render(g.scene, cam);
+});
+await page.waitForTimeout(150);
+await page.screenshot({ path: 'shots/s18road_new.png' });
+console.log('shot');
+await browser.close(); server.kill(); process.exit(0);
