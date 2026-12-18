@@ -882,3 +882,49 @@ Two Shader changes, both judged over the full 8-heading noon+dawn sweep
 - Carried forward: one tall dawn peak can curve like a shark fin (smooth
   warp at extreme height — mild); brick patch interiors uniform tone (mild);
   distant signboards mip past ~40m; real-device GPU profiling pending.
+
+## Session 17 (Dec 2026) — the noon "stage curtain" + shark fin closed at the term level
+Carried-forward items from 16b taken in order. Fresh 8-heading sweep (tools/s15m.mjs) gave a
+HARSHER verdict than the notes: heading 1 rendered the high ring as a THEATRE CURTAIN (tall
+dark vertical drapery, scalloped hem) and heading 2 as a giant dark shark-fin sail — worse
+than "mild". Three blind shader tweaks produced PIXEL-IDENTICAL renders (tools/s17diff.mjs,
+pngjs region diff: mean RGB dist 0.30 = noise). Lesson locked in: eyeballing near-identical
+evidence shots is unreliable — diff them, and when several shader versions render identically
+while uniform writes (uGlowK) and full fragment swaps DO respond, stop tweaking and VISUALIZE
+THE TERMS. tools/s17terms.mjs renders any RIDGE_FRAG term as grayscale by patching the
+fragment shader live (needsUpdate = true).
+
+Root cause chain, each proven by a term render:
+- [x] FACE PLEATS: the linear slope-response `face` term SATURATED at both clamps in wide
+      alternating vertical bars (lit flank / shadow flank, constant foot-to-crest) — draped
+      satin, the curtain. Fixed: soft-clamp response (s/(1+|s|)), same 0.44..1.34 range as
+      gradients, plus SYNTHETIC 2D RELIEF — finite-difference a spur/gully height noise in
+      the ELEVATION direction and shade by that gradient, so relief catches light as 2D
+      terrain. reliefFade distance-kills the fine grain (the first version read as woven
+      fish-scale fabric at 380m — texture granularity must scale with ring distance).
+- [x] NO SNOW ANYWHERE: the snowK viz showed caps only on the highest crests — the massif's
+      typical crest sits at hNorm ~0.5, under the 0.45 snowline, so the "ice giant" ring was
+      bare dark slate. Snowlines dropped (massif 0.45->0.20, high 0.62->0.42, mid 0.88->0.72)
+      and the shaded-snow crush 0.72->0.45 with a face floor — snowfields read pale in shade.
+- [x] CHARCOAL VALUE: noon haze cut now DIRECTIONAL (sun-side keeps crisp contrast,
+      shade-side melts into the sky); lift broken up with 2D noise (the 1D (1-face) lift
+      painted pale columns) and strengthened; fine 1D structure (gullies/strata/striation)
+      fades on hazy rings (structFade).
+- [x] FIN: massif envelope gained a 7-lattice octave; tall crests take extra silhouette jag
+      (threshold 0.42). The fin is now a pale snowy giant with a jagged crest; its outline is
+      still smoother than ideal (mild, carried).
+- [x] Dome brick patches: per-brick fills under the mortar courses (was 5 broad washes) —
+      interiors read as real exposed brickwork (s17dome_close_w).
+- [x] Sign textures: dark outline stroke + anisotropy 8; A/B (s17signab_*) honest verdict —
+      modest delta, some past-40m flattening is physical (~65px for a 3m board at 60m).
+Gates: build passes; bughunt 40s clean; story 7/7, Rs 3350; phone perf 9331 calls / 12.96M
+tris (baseline band). Dusk probe (s16sun_5/7): silhouettes hold, no drapery, alpenglow intact.
+- HARNESS NOTES: (1) tools/s17diff.mjs = pngjs region pixel-diff (installed --no-save).
+      (2) The s15m sweep's "noon" tag is WRONG — the default page time is 0.32 (early
+      morning, sunAz ~1.15 rad): heading 1 NE is SUN-SIDE there, which is why uniform-cut
+      haze "did nothing" at that heading. (3) uniform writes DO reach the GPU (u2 wash test,
+      tools/s17u.mjs); a render that ignores a uniform means the program is stale, not the
+      value.
+- Carried forward: ring-0 face still carries soft vertical fold banding under the snow
+      (much reduced — inherent to the 1D profile, next lever would be a real 2D heightfield
+      mesh); the fin outline remains smooth-ish; real-device GPU profiling still pending.
