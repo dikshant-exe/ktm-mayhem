@@ -126,6 +126,20 @@ float ridged(float t, float freq, float seed){
   float n = mix(a, b, u) * 2.0 - 1.0;
   return 1.0 - abs(n);
 }
+// TRUE 2D value noise on the ring: periodic in u (integer fu so the cylinder
+// closes seamlessly), free in v (elevation). Every 1D-along-azimuth term in
+// this shader paints vertical bands — the s16 "corrugated metal" pass — so
+// surface texture MUST live on this.
+float vnRing(float tu, float tv, float fu, float fv, float seed){
+  vec2 xy = vec2(tu * fu, tv * fv);
+  vec2 iv = floor(xy), f = fract(xy);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash1(mod(iv.x, fu) + seed + iv.y * 131.71);
+  float b = hash1(mod(iv.x + 1.0, fu) + seed + iv.y * 131.71);
+  float c = hash1(mod(iv.x, fu) + seed + (iv.y + 1.0) * 131.71);
+  float d = hash1(mod(iv.x + 1.0, fu) + seed + (iv.y + 1.0) * 131.71);
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
 // Ridged-multifractal profile: domain-warped, 5 octaves. Every layer/lattice
 // offset is seeded, so the four rings never repeat each other's shapes.
 float profile(float az){
@@ -159,6 +173,11 @@ void main() {
                      mix(0.60, 0.44, dayClear), mix(1.25, 1.34, dayClear));
 
   float hNorm = pow(p0, uPeakPow);
+  // Massif envelope: a 3-lattice noise modulates whole SECTIONS of the ring
+  // up/down. Without it every fold in the visible window came out at roughly
+  // the same height and width — evenly-sized tents, drapery (s16 evidence).
+  // Real ranges read as one dominant massif with lower foothill stretches.
+  hNorm *= 0.58 + 0.60 * ridged(t, 3.0, uSeed + 55.1);
   // Absolute micro-jag on the silhouette, LOCALISED by a low-freq mask so
   // some crests stay smooth — a uniform sawtooth along the whole ring reads
   // as a paper zigzag cut (s14 A/B).
@@ -212,9 +231,16 @@ void main() {
   // break the extrusion with irregular light/dark terrain patches; plus
   // noise-warped strata bands (terraced foothills / sedimentary rock) so the
   // mid-flank carries readable structure at edge-view distances.
-  float pat = ridged(t * 2.0 + elev * 0.35, 14.0, uSeed + 55.5)
-            * ridged(t * 3.0 - elev * 0.2, 9.0, uSeed + 21.7);
+  float pat = vnRing(t + elev * 0.35, elev, 44.0, 26.0, uSeed + 55.5)
+            * vnRing(t - elev * 0.2, elev * 1.3, 80.0, 38.0, uSeed + 21.7);
   col *= 0.82 + pat * 0.36;
+  // Rock-roughness break on the smooth flank gradient: the 1D azimuth face
+  // shading leaves wide satiny bands on a NEAR massif (s16 "grey felt",
+  // then "corrugated metal" when patched with 1D noise). True 2D grain at
+  // 240 cells around the ring, faded out on the distant (hazy) rings where
+  // those cells drop under a pixel and would alias.
+  float rockK = 1.0 - smoothstep(0.35, 0.75, uHaze);
+  col *= mix(1.0, 0.86 + 0.28 * vnRing(t + elev * 2.2, elev, 240.0, 120.0, uSeed + 33.9), rockK);
   float strata = sin((elev * 9.0 + ridged(t, 20.0, uSeed + 8.8) * 2.2 + pat * 1.4) * 3.14159);
   col *= 0.93 + strata * 0.09 * (1.0 - snowK);
 

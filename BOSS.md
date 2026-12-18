@@ -854,3 +854,31 @@ defects found and fixed, each verified in Playwright shots:
   interiors could take per-brick tone variation (mild); distant signboards
   mip to flat slabs past ~40m; near-left massif grey-felt note; real-device
   GPU profiling still pending.
+
+## Session 16b — the ridge "drapery" closed (massif envelope + true 2D grain)
+Two Shader changes, both judged over the full 8-heading noon+dawn sweep
+(tools/s15m.mjs) plus the dusk probe:
+- [x] MASSIF ENVELOPE: the silhouette profile had no large-scale height
+      variation, so every fold in a visible window came out the same size —
+      evenly-sized tents, drapery. A 3-lattice ridged noise now modulates
+      whole ring sections 0.58..1.18: one dominant massif with lower
+      foothill stretches (the strongest single "real range" cue).
+- [x] GREY FELT -> CORRUGATED METAL -> TRUE 2D GRAIN: the near-massif flank
+      carried wide satiny bands (1D azimuth face shading). The first patch
+      attempt used ANOTHER 1D ridged term — vertical ribbing, corduroy metal
+      (harsh A/B: worse than the felt). Root cause: every 1D-along-azimuth
+      term paints vertical bands. Fixed with vnRing() — true 2D value noise,
+      periodic in azimuth (integer lattice wraps mod fu, cylinder closes
+      seamlessly), free in elevation; used for both the terrain patches and
+      a 240-cell rock grain, the grain faded out on hazy (distant) rings
+      where a cell drops under a pixel. Flank now reads as textured rock in
+      all 16 sweep frames; dusk silhouette re-checked, improved (uneven
+      crests, varying heights).
+- NOTE: a `face` backtick inside the RIDGE_FRAG template literal silently
+  ended the shader string and the build died with a stray-semicolon parse
+  at that line — GLSL comments must stay backtick-free.
+- Gates: build passes; bughunt 40s clean; story 7/7, Rs 3350; perf phone
+  8775 calls / 12.88M tris (baseline band).
+- Carried forward: one tall dawn peak can curve like a shark fin (smooth
+  warp at extreme height — mild); brick patch interiors uniform tone (mild);
+  distant signboards mip past ~40m; real-device GPU profiling pending.
