@@ -85,13 +85,27 @@ export class DayNight {
       .lerp(new THREE.Color(0x9aa7b4), rain * 0.7);
     if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color).lerp(new THREE.Color(0x3a2f26), this._night * 0.6);
 
-    // Sky: blend night -> sunset -> day
-    const c = this._c.copy(SKY_NIGHT).lerp(SKY_DAY, daylight);
+    // Sky: blend night -> sunset -> day.
+    // The old sky used `daylight` (sunHeight*1.6+0.25) directly, so with the
+    // sun still ~10deg up (time 0.72, sunHeight 0.18 -> daylight 0.55) the
+    // sky was already 45% night navy with stars out — 40 minutes before
+    // sunset read as full night (s16dusk evidence). Real sky holds bright
+    // until the sun is nearly on the horizon, then falls through sunset.
+    const skyDaylight = THREE.MathUtils.smoothstep(this.sunHeight, -0.10, 0.16);
+    const c = this._c.copy(SKY_NIGHT).lerp(SKY_DAY, skyDaylight);
     // Warm band used to die by |sunHeight|*4, so 0.28 (sun 0.19 up) got NO
     // sunset tint — dawn read as a hazy blue day while windows glowed.
-    // Widen to *2.6 so the warm band covers the whole low-sun period.
-    const sunsetAmt = THREE.MathUtils.clamp(1 - Math.abs(this.sunHeight) * 2.6, 0, 1) * 0.6;
-    c.lerp(SKY_SUNSET, sunsetAmt * daylight);
+    // Widening to *2.6 still wasn't enough: the band was then multiplied by
+    // `daylight`, which collapses in exactly the low-sun window it exists
+    // for (max ~0.17 opacity — invisible; s16dusk evidence). Key it to the
+    // sky daylight curve instead: full colour through the low-sun period,
+    // fading only once the sky itself is going navy, never orange at night.
+    // The uniform lerp is kept MODEST (0.3): a dome-wide flat wash read as
+    // mauve plastic (s16dusk evidence). The strong directional burn lives
+    // in the dome shader (uSunsetK), hugging the horizon on the sun's side.
+    const sunsetAmt = THREE.MathUtils.clamp(1 - Math.abs(this.sunHeight) * 2.3, 0, 1);
+    this.sunsetK = sunsetAmt;
+    c.lerp(SKY_SUNSET, sunsetAmt * 0.3 * THREE.MathUtils.clamp(skyDaylight * 1.9, 0, 1));
     this.sky.copy(c);
     if (this.fog) {
       // Valley haze: a touch warmer than the sky, so rooftops melt into the

@@ -34,6 +34,7 @@ uniform float sunGlow;    // 0..1, scales with sun height
 uniform float nightFactor;
 uniform float uTime;
 uniform float uCloudAmt;
+uniform float uSunsetK;   // 0..1, low-sun window from DayNight
 varying vec3 vDir;
 
 float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -56,6 +57,14 @@ void main() {
   // Dust band hugging the horizon, strongest just above it
   float dust = exp(-abs(vDir.y - 0.02) * 26.0);
   c = mix(c, horizonColor * vec3(1.05, 1.0, 0.9), dust * (1.0 - nightFactor) * 0.4);
+  // Directional sunset: a hot amber burn hugging the horizon around the
+  // sun's azimuth, fading to a pale rose glow on the opposite side. The
+  // old uniform SKY_SUNSET lerp painted the whole dome one flat mauve —
+  // real dusk is a gradient around the horizon (s16dusk evidence).
+  float sd = dot(normalize(vec3(vDir.x, 0.0, vDir.z)), normalize(vec3(sunDir.x, 0.0, sunDir.z)));
+  float horiz = exp(-max(vDir.y - 0.03, 0.0) * 6.5);
+  vec3 burn = mix(vec3(0.80, 0.60, 0.66), vec3(1.0, 0.56, 0.26), 0.5 + 0.5 * sd);
+  c += burn * uSunsetK * horiz * (0.18 + 0.62 * pow(max(sd, 0.0), 2.5));
   // Sun scatter: broad warm brightening + tight core near the sun
   float s = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
   c += vec3(1.0, 0.72, 0.42) * pow(s, 5.0) * 0.22 * sunGlow * (1.0 - nightFactor);
@@ -251,6 +260,7 @@ export class Sky {
       nightFactor: { value: 0 },
       uTime: { value: 0 },
       uCloudAmt: { value: 0.9 },
+      uSunsetK: { value: 0 },
     };
     const dome = new THREE.Mesh(
       new THREE.SphereGeometry(420, 32, 16),
@@ -379,7 +389,7 @@ export class Sky {
   // Called after DayNight/Monsoon update. skyColor = scene.background.
   // sunDirWorld: normalized direction toward the sun (for dome scatter +
   // per-pixel ridge flank lighting).
-  update(camera, skyColor, nightFactor, sunDirWorld, time = 0) {
+  update(camera, skyColor, nightFactor, sunDirWorld, time = 0, sunsetK = 0) {
     this.domeUniforms.topColor.value.copy(skyColor);
     // Horizon: faint warm dust by day (matches daynight's fog tint so
     // fogged blocks melt into the dome haze), deep indigo at night
@@ -389,16 +399,25 @@ export class Sky {
       .lerp(new THREE.Color(0x2a3560), nightFactor * 0.4);
     if (sunDirWorld) this.domeUniforms.sunDir.value.copy(sunDirWorld);
     this.domeUniforms.nightFactor.value = nightFactor;
+    this.domeUniforms.uSunsetK.value = sunsetK;
     this.domeUniforms.sunGlow.value = THREE.MathUtils.clamp(this._sunGlow ?? 1, 0, 1);
     this.domeUniforms.uTime.value = time;
     this.dome.position.set(camera.position.x, 0, camera.position.z);
-    // Stars fade in with night; ridges sink deep into darkness
-    this.stars.material.opacity = nightFactor * 0.9;
+    // Stars fade in with night; ridges sink deep into darkness.
+    // Linear nightFactor*0.9 had stars at 0.41 opacity with the sun still
+    // ~10deg up (nightFactor 0.46 at time 0.72 — s16dusk evidence). Square
+    // the curve so stars stay faint through late golden hour and only
+    // really appear once the sky is properly dark.
+    this.stars.material.opacity = nightFactor * nightFactor * 0.9;
     const ridgeK = 1 - nightFactor * 0.9;
     // Alpenglow strength: full when the sun sits near the horizon, gone when
-    // it climbs (or has set — nightK crushes the ridge colour anyway)
+    // it climbs. The old 1-|y|*4.5 window shut at sunHeight 0.22, so the
+    // whole early-evening ring (sun 0.2-0.35 up) rendered with NO warm/violet
+    // split — a uniform dark curtain (s16dusk evidence). Widen to *2.0 so
+    // glow runs the whole low-sun arc, and kill it only once the sun is
+    // genuinely below the rim (nightK crushes the ridge colour then anyway).
     const glowK = sunDirWorld
-      ? THREE.MathUtils.clamp(1 - Math.abs(sunDirWorld.y) * 4.5, 0, 1) * (1 - nightFactor * 0.3)
+      ? THREE.MathUtils.clamp(1 - Math.abs(sunDirWorld.y) * 2.0, 0, 1) * (1 - nightFactor * 0.3)
       : 0;
     for (const r of this.ridges) {
       r.mat.uniforms.nightK.value = ridgeK;
