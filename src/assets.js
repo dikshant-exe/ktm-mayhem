@@ -412,7 +412,13 @@ export const Assets = {
 
   // ---- Car colormap classification & repaint (see init) ----
 
-  // UV-area histogram over a template's body meshes: cell 'cx,cy' -> tris.
+  // Histogram over a template's body meshes: cell 'cx,cy' -> { n, area }
+  // where n = triangle count and area = summed UV triangle area. Both are
+  // needed (s18): flat GLASS PANES are mapped to degenerate UV LINES — many
+  // triangles, ~zero area — so tri-count alone classifies windows as the
+  // dominant "paint", and real body swatches then never get resprayed at all.
+  // Cell cy = floor(v*16) = the CANVAS band from the top (glTF UVs are
+  // top-left origin and the texture uploads unflipped, flipY=false).
   // skipNamedWheel excludes wheel-* meshes (car templates); the standalone
   // wheel GLBs themselves are named wheel-* too, so they pass false.
   _carCellHist(t, skipNamedWheel = true) {
@@ -427,11 +433,14 @@ export const Assets = {
         const a = idx ? idx.getX(f * 3) : f * 3;
         const b = idx ? idx.getX(f * 3 + 1) : f * 3 + 1;
         const c = idx ? idx.getX(f * 3 + 2) : f * 3 + 2;
-        const u = (uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3;
-        const v = (uv.getY(a) + uv.getY(b) + uv.getY(c)) / 3;
+        const u0 = uv.getX(a), v0 = uv.getY(a), u1 = uv.getX(b), v1 = uv.getY(b), u2 = uv.getX(c), v2 = uv.getY(c);
+        const area = 0.5 * Math.abs((u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0));
+        const u = (u0 + u1 + u2) / 3;
+        const v = (v0 + v1 + v2) / 3;
         const key = Math.min(15, Math.max(0, Math.floor(u * 16))) + ',' +
                    Math.min(15, Math.max(0, Math.floor(v * 16)));
-        cells[key] = (cells[key] || 0) + 1;
+        const e = cells[key] || (cells[key] = { n: 0, area: 0 });
+        e.n++; e.area += area;
       }
     });
     return cells;
@@ -467,8 +476,11 @@ export const Assets = {
     };
     const cellColor = (cx, cy) => {
       const cs = cv.width / 16;
-      // GLTF textures are flipY: canvas row 0 is v=1, so sample the flipped row
-      const x0 = Math.floor(cx * cs + cs * 0.4), y0 = Math.floor((15 - cy) * cs + cs * 0.4);
+      // Cell cy IS the canvas band from the top: glTF UVs are top-left
+      // origin and the atlas uploads unflipped (flipY=false). The old
+      // (15 - cy) flip sampled the mirrored swatch — every color gate below
+      // was judging the wrong pixels (s18 pane UV probe).
+      const x0 = Math.floor(cx * cs + cs * 0.4), y0 = Math.floor(cy * cs + cs * 0.4);
       let r = 0, g = 0, b = 0, n = 0;
       const span = Math.floor(cs * 0.2);
       for (let y = y0; y < y0 + span; y++) {
@@ -483,34 +495,40 @@ export const Assets = {
     this.carSkins = {};
     for (const [name, t] of Object.entries(this.cars)) {
       const hist = this._carCellHist(t);
-      const entries = Object.entries(hist).sort((a, b) => b[1] - a[1]);
+      const entries = Object.entries(hist);
       if (!entries.length) continue;
-      const [pk, pArea] = entries[0];
+      // Paint = dominant by UV AREA (not tri count — panes tessellate dense
+      // but cover no area, s18). Kenney splits one paint swatch across
+      // several rows (gradient bands), so every body cell in the dominant
+      // column within ±2 rows belongs to the paint job.
+      const byArea = entries.slice().sort((a, b) => b[1].area - a[1].area);
+      const [pk] = byArea[0];
       const [pcx, pcy] = pk.split(',').map(Number);
-      // Paint = the whole swatch column: Kenney splits one paint swatch
-      // across several rows (light/dark gradient bands), so every body cell
-      // in the dominant column within ±2 rows belongs to the paint job —
-      // missing a low-area one leaves toy livery stripes on the body.
+      const maxArea = byArea[0][1].area;
       const paint = [pk];
-      for (const [k, area] of entries.slice(1)) {
+      for (const [k, e] of byArea.slice(1)) {
         const [cx, cy] = k.split(',').map(Number);
         if (cx !== pcx || Math.abs(cy - pcy) > 2) continue;
-        if (area < 8) continue;
+        if (e.area < maxArea * 0.05) continue;
         paint.push(k);
       }
-      // Glass = cream/tan cells (Kenney bakes windows as pale cream) with
-      // meaningful area, excluding the paint column.
+      // Glass = PALE cells (any column): every Kenney face maps to a UV
+      // line, so panes can't be told out by area — but window swatches are
+      // pale neutral (white / grey-blue, sat < 0.4) while paint and accent
+      // swatches are saturated. Saturated pale-cream (hue 10-60) stays a
+      // trim color; neutral-cool pale turns smoked glass. Verified per car
+      // in the s18 carview lineups (tools/carview.mjs).
       const glass = [];
-      for (const [k, area] of entries) {
+      for (const [k, e] of entries) {
         if (paint.includes(k)) continue;
         const [cx, cy] = k.split(',').map(Number);
-        if (cx === pcx) continue;
         const [r, g, b] = cellColor(cx, cy);
         const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
         const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
         const sat = mx === 0 ? 0 : (mx - mn) / mx;
         const hue = hueOf(r, g, b);
-        if (lum > 0.6 && sat < 0.5 && hue >= 10 && hue <= 60 && area >= 25) glass.push(k);
+        if (e.n < 2) continue;
+        if (sat <= 0.4 && lum > 0.45 && (hue === -1 || hue <= 10 || hue >= 180)) glass.push(k);
       }
       this.carSkins[name] = { paint, glass };
     }
@@ -521,8 +539,8 @@ export const Assets = {
     for (const [name, t] of Object.entries(this.wheels)) {
       const hist = this._carCellHist(t, false);
       const cream = [];
-      for (const [k, area] of Object.entries(hist)) {
-        if (area < 8) continue;
+      for (const [k, e] of Object.entries(hist)) {
+        if (e.area < 8) continue;
         const [cx, cy] = k.split(',').map(Number);
         const [r, g, b] = cellColor(cx, cy);
         const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
@@ -563,7 +581,7 @@ export const Assets = {
     const paintSet = new Set(skin.paint), glassSet = new Set(glass);
     // mean luminance of each target cell (for gradient-preserving rescale)
     const cellMeanLum = (cx, cy) => {
-      const x0 = Math.floor(cx * cs), y0 = Math.floor((15 - cy) * cs);
+      const x0 = Math.floor(cx * cs), y0 = Math.floor(cy * cs);
       let s = 0, n = 0;
       for (let y = y0; y < y0 + cs; y++) for (let x = x0; x < x0 + cs; x++) {
         const i = (y * W + x) * 4;
@@ -584,7 +602,7 @@ export const Assets = {
     }
     const inv255 = 1 / 255;
     for (let y = 0; y < src.px.height; y++) {
-      const vy = 15 - Math.min(15, Math.floor(y / cs)); // flipped v-row
+      const vy = Math.min(15, Math.floor(y / cs)); // canvas band = cell cy
       for (let x = 0; x < W; x++) {
         const i = (y * W + x) * 4;
         const k = Math.min(15, Math.floor(x / cs)) + ',' + vy;

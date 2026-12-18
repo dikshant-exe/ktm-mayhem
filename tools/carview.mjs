@@ -31,7 +31,7 @@ const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(3, 6, 4); sc
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: 0x63616b }));
 ground.rotation.x = -Math.PI / 2; scene.add(ground);
 window.__ready = (async () => {
-  await Assets.load?.();
+  await Assets.init();
   // one of each car kind
   const kinds = ['sedan', 'sedan-sports', 'hatchback-sports', 'suv', 'suv-luxury'];
   const savedRandom = Math.random;
@@ -68,13 +68,15 @@ window.__ready = (async () => {
   document.title = 'ready';
 })();
 </script></body>`;
-writeFileSync('tools/carview.html', page_);
+// Write to the repo ROOT: assets.js uses relative 'assets/...' URLs, and a
+// page under /tools/ resolved them to /tools/assets/... -> 404 (s18).
+writeFileSync('carview_tmp.html', page_);
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message)); page.on('console', m => console.log('PG:', m.type(), m.text().slice(0,200))); page.on('requestfailed', rq => console.log('FAIL:', rq.url())); page.on('response', rs => { if (rs.status() >= 400) console.log('HTTP', rs.status(), rs.url()); });
-await page.goto('http://localhost:4173/tools/carview.html', { waitUntil: 'load' }).catch(e => console.log('GOTO FAIL:', e.message));
+await page.goto('http://localhost:4173/carview_tmp.html', { waitUntil: 'load' }).catch(e => console.log('GOTO FAIL:', e.message));
 await page.waitForFunction(() => document.title === 'ready', null, { timeout: 60000 });
 const shots = await page.evaluate(() => window.__shots());
 for (let i = 0; i < shots.length; i++) {

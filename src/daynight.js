@@ -67,7 +67,12 @@ export class DayNight {
     // Sun light direction (offset applied from the player position by main)
     this.sunOffset = new THREE.Vector3(Math.cos(ang) * 60, Math.max(this.sunHeight, 0.05) * 70 + 8, 24);
     this.sun.position.copy(this.sunOffset);
-    this.sun.intensity = (0.15 + daylight * 1.85) * (1 - rain * 0.72);
+    // s18 rebalance: shadows used to read as faint haze because hemi (3.8 at
+    // midday) was 2x the sun — a shadow only darkened ~33%, then ACES
+    // compressed it further. Sun gain 1.85->2.55, hemi gain 3.3->2.5: shadow
+    // floors drop to ~57% of lit (was ~68%) while canyon floors stay lit by
+    // hemi + the warm fill. s18lum.mjs surveys the road floor before/after.
+    this.sun.intensity = (0.15 + daylight * 2.55) * (1 - rain * 0.72);
     // Low sun cuts through dust: deep amber at dawn/dusk, near-white at noon
     const sunWarmth = 1 - THREE.MathUtils.clamp(this.sunHeight * 1.8, 0, 1);
     this.sun.color.setHex(0xfff1dc).lerp(new THREE.Color(0xffb066), sunWarmth * 0.85);
@@ -77,7 +82,7 @@ export class DayNight {
     // facades and the ambient could not carry the street, so "Day" read as
     // night with a navy cast. Real canyon shade lives on sky + facade
     // bounce, so ambient must carry most of the daytime street.
-    this.hemi.intensity = (0.5 + daylight * 3.3) * (1 - rain * 0.55) + rain * 1.6 * daylight + rain * 0.16;
+    this.hemi.intensity = (0.5 + daylight * 2.5) * (1 - rain * 0.55) + rain * 1.6 * daylight + rain * 0.16;
     // Day fill: warm dust-grey (KTM shade bounce is dust-colored, not
     // sky-blue). The old 0xc9d6de read navy-violet on shadowed asphalt.
     // Rain pushes it overcast-gray.
