@@ -751,3 +751,29 @@ found in RIDGE_FRAG — TWO 1D-along-azimuth terms painted vertical bands:
 - Gates: build passes; bughunt 40s clean; story 7/7, Rs 3350, no errors.
 - Carried forward: stupa dome egg-read from plaza distance; banner text
   crops mid-word ("GAIRI ID JATRA" cut at the right pole).
+
+## Session 15 (Dec 2026) — the two carried-forward defects closed
+Fresh evidence first (tools/s15evidence.mjs): chase-cam poses missed the
+race gate entirely (the ~8s settle trap again), so verification switched to
+the frozen-frame custom camera (tools/s15verify.mjs) for exact framing.
+- [x] RACE BANNER TEXT CROPPED (measured, not guessed): 'KTM MAYHEM • GAIRI
+      ID JATRA' at bold 30px is ~560px wide on a fixed 512px canvas — the
+      fillText ran off both ends. The canvas is now sized to the MEASURED
+      text + 72px of pole margin, so a crop is impossible for any string.
+      (Setting canvas.width resets the 2d state — set the font, measure,
+      resize, then re-set the font.) Verified head-on and from behind: full
+      string readable, back cloth still unmirrored, sag intact.
+- [x] STUPA DOME EGG-READ: the perfect hemisphere (r 4.3) read as a smooth
+      igloo/mushroom from plaza distance. Rebuilt as a LatheGeometry with
+      an authentic squat stupa profile: lotus-base flare (kicks out to 4.66,
+      tucks back), a bulbous ogee belly (cos^0.8 stays fuller than a
+      hemisphere low), a shoulder leaning in under the stone cornice, and a
+      stone string-course ring at y 4.1 tracking the belly surface — the
+      strongest anti-egg cue at distance. Verified from south (plaza
+      distance) and west (close): reads as moulded masonry, not a shell.
+- Gates: build passes; bughunt 40s clean; story 7/7, Rs 3350, no errors;
+  perf phone 8665 calls / 12.67M tris — at the honest 14c baseline.
+- Carried forward: mountains read as pale-white sawtooth curtains against
+  the sky in some day headings (s15_banner back shot, west poses); distant
+  signboards mip to flat coloured slabs past ~40m; dome surface could take
+  stronger weathering contrast up close.
