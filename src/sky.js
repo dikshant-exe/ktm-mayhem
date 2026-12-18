@@ -121,11 +121,15 @@ float ridged(float t, float freq, float seed){
 // offset is seeded, so the four rings never repeat each other's shapes.
 float profile(float az){
   float t = az / TAU + 0.06 * (ridged(az / TAU, 3.0, uSeed + 91.7) - 0.5);
-  float acc = 0.0, amp = 0.52, freq = 5.0;
+  float acc = 0.0, amp = 0.42, freq = 5.0;
   for (int k = 0; k < 5; k++){
     float r = ridged(t, freq, uSeed + float(k) * 17.31);
     acc += amp * r * r;
-    amp *= 0.5; freq *= 2.0;
+    // 0.62 falloff (was 0.5): keeps the high octaves visible so crestlines
+    // don't read as smooth berms — but the base amplitude is renormalised
+    // (max sum ~= 1.0); the unscaled version saturated p0 > 1 across wide
+    // az spans and clipped into flat-topped mesas (s14 A/B).
+    amp *= 0.62; freq *= 2.0;
   }
   return acc;
 }
@@ -146,6 +150,11 @@ void main() {
                      mix(0.60, 0.44, dayClear), mix(1.25, 1.34, dayClear));
 
   float hNorm = pow(p0, uPeakPow);
+  // Absolute micro-jag on the silhouette, LOCALISED by a low-freq mask so
+  // some crests stay smooth — a uniform sawtooth along the whole ring reads
+  // as a paper zigzag cut (s14 A/B).
+  hNorm += (ridged(t, 220.0, uSeed + 77.3) - 0.45) * 0.05
+         * smoothstep(0.35, 0.75, ridged(t, 9.0, uSeed + 5.7));
   float hWorld = uHeight * max(0.10, hNorm);
   // Anti-aliased silhouette: alpha falls off across ~2m at the crest line
   float a = smoothstep(hWorld + 1.0, hWorld - 1.0, vPos.y);
@@ -162,14 +171,22 @@ void main() {
   // shed their green/soil and show rock (slope is low-frequency, so this
   // textures the massif without per-pixel aliasing).
   float steep = clamp(abs(slope) * 2.2, 0.0, 1.0);
-  vec3 foot = uRock * 0.5;
+  // Foot between the old dark foot (hard tone step against the valley) and
+  // the over-lightened A/B pass (which turned the rim band milky).
+  vec3 foot = uRock * 0.58 + uBase * 0.18;
   vec3 mid = mix(mix(uBase, uRock, 0.45), uRock, steep * 0.55) * face;
-  // Gullies: azimuthal noise = vertical rock bands running down the face
+  // Gullies: rock bands running down the face. Broken by a second noise so
+  // they don't read as uniform wallpaper stripes (they used to run constant
+  // from crest to foot — vertical streaks, not gullies), and they fade out
+  // toward the hazy foot of the range.
   float gul = ridged(t, 90.0, uSeed + 3.3) * ridged(t, 40.0, uSeed + 61.2);
-  mid = mix(mid, uRock * face * 0.82, smoothstep(0.32, 0.7, gul) * 0.45);
-  // Shadow-side snow goes blue-gray, lit snow stays bright
-  vec3 cap = mix(vec3(0.957, 0.965, 0.973) * face, vec3(0.624, 0.698, 0.769),
-                 clamp(1.0 - face, 0.0, 1.0) * 0.55);
+  float gulBreak = 0.55 + 0.45 * ridged(t * 4.0 + elev * 1.6, 24.0, uSeed + 13.1);
+  float gulK = smoothstep(0.32, 0.7, gul) * gulBreak * (0.35 + 0.65 * elev);
+  mid = mix(mid, uRock * face * 0.82, gulK * 0.5);
+  // Shadow-side snow goes blue-gray, lit snow stays bright. Contrast up from
+  // 0.55: washed-out snowfields fused the far ring into the sky tone.
+  vec3 cap = mix(vec3(0.957, 0.965, 0.973) * face, vec3(0.545, 0.627, 0.714),
+                 clamp(1.0 - face, 0.0, 1.0) * 0.72);
   vec3 top = mid * (0.9 + 0.2 * elev);
   top = mix(top, cap, snowK);
   // Rock ribs + couloirs stripe the snowfields into dark gullies
@@ -181,6 +198,16 @@ void main() {
 
   // Gentle per-pixel striation so slopes never read as flat gradients
   col *= 0.93 + ridged(t, 300.0, uSeed + 23.1) * 0.14;
+  // Large 2D patch texture: the flank shading is 1D along the ring, which is
+  // why mid-flanks read as smooth extruded walls. Domain (az, elev) patches
+  // break the extrusion with irregular light/dark terrain patches; plus
+  // noise-warped strata bands (terraced foothills / sedimentary rock) so the
+  // mid-flank carries readable structure at edge-view distances.
+  float pat = ridged(t * 2.0 + elev * 0.35, 14.0, uSeed + 55.5)
+            * ridged(t * 3.0 - elev * 0.2, 9.0, uSeed + 21.7);
+  col *= 0.82 + pat * 0.36;
+  float strata = sin((elev * 9.0 + ridged(t, 20.0, uSeed + 8.8) * 2.2 + pat * 1.4) * 3.14159);
+  col *= 0.93 + strata * 0.09 * (1.0 - snowK);
 
   // Alpenglow: when the sun rides the horizon, sun-facing flanks take a warm
   // burn while shaded flanks sink toward violet. Without this split the dusk
@@ -190,12 +217,16 @@ void main() {
   col *= mix(vec3(1.0), duskMult, uGlowK * (0.55 + 0.30 * elev));
 
   // Aerial perspective: dust pools at the foot of each range. At high sun the
-  // wash thins (~30%) — midday haze over every ring at full strength fused
-  // all four depth layers into one pale lavender band (s12 noon evidence).
+  // wash thins hard (~55%) — midday haze over every ring at full strength
+  // fused all four depth layers into ONE pale wall (s12 noon evidence, s14
+  // edge evidence: the outer rings washed flat to the sky tone). Distant
+  // layers also take a COOL shift at noon: warm pale haze against a warm sky
+  // is exactly the low-contrast pairing that makes the range read as paper.
   // Dawn/dusk haze is untouched; that thickness is the point there.
   float hz = uHaze * (1.15 - 0.35 * elev) + exp(-max(vPos.y, 0.0) * 0.05) * 0.12;
-  hz *= 1.0 - dayClear * 0.30;
-  col = mix(col, hazeColor, clamp(hz, 0.0, 1.0));
+  hz *= 1.0 - dayClear * 0.55;
+  vec3 hazeTint = mix(hazeColor, vec3(0.62, 0.69, 0.78), dayClear * 0.45);
+  col = mix(col, hazeTint, clamp(hz, 0.0, 1.0));
   col *= nightK;
   gl_FragColor = vec4(col, a);
 }`;
@@ -326,13 +357,13 @@ export class Sky {
       return mesh;
     };
     // Himalayan backdrop — massive ice giants (drawn first, farthest)
-    mkRidge({ radius: 406, height: 195, color: 0x8ea3b4, rockColor: 0x74889a, snow: 0.55, seed: 14.1, peakPow: 1.7, haze: 0.5 });
+    mkRidge({ radius: 406, height: 195, color: 0x8ea3b4, rockColor: 0x74889a, snow: 0.45, seed: 14.1, peakPow: 1.45, haze: 0.44 });
     // High ranges — gray-brown massifs, serious snowfields
-    mkRidge({ radius: 372, height: 112, color: 0x707a82, rockColor: 0x5a6169, snow: 0.7, seed: 9.4, peakPow: 1.5, haze: 0.42 });
+    mkRidge({ radius: 372, height: 112, color: 0x707a82, rockColor: 0x5a6169, snow: 0.62, seed: 9.4, peakPow: 1.35, haze: 0.26 });
     // Mid ranges — slate green ridges catching the first real haze
-    mkRidge({ radius: 332, height: 72, color: 0x5e6d68, rockColor: 0x4a554e, snow: 0.88, seed: 5.9, peakPow: 1.25, haze: 0.3 });
+    mkRidge({ radius: 332, height: 72, color: 0x5e6d68, rockColor: 0x4a554e, snow: 0.88, seed: 5.9, peakPow: 1.15, haze: 0.18 });
     // Valley rim hills — warm terraced green-brown foothills, close and low
-    mkRidge({ radius: 290, height: 46, color: 0x71804e, rockColor: 0x5a603e, snow: 0, seed: 2.2, peakPow: 1.0, haze: 0.2 });
+    mkRidge({ radius: 290, height: 40, color: 0x747a50, rockColor: 0x5e5f3e, snow: 0, seed: 2.2, peakPow: 1.0, haze: 0.12 });
   }
 
   // Called after DayNight/Monsoon update. skyColor = scene.background.

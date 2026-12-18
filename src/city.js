@@ -813,19 +813,36 @@ export function makeGlowTexture(inner = 'rgba(255,236,190,0.55)', outer = 'rgba(
   return new THREE.CanvasTexture(c);
 }
 
-// Pothole decal texture.
+// Pothole decal texture. s14: the old blue-gray radial gradient read as a
+// soft PURPLE shadow-blob on the warm asphalt. Real potholes: neutral dark
+// gray-brown, irregular rim, torn edge, aggregate speckle.
 function makePotholeTexture() {
   const c = document.createElement('canvas');
   c.width = 64; c.height = 64;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 28);
-  g.addColorStop(0, 'rgba(15,15,20,0.95)');
-  g.addColorStop(0.7, 'rgba(25,25,32,0.7)');
-  g.addColorStop(1, 'rgba(40,40,48,0)');
+  g.addColorStop(0, 'rgba(38,34,30,0.92)');
+  g.addColorStop(0.65, 'rgba(52,47,42,0.62)');
+  g.addColorStop(0.88, 'rgba(70,64,56,0.25)');
+  g.addColorStop(1, 'rgba(76,70,60,0)');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.ellipse(32, 32, 30, 24, 0.5, 0, Math.PI * 2);
+  // irregular rim: radius wobbles per segment (torn asphalt edge)
+  for (let i = 0; i <= 28; i++) {
+    const a = (i / 28) * Math.PI * 2;
+    const wob = 1 + Math.sin(a * 3 + 1.7) * 0.12 + Math.sin(a * 7 + 0.4) * 0.07;
+    const rx = 30 * wob, ry = 24 * wob;
+    const x = 32 + Math.cos(a) * rx, y = 32 + Math.sin(a) * ry;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
   ctx.fill();
+  // aggregate speckle in the bowl
+  for (let i = 0; i < 40; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.random() * 20;
+    const v = 60 + Math.random() * 40;
+    ctx.fillStyle = `rgba(${v},${v - 5},${v - 10},${0.25 + Math.random() * 0.3})`;
+    ctx.fillRect(32 + Math.cos(a) * r, 32 + Math.sin(a) * r * 0.8, 1.6, 1.6);
+  }
   return new THREE.CanvasTexture(c);
 }
 

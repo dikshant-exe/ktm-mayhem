@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { Input } from './input.js';
 import { VehicleSystem, SmokePool, Vehicle, setCameraBillboard } from './vehicles.js';
 // (Vehicle re-exported for shop garage spawns)
 import { Player } from './player.js';
-import { buildCity, collideCircle, WORLD_HALF, roads, ROAD_HALF } from './city.js';
+import { buildCity, collideCircle, WORLD_HALF, roads, ROAD_HALF, SPACING, FOOTPATH_W } from './city.js';
 import { Assets } from './assets.js';
 import { Cows } from './cows.js';
 import { Missions } from './missions.js';
@@ -173,17 +174,150 @@ const ground = new THREE.Mesh(
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
-// Macro blotch overlay (slightly above, additive-multiply blend, no tiling read)
+// Macro blotch overlay (slightly above, multiply blend, no tiling read).
+// s14 BUG: as one whole-world plane it multiplied OVER the dark asphalt too —
+// its gray-blue blobs read as purple ellipses stamped on roads (depth can't
+// separate a 12mm-under transparent quad from the road at distance). Fix:
+// geometry now covers only BLOCK INTERIORS + the outer ring, so the macro
+// physically never spans a road or a paved square.
 const macroTex = makeGroundMacroTexture();
 macroTex.repeat.set(2, 2);
-const macroGround = new THREE.Mesh(
-  new THREE.PlaneGeometry(WORLD.half * 2 + 40, WORLD.half * 2 + 40),
-  new THREE.MeshBasicMaterial({ map: macroTex, transparent: true, opacity: 0.5, blending: THREE.MultiplyBlending, depthWrite: false })
-);
-macroGround.rotation.x = -Math.PI / 2;
-macroGround.position.y = 0.008;
-macroGround.renderOrder = 1;
-scene.add(macroGround);
+{
+  const macroMat = new THREE.MeshBasicMaterial({ map: macroTex, transparent: true, opacity: 0.5, blending: THREE.MultiplyBlending, depthWrite: false });
+  const worldW = WORLD.half * 2 + 40; // macro ground extent (matches old plane)
+  const inner = SPACING - ROAD_HALF * 2; // 36m block
+  const band = inner - 2 * FOOTPATH_W; // skip footpath + road strips
+  const pieces = [];
+  for (let i = 0; i < roads.length - 1; i++) {
+    for (let j = 0; j < roads.length - 1; j++) {
+      const cx = (roads[i] + roads[i + 1]) / 2;
+      const cz = (roads[j] + roads[j + 1]) / 2;
+      const g = new THREE.PlaneGeometry(band, band);
+      // keep the world-mapped UVs continuous with the old single plane:
+      // u = (x + worldW/2)/worldW * repeat
+      const uv = g.attributes.uv;
+      for (let k = 0; k < uv.count; k++) {
+        const lx = (uv.getX(k) - 0.5) * band + cx;
+        const lz = (uv.getY(k) - 0.5) * band + cz;
+        uv.setXY(k, (lx + worldW / 2) / worldW * 2, (lz + worldW / 2) / worldW * 2);
+      }
+      g.translate(cx, cz, 0);
+      pieces.push(g);
+    }
+  }
+  // Outer ring beyond the city: keeps the valley-floor variation that the
+  // old full-world plane provided out to the mountains. Starts past the
+  // muted-annulus fade zone so dark macro blobs don't stamp a band there.
+  const ring = new THREE.RingGeometry(226, worldW * 0.72, 48, 1);
+  {
+    const uv = ring.attributes.uv;
+    const pos = ring.attributes.position;
+    for (let k = 0; k < uv.count; k++) {
+      uv.setXY(k, (pos.getX(k) + worldW / 2) / worldW * 2, (pos.getY(k) + worldW / 2) / worldW * 2);
+    }
+  }
+  pieces.push(ring);
+  const macroGeo = BufferGeometryUtils.mergeGeometries(pieces);
+  macroGeo.rotateX(-Math.PI / 2);
+  const macroGround = new THREE.Mesh(macroGeo, macroMat);
+  macroGround.position.y = 0.008;
+  macroGround.renderOrder = 1;
+  scene.add(macroGround);
+}
+const m4 = new THREE.Matrix4();
+
+// Out-of-town valley floor: a muted annulus + instanced dry scrub beyond the
+// city edge. The s14 edge shots showed the bare detail-textured ground
+// reading as one saturated orange plain against the mountains; the annulus
+// (same detail texture, gray-green valley tone, sits 1cm above the base
+// ground so it wins only out here) mutes it without touching in-city dirt.
+// Never reached by gameplay (bounds clamp at 198).
+{
+  // Dedicated outer-valley texture: muted tan-olive base with BIG soft
+  // blotches (the macro-overlay character that used to mute the plain — the
+  // macro ring piece had to move outward to kill the band it stamped, so the
+  // blotches are baked here instead), plus sparse grit. ~300m tiles.
+  const oc = document.createElement('canvas');
+  oc.width = oc.height = 1024;
+  const octx = oc.getContext('2d');
+  octx.fillStyle = '#6e6c56';
+  octx.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 130; i++) {
+    // strong contrast: fog washes the plain hard past ~70m, so baked
+    // variation must be punchy to survive (flat cream sheet read, s14 A/B)
+    const v = 84 + Math.random() * 70;
+    octx.fillStyle = `rgba(${v},${v - 6},${v - 32},${0.3 + Math.random() * 0.2})`;
+    octx.beginPath();
+    octx.ellipse(Math.random() * 1024, Math.random() * 1024, 60 + Math.random() * 180, 50 + Math.random() * 140, Math.random() * 3, 0, Math.PI * 2);
+    octx.fill();
+  }
+  for (let i = 0; i < 60; i++) {
+    // dry-grass olive sweeps
+    const g = 78 + Math.random() * 36;
+    octx.fillStyle = `rgba(${g + 18},${g + 6},${g - 32},${0.22 + Math.random() * 0.2})`;
+    octx.beginPath();
+    octx.ellipse(Math.random() * 1024, Math.random() * 1024, 40 + Math.random() * 120, 30 + Math.random() * 90, Math.random() * 3, 0, Math.PI * 2);
+    octx.fill();
+  }
+  for (let i = 0; i < 3000; i++) {
+    const v = 90 + Math.random() * 90;
+    octx.fillStyle = `rgba(${v},${v - 8},${v - 26},${0.1 + Math.random() * 0.18})`;
+    octx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
+  }
+  const outerTex = new THREE.CanvasTexture(oc);
+  outerTex.wrapS = outerTex.wrapT = THREE.RepeatWrapping;
+  outerTex.colorSpace = THREE.SRGBColorSpace;
+  outerTex.anisotropy = 4;
+  outerTex.repeat.set(3, 3);
+  // Soft inner edge: the annulus tone boundary used to cut across the view
+  // from the city-edge roads as a hard brown band (s14 A/B). Ramp alpha in
+  // over its first ~35m via a radial alphaMap on the planar ring UVs.
+  const fade = document.createElement('canvas');
+  fade.width = fade.height = 256;
+  {
+    const fx = fade.getContext('2d');
+    const g = fx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    // RingGeometry planar UVs: uv dist from centre = r/(2*outer) = r/1000
+    g.addColorStop(186 / 500, 'rgba(0,0,0,1)');   // transparent (black alpha)
+    g.addColorStop(224 / 500, 'rgba(255,255,255,1)'); // opaque
+    g.addColorStop(1, 'rgba(255,255,255,1)');
+    fx.fillStyle = g;
+    fx.fillRect(0, 0, 256, 256);
+  }
+  const fadeTex = new THREE.CanvasTexture(fade);
+  const outer = new THREE.Mesh(
+    new THREE.RingGeometry(186, 500, 64, 1),
+    new THREE.MeshLambertMaterial({ color: 0xffffff, map: outerTex, alphaMap: fadeTex, transparent: true, roughness: 1, depthWrite: false })
+  );
+  outer.rotation.x = -Math.PI / 2;
+  outer.position.y = 0.01;
+  outer.receiveShadow = false;
+  scene.add(outer);
+
+  const N = 520;
+  const scrubGeo = new THREE.IcosahedronGeometry(1, 0);
+  scrubGeo.scale(1, 0.32, 1);
+  const scrub = new THREE.InstancedMesh(scrubGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), N);
+  const TAU = Math.PI * 2;
+  const tones = [0x666a4c, 0x6e7350, 0x7a7454, 0x666555, 0x7a6e56, 0x5c6248];
+  const c = new THREE.Color();
+  for (let k = 0; k < N; k++) {
+    const r = 188 + Math.pow(Math.random(), 0.6) * 210;
+    const a = Math.random() * TAU;
+    const s = 0.7 + Math.random() * 3.0;
+    m4.compose(
+      new THREE.Vector3(Math.cos(a) * r, s * 0.1, Math.sin(a) * r),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * TAU, 0)),
+      new THREE.Vector3(s, s * (0.4 + Math.random() * 0.5), s)
+    );
+    scrub.setMatrixAt(k, m4);
+    c.setHex(tones[Math.floor(Math.random() * tones.length)]);
+    c.offsetHSL(0, -0.05, (Math.random() - 0.5) * 0.05);
+    scrub.setColorAt(k, c);
+  }
+  scrub.receiveShadow = false;
+  scene.add(scrub);
+}
 const city = buildCity(scene);
 const trafficLights = new TrafficLights(scene);
 const smoke = new SmokePool(scene);

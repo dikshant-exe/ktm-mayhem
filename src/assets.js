@@ -277,9 +277,15 @@ export const Assets = {
     return this.ready;
   },
 
-  // Random rigged character, ready to animate.
+  // Random rigged character, ready to animate. The hero's outfit
+  // (Male_LongSleeve — the green shirt + jeans GLB) is excluded so
+  // pedestrians never spawn as clones of the player (s14 evidence: two peds
+  // beside the player wore the exact same outfit and read as duplicates).
   cloneChar() {
-    const pick = this.chars[Math.floor(Math.random() * this.chars.length)];
+    const pool = this.chars.length > 1
+      ? this.chars.filter((c) => c.template.name !== 'Male_LongSleeve')
+      : this.chars;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
     const scene = deepClone(pick.template);
     const rig = new Rig(scene);
     rig.clips = pick.rig.clips;
