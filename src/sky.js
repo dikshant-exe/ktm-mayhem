@@ -143,7 +143,14 @@ float vnRing(float tu, float tv, float fu, float fv, float seed){
 // Ridged-multifractal profile: domain-warped, 5 octaves. Every layer/lattice
 // offset is seeded, so the four rings never repeat each other's shapes.
 float profile(float az){
-  float t = az / TAU + 0.06 * (ridged(az / TAU, 3.0, uSeed + 91.7) - 0.5);
+  // s18: two warp octaves instead of one gentle one. The old 0.06 single
+  // warp left every freq-5 fin at nearly the same width — from the city the
+  // ring still read as a curtain of identical shark fins. A freq-2 warp at
+  // 0.17 stretches whole half-ring arcs (fins spread into broad massifs)
+  // and compresses others (spikes cluster into real-looking ranges), while
+  // staying on the integer lattice so the cylinder still closes.
+  float t = az / TAU + 0.13 * (ridged(az / TAU, 3.0, uSeed + 91.7) - 0.5)
+                     + 0.17 * (ridged(az / TAU, 2.0, uSeed + 301.3) - 0.5);
   float acc = 0.0, amp = 0.42, freq = 5.0;
   for (int k = 0; k < 5; k++){
     float r = ridged(t, freq, uSeed + float(k) * 17.31);
