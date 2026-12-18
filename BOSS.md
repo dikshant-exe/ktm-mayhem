@@ -928,3 +928,48 @@ tris (baseline band). Dusk probe (s16sun_5/7): silhouettes hold, no drapery, alp
 - Carried forward: ring-0 face still carries soft vertical fold banding under the snow
       (much reduced — inherent to the 1D profile, next lever would be a real 2D heightfield
       mesh); the fin outline remains smooth-ish; real-device GPU profiling still pending.
+
+## Session 18 (Dec 2026) — shadows existed but lost; the respray pipeline was a no-op; roads got surface maps; ridge warp
+Fresh-eyes street sweep (tools/s18street.mjs: plaza/canyon/shopfront x day/dusk/night, 18 shots) found the
+carried-forward list was NOT the real defect list. Three root causes, each proven by probe:
+
+- [x] SHADOWS RENDERED BUT READ AS HAZE: sun intensity 1.87 vs hemi 3.57 at t=0.32 — ambient was 2x the
+      sun, so a shadow darkened only ~33%, then ACES compressed it further. The s12 "canyon floor navy"
+      fix had over-boosted hemi. Rebalance (s18lum.mjs pre/post survey): sun gain 1.85->2.55, hemi gain
+      3.3->2.5, normalBias 0.6->0.2 (0.6 pushed shadow samples 60cm off surfaces — detached, blurred;
+      found via a rigged first probe that tweaked AFTER the render, all diffs 0.00; lesson: uniform-only
+      tweaks, render after the change). Shadow A/B contribution mean 5.28->8.81; road floors held
+      (midday 144 vs 138, morning 117 vs 120); evening floors -18% (checked dusk shots, acceptable).
+      Pole/stupa/building shadows now visibly lie across the plaza and streets.
+- [x] THE KENNEY RESPRAY PIPELINE WAS A VISUAL NO-OP SINCE DAY ONE (the biggest find): cellColor and
+      _paintedCarTex sampled atlas bands with an inverted (15-cy) convention under flipY=false, and
+      paint was picked by tri-COUNT — but flat glass panes map to degenerate UV LINES (sedan pane:
+      u locked at 0.469, s18pantri.mjs), so the pane cells won "paint" and the real body swatch was
+      never resprayed. Every car has been driving around in its original Kenney catalogue color — the
+      saturated toy greens/yellows of the original complaint. Fix: cy = canvas band (flipY=false means
+      v=0 is canvas top), paint = UV-area dominant column, glass = pale neutral-cool cells
+      (sat<=0.4, lum>0.45, hue neutral/cool). Windshields + rear windows now render smoked glass;
+      bodies take the dusty palette. Verified in carview lineup (s18carC) and street shots.
+      - HARNESS LESSONS: (1) carview spawned its page under /tools/, where relative 'assets/...' GLTF
+        paths 404 — page must live at repo root; also Assets.init not Assets.load; unique port (a
+        zombie preview server from a crashed run held 4173 and served stale layout — pkill vite).
+      - Carried: thin white trim bands hug the glass (pale swatch rows between); one bumper has
+        RGB-noise quads (degenerate UVs sampling across swatches); driver heads still poke through
+        roofs in the carview top view (addDriver clamp).
+- [x] ROAD SURFACE — bump+roughness canvas (aggregate relief, polished/recessed wheel-track lanes,
+      one rotated clone for H roads so tracks stay aligned), utility-cut repair patches with tar seal
+      beads (first draw: TWO patches, one dead-centre on the dash — read as a rail trench every 12m;
+      now one per tile, off-centre, alpha 0.13-0.20), roughness 1.0 so the map drives it. Road now
+      reads as worn asphalt under the sun instead of flat dirt.
+- [x] RIDGE FIN CURTAIN, cheap lever first: the profile's single 0.06 warp left every freq-5 fin the
+      same width. Two-octave warp (freq-2 at 0.17, integer lattice) stretches arcs into massifs and
+      clusters spikes. 8-heading sweep + dusk probe: dominant spire + varied neighbours, no uniform
+      sawtooth hem. Dusk street also shows the long building shadows from the rebalance.
+- Gates: build passes; bughunt 40s clean x3; story 7/7, Rs 3350 x3; perf phone 8811-9442 calls /
+  12.7-12.8M tris (baseline band; the bigger counts are scene-state noise per the s15b pattern).
+- Carried forward (next session, in order): (1) REAL 2D HEIGHTFIELD MESH for ring 0/1 — the flank
+      drapery is intrinsic to 1D-profile shading; real normals from displaced geometry is the only
+      remaining cure (plan: annulus strip, heightfield h(az, r) periodic in az, CPU-baked normals,
+      reuse the snow/haze/flank terms driven by the real normal; keep far rings on the analytic
+      cylinder). (2) white trim bands beside vehicle glass; noise-quad bumper plates; driver heads
+      through roofs. (3) real-device GPU profiling still pending.
