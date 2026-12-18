@@ -615,6 +615,139 @@ function makeBrickPavingTexture() {
   return t;
 }
 
+// Worn pilgrim-path inlay for the temple square: pale polished stone slabs
+// in a ring where the kora circuit runs. Feet polish the path pale while
+// the brick apron stays red — the ring is what makes the plaza read as a
+// lived-in sanctuary instead of a tiled sports floor. Canvas is mapped 1:1
+// onto a RingGeometry (UVs span the ring's square bounds), so concentric
+// canvas circles land concentric on the ground.
+function makeKoraRingTexture(innerR, outerR) {
+  const SZ = 512, CX = SZ / 2;
+  const px = (r) => ((r - innerR) / (outerR - innerR)) * (SZ / 2);
+  const c = document.createElement('canvas');
+  c.width = c.height = SZ;
+  const ctx = c.getContext('2d');
+  // Rough-to-smooth stone: dusty grey-cream base — noticeably darker and
+  // warmer than the plinth terraces, so the path doesn't merge with the
+  // stupa base into one pale apron (fb1 verdict: the first pass read as a
+  // giant white pool deck).
+  ctx.fillStyle = '#a89a7e';
+  ctx.fillRect(0, 0, SZ, SZ);
+  // Brick edging courses at both rims (the path is framed, not pasted)
+  for (const [r0, r1] of [[innerR, innerR + 0.28], [outerR - 0.28, outerR]]) {
+    const steps = 90;
+    for (let k = 0; k < steps; k++) {
+      const a0 = (k / steps) * Math.PI * 2, a1 = ((k + 0.82) / steps) * Math.PI * 2;
+      const v = 120 + Math.random() * 45;
+      ctx.fillStyle = `rgb(${v + 26},${v - 8},${v - 30})`;
+      ctx.beginPath();
+      ctx.arc(CX, CX, px(r1), a0, a1);
+      ctx.arc(CX, CX, px(r0), a1, a0, true);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  // Slab courses: concentric joints every ~0.55m plus radial joints every
+  // ~12°, offset per course (real kora paving is fan-set)
+  const courses = Math.max(3, Math.round((outerR - innerR) / 0.55));
+  for (let k = 0; k <= courses; k++) {
+    const rpx = (k / courses) * (SZ / 2);
+    ctx.strokeStyle = 'rgba(80,68,50,0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(CX, CX, rpx, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  const radialJoints = 30;
+  for (let k = 0; k < radialJoints; k++) {
+    const a = (k / radialJoints) * Math.PI * 2 + Math.sin(k * 13.7) * 0.06;
+    ctx.strokeStyle = 'rgba(80,68,50,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(CX + Math.cos(a) * px(innerR), CX + Math.sin(a) * px(innerR));
+    ctx.lineTo(CX + Math.cos(a) * (SZ / 2), CX + Math.sin(a) * (SZ / 2));
+    ctx.stroke();
+  }
+  // Per-slab tint scatter: warm grey fan sectors over the base
+  for (let k = 0; k < radialJoints; k++) {
+    const a0 = (k / radialJoints) * Math.PI * 2;
+    for (let j = 0; j < courses; j++) {
+      if (Math.random() < 0.4) continue;
+      const v = 148 + Math.random() * 42;
+      ctx.fillStyle = `rgba(${v},${v - 12},${v - 34},${0.12 + Math.random() * 0.18})`;
+      ctx.beginPath();
+      ctx.arc(CX, CX, ((j + 1) / courses) * (SZ / 2) - 1, a0 + 0.02, a0 + Math.PI * 2 / radialJoints - 0.02);
+      ctx.arc(CX, CX, (j / courses) * (SZ / 2) + 1, a0 + Math.PI * 2 / radialJoints - 0.02, a0 + 0.02, true);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  // Butter-lamp soot + foot polish: dark smudges near the inner edge,
+  // pale sheen mid-ring
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const rr = px(innerR) + Math.random() * 22;
+    const x = CX + Math.cos(a) * rr, y = CX + Math.sin(a) * rr;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 9 + Math.random() * 12);
+    g.addColorStop(0, `rgba(70,58,44,${0.1 + Math.random() * 0.14})`);
+    g.addColorStop(1, 'rgba(70,58,44,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 24, y - 24, 48, 48);
+  }
+  for (let i = 0; i < 700; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const rr = px(innerR + 0.3) + Math.random() * ((outerR - innerR - 0.6) / (outerR - innerR)) * (SZ / 2);
+    const v = 210 + Math.random() * 30;
+    ctx.fillStyle = `rgba(${v},${v - 8},${v - 26},${Math.random() * 0.1})`;
+    ctx.fillRect(CX + Math.cos(a) * rr, CX + Math.sin(a) * rr, 1.5, 1.5);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+// Soft wear-mottling overlay for the plaza: mostly-transparent large blotches
+// (pale worn patches, dark corner grime) that sit ON TOP of the tiled brick
+// slab. The slab's 3.6m brick repeat reads as wallpaper across 42m of open
+// square; these low-frequency stains give every metre a different value
+// without any per-quadrant texture seams.
+function makePlazaWearTexture() {
+  const SZ = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = SZ;
+  const ctx = c.getContext('2d');
+  const blotch = (x, y, r, rgb, a) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${rgb},${a})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  // Pale polished zones (feet) — stronger toward the centre where the stupa is
+  for (let i = 0; i < 30; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const rr = Math.random() * SZ * 0.32;
+    blotch(SZ / 2 + Math.cos(a) * rr, SZ / 2 + Math.sin(a) * rr,
+      30 + Math.random() * 60, '208,196,168', 0.1 + Math.random() * 0.14);
+  }
+  // Dark grime in the corners and mid-apron stains
+  for (const [fx, fy] of [[0.12, 0.12], [0.88, 0.12], [0.12, 0.88], [0.88, 0.88]]) {
+    for (let i = 0; i < 5; i++) {
+      blotch(fx * SZ + (Math.random() - 0.5) * 60, fy * SZ + (Math.random() - 0.5) * 60,
+        40 + Math.random() * 60, '58,48,38', 0.1 + Math.random() * 0.12);
+    }
+  }
+  for (let i = 0; i < 14; i++) {
+    blotch(Math.random() * SZ, Math.random() * SZ, 14 + Math.random() * 30,
+      '62,50,38', 0.06 + Math.random() * 0.1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 // Whitewashed plaster for the stupa dome: soft mottling + faint vertical
 // rain streaks so it reads as rendered masonry, not plastic.
 function makePlasterTexture() {
@@ -2127,6 +2260,38 @@ export function buildCity(scene) {
     plazaPave.position.set(plaza, 0.02, plaza);
     plazaPave.receiveShadow = true;
     cityGroup.add(plazaPave);
+
+    // Worn kora path: grey-cream polished-stone ring where the pilgrim
+    // circuit runs (10.4..13.4m — same band the kora peds hold in peds.js).
+    // Narrow enough that the red brick apron keeps the square's character.
+    const K_IN = 10.4, K_OUT = 13.4;
+    const ringGeo = new THREE.RingGeometry(K_IN, K_OUT, 72, 2);
+    // RingGeometry UVs span the square [0,1]^2 — concentric canvas rings
+    // land concentric on the ground with no further mapping work.
+    const ringTex = makeKoraRingTexture(K_IN, K_OUT);
+    const koraRing = new THREE.Mesh(
+      ringGeo,
+      new THREE.MeshStandardMaterial({ color: 0xffffff, map: ringTex, roughness: 0.9 })
+    );
+    koraRing.rotation.x = -Math.PI / 2;
+    koraRing.position.set(plaza, 0.076, plaza); // just above the slab top (0.07)
+    koraRing.receiveShadow = true;
+    cityGroup.add(koraRing);
+
+    // Low-frequency wear mottling over the whole square — kills the brick
+    // wallpaper read across the 42m apron (see makePlazaWearTexture).
+    const wearTex = makePlazaWearTexture();
+    const wear = new THREE.Mesh(
+      new THREE.PlaneGeometry(inner, inner),
+      new THREE.MeshStandardMaterial({
+        map: wearTex, transparent: true, roughness: 1,
+        depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
+      })
+    );
+    wear.rotation.x = -Math.PI / 2;
+    wear.position.set(plaza, 0.078, plaza);
+    wear.receiveShadow = true;
+    cityGroup.add(wear);
   }
 
   // --- Plaza lamps: the temple square had no lights at night (street lamps

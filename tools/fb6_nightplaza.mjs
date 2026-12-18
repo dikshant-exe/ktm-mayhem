@@ -1,0 +1,20 @@
+// Night plaza: butter lamps + kora ring under lamp light.
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+mkdirSync('shots', { recursive: true });
+const server = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => setTimeout(r, 2500));
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+await page.goto('http://localhost:4173/?time=0.93', { waitUntil: 'load' });
+await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+await page.evaluate(() => document.querySelector('#startBtn')?.click());
+await page.waitForTimeout(300);
+await page.evaluate(() => { window.__game.player.placeAt({ x: 23, y: 0, z: 36 }, Math.PI); });
+await page.waitForTimeout(2200);
+await page.screenshot({ path: 'shots/fb6_nightplaza.png' });
+console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
+await browser.close(); server.kill(); process.exit(0);

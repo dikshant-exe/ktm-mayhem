@@ -678,3 +678,26 @@ Thamel day/night, facade close, plaza) with harsh judgment. Verdicts:
   curtains (fb1_stupa_side); banner text can crop mid-word.
 - Gates: build passes; bughunt 40s clean (bad:[], no errors); story 7/7,
   Rs 3350, no errors.
+
+## Session 14b — the hero plaza got its kora
+fb1 verdict: the temple square was an empty brick apron with people drifting
+aimlessly, and the brick repeat read as wallpaper across 42m.
+- [x] KORA PILGRIMS (peds.js): a pilgrim class that holds a clockwise
+      circuit at radius 10.4-13.4 around the stupa (each at their own pace),
+      radius-relax back onto the ring after scares, resync their circuit
+      angle after a flee so they never snap-teleport. 60% of plaza peds are
+      now pilgrims; the rest still meander. Tangent heading h = -a (checked
+      the parametrisation, not guessed).
+- [x] WORN KORA PATH (city.js): polished grey-cream stone ring inlay,
+      fan-set slab courses, brick edging at both rims, soot near the inner
+      edge. First pass was TOO pale and wide — read as a giant white pool
+      deck merging with the plinth (judged, redone: narrower 10.4-13.4,
+      base #a89a7e, brick rims).
+- [x] WEAR MOTTling overlay: mostly-transparent low-frequency pale worn
+      zones + dark corner grime over the whole square (polygonOffset,
+      no depth write) — kills the 3.6m brick wallpaper repeat without any
+      quadrant seams. Night re-judged: butter lamps + lamp-lit ring read
+      right, dome glow warm not radioactive.
+- Gates: build passes; bughunt 40s clean; story 7/7, Rs 3350, no errors.
+- Carried forward: stupa dome egg-read from plaza distance; road marking
+  angles + mustard macro-overlay patch; mountains as pale paper curtains.

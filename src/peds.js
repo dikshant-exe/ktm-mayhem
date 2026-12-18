@@ -15,7 +15,7 @@ class Ped {
   // `core` peds haunt the central Thamel streets; others roam anywhere.
   // `plaza` peds wander the temple square instead of the sidewalks — the
   // hero space used to read dead because nobody ever set foot on it.
-  constructor(scene, obstacles, core = false, plaza = false) {
+  constructor(scene, obstacles, core = false, plaza = false, kora = false) {
     const { scene: model, rig } = Assets.cloneChar();
     this.model = model;
     this.rig = rig;
@@ -24,6 +24,12 @@ class Ped {
     this.obstacles = obstacles;
     this.core = core;
     this.plaza = plaza;
+    this.kora = kora;
+    // Pilgrims hold their own circuit radius between the plinth (~8m) and
+    // the square's mid apron; each walks the whole day at their own pace.
+    this.koraR = 10.5 + Math.random() * 3.2;
+    this.koraA = Math.random() * Math.PI * 2;
+    this.koraSp = (0.55 + Math.random() * 0.6) / this.koraR; // rad/s
 
     // Spawn on a random sidewalk, walking along its road
     this._newRoute(true);
@@ -38,6 +44,16 @@ class Ped {
   }
 
   _newRoute(randomPos = false) {
+    if (this.kora) {
+      this.pos = new THREE.Vector3(
+        PLAZA + Math.cos(this.koraA) * this.koraR, 0,
+        PLAZA + Math.sin(this.koraA) * this.koraR);
+      // a increasing walks CLOCKWISE from above (a=0 -> +x, a=90° -> +z);
+      // tangent velocity is (-sin a, cos a) and heading h must satisfy
+      // (sin h, cos h) = (-sin a, cos a) -> h = -a.
+      this.heading = -this.koraA;
+      return;
+    }
     if (this.plaza) {
       const a = Math.random() * Math.PI * 2;
       const r = Math.random() * PLAZA_R * 0.8;
@@ -86,6 +102,30 @@ class Ped {
       // Face away from threat
       this.model.rotation.y = Math.atan2(vx, vz);
       this.rig.play('Run');
+    } else if (this.kora) {
+      // Pilgrim circuit: hold radius, drift along the ring, gently relax
+      // back onto the worn path when nudged off it by collisions.
+      const px0 = this.pos.x - PLAZA, pz0 = this.pos.z - PLAZA;
+      const r0 = Math.hypot(px0, pz0) || 0.001;
+      // After a flee (or a collision shove) resync the circuit angle to
+      // where the ped actually stands — otherwise they snap-teleport back.
+      const a0 = Math.atan2(pz0, px0);
+      let d = a0 - this.koraA;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      if (Math.abs(d) > 0.5 || Math.abs(r0 - this.koraR) > 1.5) this.koraA = a0;
+      this.koraA += this.koraSp * dt;
+      const px = this.pos.x - PLAZA, pz = this.pos.z - PLAZA;
+      const r = Math.hypot(px, pz) || 0.001;
+      const err = this.koraR - r;
+      // relax radius toward the ring at ~0.5 m/s of correction
+      const nr = r + THREE.MathUtils.clamp(err, -0.5 * dt, 0.5 * dt);
+      const cs = Math.cos(this.koraA), sn = Math.sin(this.koraA);
+      this.pos.x = PLAZA + cs * nr;
+      this.pos.z = PLAZA + sn * nr;
+      this.heading = -this.koraA;
+      this.model.rotation.y = this.heading;
+      this.rig.play('Walk', { speed: THREE.MathUtils.clamp(this.koraSp * this.koraR / 1.4, 0.5, 1.1) });
+      vx = vz = 0; // position driven directly above
     } else if (this.pause > 0 && !this.plaza) {
       // Window-shopping pause — stand still, look around
       this.pause -= dt;
@@ -194,10 +234,16 @@ export class Peds {
     this.peds = [];
     this.dogs = [];
     this.obstacles = obstacles;
-    // ~a fifth of the crowd strolls the temple square instead of sidewalks
+    // ~a fifth of the crowd strolls the temple square instead of sidewalks;
+    // most of those are KORA PILGRIMS — an orderly clockwise circuit around
+    // the stupa (fb1 evidence: the hero square read as an empty brick apron
+    // with people drifting aimlessly; a real kora is a flowing circle).
     const plazaCount = Math.max(4, Math.round(count * 0.18));
+    const koraCount = Math.max(3, Math.round(plazaCount * 0.6));
     for (let i = 0; i < count; i++) {
-      this.peds.push(new Ped(scene, obstacles, i % 3 !== 2, i < plazaCount));
+      const plaza = i < plazaCount;
+      const kora = plaza && i < koraCount;
+      this.peds.push(new Ped(scene, obstacles, i % 3 !== 2, plaza, kora));
     }
     for (let i = 0; i < dogs; i++) this.dogs.push(new Dog(scene));
     this.onPedBump = null; // () => void
