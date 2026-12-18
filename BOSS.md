@@ -801,3 +801,56 @@ pre-dawn). Two findings:
 - Carried forward: near-left massif surface reads slightly as crumpled
   grey felt under haze (minor); distant signboards mip to flat slabs past
   ~40m; dome weathering contrast up close.
+
+## Session 16 (Dec 2026) — dusk rebuilt (it read as night) + dome weathering
+Fresh evidence batch (tools/s16evidence.mjs, frozen-frame camera). Two real
+defects found and fixed, each verified in Playwright shots:
+- [x] DUSK READ AS NIGHT (s16dusk_0.72: stars out, near-black sky, no colour,
+      43 game-minutes before sunset). THREE stacked curve bugs:
+      (1) the sky blend used `daylight` (=sunHeight*1.6+0.25) linearly — at
+      sunHeight 0.18 the sky was already 45% night navy. Now a separate
+      skyDaylight = smoothstep(sunHeight, -0.10, 0.16) holds the sky bright
+      until the sun is nearly on the horizon (daynight.js).
+      (2) the sunset warm band was multiplied by `daylight`, which collapses
+      in exactly the low-sun window the band exists for — max ~0.17 opacity,
+      invisible. Now keyed to skyDaylight (never orange at night).
+      (3) the uniform SKY_SUNSET dome wash read as one flat MAUVE. Cut to a
+      modest 0.3 lerp and added a DIRECTIONAL sunset burn in DOME_FRAG
+      (uSunsetK): hot amber hugging the horizon around the sun azimuth,
+      pale rose opposite — real dusk is a gradient around the horizon.
+      Verified: 0.72 away-from-sun = blue evening; sun-side headings
+      (tools/s16sunside.mjs) show the sun disc low with a warm horizon burn
+      and rose-lit clouds. Dawn (0.30) and 0.68 re-shot, no regression.
+- [x] RIDGE ALPENGLOW never engaged through the whole early-evening arc:
+      glowK = 1-|y|*4.5 shut off at sunHeight 0.22, so 0.2-0.35-up suns got
+      the uniform dark-curtain treatment. Widened to *2.0. Stars: linear
+      nightFactor*0.9 gave 0.41 opacity in late golden hour — squared.
+- [x] DOME WEATHERING (the "plastic pool toy" up close — worst street-level
+      finding): the 512px plaster texture tiled at ~54px/m with weathering
+      alphas 0.04-0.16 — from 7m the dome was one smooth cream gradient.
+      makeDomeMaps(): 1024px, V-repeat 1 (directional weathering must not
+      tile mid-dome; the old 1.5 V-repeat smeared the splash band mid-belly),
+      ~110px/m. The strong cue: PLASTER WORN THROUGH TO BRICK — ragged
+      noise-modulated patches with hard edges, crevice shadow stroke,
+      mortar courses, plaster chips clinging inside. First A/B lesson: soft
+      radial-gradient blob edges read as AIRBRUSHED BROWN BLOTS with lines
+      drawn over them — redone with hard ragged outlines + chips.
+      Plus clustered runoff streams (even full-height streaks read as
+      parachute seams), hairline cracks, repaint blotches, and a grayscale
+      detail canvas driving roughnessMap + bumpMap. Verified close (west),
+      3/4 south and north: reads as moulded, weathered masonry now.
+- VERDICTS, not bugs: the red/green "sticker" squares on the dome face are
+  prayer flags on a garland string viewed face-on (raycast: 64x48 canvas
+  quads, #b93a3a) with power wires crossing in front — inherent to the
+  angle, left alone. Camera-engulf traps hit twice more (parked van at
+  x=3, block-interior pose at z=-23): road centres on x/z multiples of 46
+  only, as logged.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors); story
+  end-to-end 7/7, Rs 3350, no errors; perf phone 8778 calls / 12.32M tris
+  (baseline band — two higher reads 9.5-9.7k were scene-state noise, the
+  s15b pattern again).
+- Carried forward: dusk ridge silhouette still smooth repeating folds
+  (drapery) in some headings — shader shape, not lighting; brick patch
+  interiors could take per-brick tone variation (mild); distant signboards
+  mip to flat slabs past ~40m; near-left massif grey-felt note; real-device
+  GPU profiling still pending.
