@@ -2198,8 +2198,37 @@ export function buildCity(scene) {
       const px = cx + Math.cos(a) * WR, pz = cz + Math.sin(a) * WR;
       staticAdd(sillWood, new THREE.BoxGeometry(0.1 * S, 0.55 * S, 0.1 * S), px, terraceTop + 0.58 * S, pz);
     }
-    // Whitewashed hemisphere dome
-    staticAdd(whitewash, new THREE.SphereGeometry(4.3 * S, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2), cx, 1.95 * S, cz);
+    // Whitewashed dome — s15 verdict: the old perfect hemisphere read as a
+    // smooth igloo/mushroom from plaza distance. Real stupa domes are SQUAT
+    // (wider than their dome height) with a flared lotus base and a shoulder
+    // that leans in under the cornice. Lathe profile, base -> top:
+    const domePts = [];
+    // Lotus-base flare: kicks out proud of the dome belly, then tucks back in
+    domePts.push(new THREE.Vector2(4.28 * S, 1.90 * S));
+    domePts.push(new THREE.Vector2(4.60 * S, 1.96 * S));
+    domePts.push(new THREE.Vector2(4.66 * S, 2.14 * S));
+    domePts.push(new THREE.Vector2(4.48 * S, 2.30 * S));
+    // Dome belly: fuller than a hemisphere (cos^0.8 stays bulbous low), then
+    // an ogee taper into the shoulder. Ends at the cornice underside (y 5.95,
+    // r 2.42) so the stone cornice above caps it flush.
+    const N_DOME_STEPS = 16;
+    for (let i = 0; i <= N_DOME_STEPS; i++) {
+      const t = i / N_DOME_STEPS;
+      const ang = t * Math.PI / 2;
+      domePts.push(new THREE.Vector2(
+        (2.42 + 2.0 * Math.pow(Math.cos(ang), 0.8)) * S,
+        (2.30 + 3.65 * Math.sin(ang)) * S
+      ));
+    }
+    // Shoulder: slight inward lean to meet the cornice
+    domePts.push(new THREE.Vector2(2.34 * S, 6.10 * S));
+    staticAdd(whitewash, new THREE.LatheGeometry(domePts, 44), cx, 0, cz);
+    // Mid-dome string course: a stone molding ring that breaks the smooth
+    // silhouette halfway up — the single strongest anti-egg cue at distance.
+    // Radius tracks the belly surface at y≈4.1 so it sits just proud.
+    const scGeo = new THREE.TorusGeometry(4.24 * S, 0.09 * S, 6, 40);
+    scGeo.rotateX(Math.PI / 2);
+    staticAdd(stone, scGeo, cx, 4.1 * S, cz);
     // Stone cornice where dome meets the harmika
     staticAdd(stone, new THREE.CylinderGeometry(2.35 * S, 2.7 * S, 0.3 * S, 20), cx, 6.1 * S, cz);
     // Harmika: the gold cube with the painted eyes on each side face —

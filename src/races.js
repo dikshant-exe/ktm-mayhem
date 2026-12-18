@@ -31,33 +31,42 @@ function cpBeamAlpha() {
 let bannerTexCache = null;
 function raceBannerTexture() {
   if (bannerTexCache) return bannerTexCache;
+  const TEXT = 'KTM MAYHEM  •  GAIRI ID JATRA';
+  // s15 verdict: "GAIRI ID JATRA" cropped at the right pole — the text was
+  // measured at ~560px on a fixed 512px canvas. Size the canvas to the
+  // MEASURED text plus pole-side margins so a crop is impossible. (Setting
+  // canvas.width resets the 2d state, so the font is set before measuring
+  // on a throwaway context and re-set after the resize.)
   const c = document.createElement('canvas');
-  c.width = 512; c.height = 64;
+  const measure = c.getContext('2d');
+  measure.font = 'bold 30px sans-serif';
+  c.width = Math.ceil(measure.measureText(TEXT).width) + 72;
+  c.height = 64;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#7a2430';
-  ctx.fillRect(0, 0, 512, 64);
+  ctx.fillRect(0, 0, c.width, 64);
   // subtle vertical cloth streaks
   for (let i = 0; i < 60; i++) {
     ctx.fillStyle = `rgba(${Math.random() < 0.5 ? '255,235,200' : '30,10,14'},${0.03 + Math.random() * 0.05})`;
-    ctx.fillRect(Math.random() * 512, 0, 1 + Math.random() * 2, 64);
+    ctx.fillRect(Math.random() * c.width, 0, 1 + Math.random() * 2, 64);
   }
   // top/bottom rope trim
   ctx.fillStyle = '#d9a13c';
-  ctx.fillRect(0, 2, 512, 4);
-  ctx.fillRect(0, 58, 512, 4);
+  ctx.fillRect(0, 2, c.width, 4);
+  ctx.fillRect(0, 58, c.width, 4);
   // dusty fade toward the poles (ends nearest the posts)
-  const fade = ctx.createLinearGradient(0, 0, 512, 0);
+  const fade = ctx.createLinearGradient(0, 0, c.width, 0);
   fade.addColorStop(0, 'rgba(190,180,150,0.30)');
   fade.addColorStop(0.25, 'rgba(190,180,150,0)');
   fade.addColorStop(0.75, 'rgba(190,180,150,0)');
   fade.addColorStop(1, 'rgba(190,180,150,0.30)');
   ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, 512, 64);
+  ctx.fillRect(0, 0, c.width, 64);
   ctx.font = 'bold 30px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#f4d27a';
-  ctx.fillText('KTM MAYHEM  •  GAIRI ID JATRA', 256, 33);
+  ctx.fillText(TEXT, c.width / 2, 33);
   bannerTexCache = new THREE.CanvasTexture(c);
   bannerTexCache.colorSpace = THREE.SRGBColorSpace;
   return bannerTexCache;
