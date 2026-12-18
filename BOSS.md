@@ -777,3 +777,27 @@ the frozen-frame custom camera (tools/s15verify.mjs) for exact framing.
   the sky in some day headings (s15_banner back shot, west poses); distant
   signboards mip to flat coloured slabs past ~40m; dome surface could take
   stronger weathering contrast up close.
+
+## Session 15b — the noon ring's charcoal-cutout verdict + a harness trap
+Eight-heading frozen-frame sweep (tools/s15m.mjs, pose (23,9,44), noon +
+pre-dawn). Two findings:
+- [x] NOON RIDGE READ AS A TORN CHARCOAL CUTOUT (every heading, worse than
+      the old pale-curtain verdict): static slate albedo (uRock*0.58 foot
+      band ≈ #2b302c) x flank shading to 0.44 x gully/patch/strata
+      multipliers, with the dayClear haze thin at 55%, stacked to DARKER
+      than the noon sky. Fix: screen-space lift in RIDGE_FRAG, gated to
+      dayClear (dawn/dusk alpenglow and night untouched), concentrated in
+      shaded faces — lift = dayClear*(0.16 + 0.34*(1-face)). Noon A/B via
+      the sweep: charcoal -> hazy blue-grey massifs in all 8 headings;
+      snow sparkle survives; dawn silhouettes unchanged.
+- HARNESS TRAP: the first sweep ran from (23,9,23) — INSIDE the plaza
+  stupa's gold spire — and a full-width mustard band across every frame
+  raycasted to #d4a017 at 0.5m (the spire cones around the camera). The
+  elevated-pose rule: raycast a band artifact BEFORE theorising; check the
+  pose against landmark bounding cylinders (stupa obstacle hw 7*1.3).
+- Gates: build passes; bughunt 40s clean; story 7/7, Rs 3350, no errors;
+  perf phone 8724 calls / 12.65M (first read of 9669 was scene-state noise
+  — two more runs landed 8.7k/9.3k, baseline band).
+- Carried forward: near-left massif surface reads slightly as crumpled
+  grey felt under haze (minor); distant signboards mip to flat slabs past
+  ~40m; dome weathering contrast up close.
