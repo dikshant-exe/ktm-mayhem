@@ -748,63 +748,173 @@ function makePlazaWearTexture() {
   return t;
 }
 
-// Whitewashed plaster for the stupa dome: soft mottling + faint vertical
-// rain streaks so it reads as rendered masonry, not plastic.
-function makePlasterTexture() {
+// Whitewashed plaster for the stupa dome. s16 verdict: the old 512px texture
+// tiled at ~54px/m with weathering alphas of 0.04-0.16 — from 7m away the
+// dome read as one smooth cream gradient, a plastic pool toy. This pass:
+// 1024px (dome circumference ~28m, repeat 3 -> ~110px/m), V-repeat 1 so the
+// directional weathering never tiles mid-dome, and the strongest real-world
+// cue — plaster worn through to the brick beneath (every old Kathmandu
+// stupa shows it), plus hairline cracks and proper streak contrast.
+// Returns { map, rough, bump }; rough/bump share one grayscale detail canvas.
+function makeDomeMaps() {
   const c = document.createElement('canvas');
-  c.width = 512; c.height = 512;
+  c.width = 1024; c.height = 1024;
   const ctx = c.getContext('2d');
   // Base sits well below white so the dome keeps colour under a strong sun —
   // whitewash weathers to cream/ochre with soot streaks, not pure white.
   ctx.fillStyle = '#d9cdb4';
-  ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 70; i++) {
-    const v = 165 + Math.random() * 55;
-    const x = Math.random() * 512, y = Math.random() * 512, r = 25 + Math.random() * 80;
+  ctx.fillRect(0, 0, 1024, 1024);
+  // Large soft mottling: older washes discolour to ochre/grey patches
+  for (let i = 0; i < 95; i++) {
+    const v = 150 + Math.random() * 70;
+    const x = Math.random() * 1024, y = Math.random() * 1024, r = 45 + Math.random() * 160;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(${v},${v - 8},${v - 26},${0.14 + Math.random() * 0.16})`);
-    g.addColorStop(1, `rgba(${v},${v - 8},${v - 26},0)`);
+    g.addColorStop(0, `rgba(${v},${v - 10},${v - 30},${0.10 + Math.random() * 0.22})`);
+    g.addColorStop(1, `rgba(${v},${v - 10},${v - 30},0)`);
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  // Rain streaks: dark soot washes running down from the cornice (sphere
-  // UVs: canvas y = down the dome, canvas x = around it — so these vertical
-  // canvas lines wrap correctly as vertical runoff channels). Widths,
-  // starts and lengths are heavily varied and most are faint — evenly
-  // spaced similar stripes made the dome read as a pumpkin.
-  for (let i = 0; i < 46; i++) {
-    const w = 1 + Math.random() * Math.random() * 14;
-    const long = Math.random() < 0.35;
-    ctx.fillStyle = `rgba(118,106,86,${0.04 + Math.random() * 0.09})`;
-    ctx.fillRect(Math.random() * 512, Math.random() * 230, w, long ? 260 + Math.random() * 240 : 50 + Math.random() * 150);
+  // BRICK SHOW-THROUGH: irregular ragged patches where the plaster has
+  // crumbled off. Clustered low (splash zone kicks plaster off) with a few
+  // stray ones higher. s16 A/B: soft radial-gradient edges read as AIRBRUSHED
+  // BROWN BLOTS — real worn-through plaster has a HARD ragged edge, a thin
+  // dark crevice where the render thickness catches light, and a few plaster
+  // chips still clinging inside the patch.
+  const brickPatch = (x, y, r) => {
+    // irregular outline: radius modulated by layered noise
+    const edge = [];
+    const n1 = Math.random() * 10, n2 = Math.random() * 10;
+    for (let a = 0; a < 24; a++) {
+      const t = (a / 24) * Math.PI * 2;
+      const wob = 0.72
+        + 0.22 * Math.sin(t * 3 + n1) + 0.10 * Math.sin(t * 5 + n2)
+        + 0.12 * (Math.random() - 0.5);
+      edge.push([x + Math.cos(t) * r * wob, y + Math.sin(t) * r * wob * 0.72]);
+    }
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(edge[0][0], edge[0][1]);
+      for (let i = 1; i < edge.length; i++) ctx.lineTo(edge[i][0], edge[i][1]);
+      ctx.closePath();
+    };
+    // crevice shadow just outside the patch edge first (plaster thickness)
+    path();
+    ctx.strokeStyle = 'rgba(88,74,56,0.45)';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+    // hard brick fill
+    path();
+    ctx.fillStyle = '#8f5a44';
+    ctx.fill();
+    // brick tone variation + mortar courses, clipped to the outline
+    ctx.save();
+    path(); ctx.clip();
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = `rgba(${120 + Math.random() * 40 | 0},${70 + Math.random() * 25 | 0},50,0.25)`;
+      ctx.fillRect(x - r * 1.4 + Math.random() * r * 2, y - r + Math.random() * r * 2, r * (0.5 + Math.random()), r * (0.3 + Math.random() * 0.5));
+    }
+    const courseH = 8 + Math.random() * 4;
+    ctx.strokeStyle = 'rgba(92,56,42,0.55)';
+    ctx.lineWidth = 2;
+    for (let yy = y - r; yy < y + r; yy += courseH) {
+      ctx.beginPath(); ctx.moveTo(x - r * 1.5, yy); ctx.lineTo(x + r * 1.5, yy); ctx.stroke();
+      ctx.strokeStyle = 'rgba(92,56,42,0.35)';
+      const off = ((yy / courseH) | 0) % 2 ? courseH : 0;
+      for (let xx = x - r * 1.5 + off; xx < x + r * 1.5; xx += courseH * 2.2) {
+        ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx, yy + courseH); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(92,56,42,0.55)';
+    }
+    ctx.restore();
+    // plaster chips still clinging inside the patch
+    for (let k = 0; k < 7; k++) {
+      const e = edge[(Math.random() * edge.length) | 0];
+      const cw = 3 + Math.random() * 9;
+      ctx.fillStyle = `rgba(214,204,180,${0.75 + Math.random() * 0.2})`;
+      ctx.beginPath();
+      ctx.ellipse(e[0] + (Math.random() - 0.5) * 6, e[1] + (Math.random() - 0.5) * 6, cw, cw * (0.4 + Math.random() * 0.5), Math.random() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  for (let i = 0; i < 7; i++) brickPatch(Math.random() * 1024, 700 + Math.random() * 300, 34 + Math.random() * 60);
+  for (let i = 0; i < 3; i++) brickPatch(Math.random() * 1024, 260 + Math.random() * 330, 22 + Math.random() * 34);
+  // Rain streaks: dark soot washes running down from the cornice (canvas
+  // top = dome top). Runoff CONCENTRATES: a dozen stream centres, streaks
+  // hugging them, most short — the previous even scatter of full-height
+  // streaks read as pleated fabric / parachute seams at close range.
+  const streams = Array.from({ length: 12 }, () => Math.random() * 1024);
+  for (let i = 0; i < 78; i++) {
+    const cx = streams[(Math.random() * streams.length) | 0] + (Math.random() - 0.5) * 34;
+    const w = 1.5 + Math.random() * Math.random() * 20;
+    const long = Math.random() < 0.22;
+    ctx.fillStyle = `rgba(112,100,80,${0.05 + Math.random() * 0.13})`;
+    const sy = Math.random() * 280;
+    ctx.fillRect(cx, sy, w, long ? 320 + Math.random() * 320 : 70 + Math.random() * 220);
+  }
+  // Hairline cracks: thin dark polylines meandering down the render
+  ctx.strokeStyle = 'rgba(90,80,64,0.4)';
+  for (let i = 0; i < 9; i++) {
+    let x = Math.random() * 1024, y = 60 + Math.random() * 200;
+    ctx.lineWidth = 0.8 + Math.random();
+    ctx.beginPath(); ctx.moveTo(x, y);
+    const segs = 6 + (Math.random() * 8 | 0);
+    for (let k = 0; k < segs; k++) { x += (Math.random() - 0.5) * 26; y += 30 + Math.random() * 60; ctx.lineTo(x, y); }
+    ctx.stroke();
   }
   // Bottom grime: the splash zone above the plinth collects dust and moss
-  // — the bottom of the canvas maps to the dome's equator
+  // (canvas bottom = dome base)
   {
-    const g = ctx.createLinearGradient(0, 380, 0, 512);
+    const g = ctx.createLinearGradient(0, 760, 0, 1024);
     g.addColorStop(0, 'rgba(104,94,72,0)');
-    g.addColorStop(1, 'rgba(84,76,58,0.32)');
+    g.addColorStop(1, 'rgba(80,72,54,0.42)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 380, 512, 132);
+    ctx.fillRect(0, 760, 1024, 264);
   }
   // Patchy repaint: brighter freshly-whitewashed blotches over older grime
-  for (let i = 0; i < 26; i++) {
-    const x = Math.random() * 512, y = Math.random() * 512, r = 30 + Math.random() * 70;
+  for (let i = 0; i < 34; i++) {
+    const x = Math.random() * 1024, y = Math.random() * 1024, r = 50 + Math.random() * 130;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(228,220,198,${0.12 + Math.random() * 0.14})`);
+    g.addColorStop(0, `rgba(228,220,198,${0.14 + Math.random() * 0.18})`);
     g.addColorStop(1, 'rgba(228,220,198,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  for (let i = 0; i < 2600; i++) {
-    ctx.fillStyle = `rgba(110,100,82,${Math.random() * 0.13})`;
-    ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1.6);
+  for (let i = 0; i < 5200; i++) {
+    ctx.fillStyle = `rgba(110,100,82,${Math.random() * 0.16})`;
+    ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 1.8, 1.8);
   }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
+  const map = new THREE.CanvasTexture(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+
+  // Grayscale detail canvas for roughness + bump: weathered zones rough and
+  // bumpy, repaints smooth. Roughness inverts it (bright = rough).
+  const d = document.createElement('canvas');
+  d.width = 512; d.height = 512;
+  const dctx = d.getContext('2d');
+  dctx.fillStyle = '#8a8a8a';
+  dctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 160; i++) {
+    const v = 90 + Math.random() * 120;
+    const x = Math.random() * 512, y = Math.random() * 512, r = 12 + Math.random() * 60;
+    const g = dctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${v},${v},${v},${0.2 + Math.random() * 0.35})`);
+    g.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    dctx.fillStyle = g;
+    dctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // gritty speckle relief
+  for (let i = 0; i < 4200; i++) {
+    const v = Math.random() < 0.5 ? 60 : 210;
+    dctx.fillStyle = `rgba(${v},${v},${v},${Math.random() * 0.4})`;
+    dctx.fillRect(Math.random() * 512, Math.random() * 512, 1.4, 1.4);
+  }
+  const rough = new THREE.CanvasTexture(d);
+  rough.wrapS = rough.wrapT = THREE.RepeatWrapping;
+  const bump = new THREE.CanvasTexture(d);
+  bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+  return { map, rough, bump };
 }
 
 // Dressed stone courses for the stupa plinth (6x6 blocks per face).
@@ -2159,9 +2269,18 @@ export function buildCity(scene) {
   const gGeo = new THREE.PlaneGeometry(0.55, 0.42);
 
   const buildEyesStupa = (cx, cz, S) => {
-    const plasterTex = makePlasterTexture();
-    plasterTex.repeat.set(3 * S, 1.5 * S);
-    const whitewash = new THREE.MeshStandardMaterial({ color: 0xe8e2d2, map: plasterTex, roughness: 0.95 });
+    const domeMaps = makeDomeMaps();
+    // V-repeat stays 1: the weathering is directional (streaks fall from the
+    // cornice, grime pools at the base) and must not tile mid-dome. U-repeat
+    // 3 covers the ~28m belly circumference at ~110px/m.
+    domeMaps.map.repeat.set(3 * S, S);
+    domeMaps.rough.repeat.set(3 * S, S);
+    domeMaps.bump.repeat.set(3 * S, S);
+    const whitewash = new THREE.MeshStandardMaterial({
+      color: 0xe8e2d2, map: domeMaps.map,
+      roughnessMap: domeMaps.rough, roughness: 1.0,
+      bumpMap: domeMaps.bump, bumpScale: 0.55,
+    });
     // Stepped mandala plinths: two square terraces + a rounded lotus ring
     for (let s = 0; s < 2; s++) {
       const w = (15 - s * 3.2) * S;
