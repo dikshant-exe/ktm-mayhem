@@ -72,9 +72,14 @@ const SEED = 7137;
 // giants taking over past 660. Full amplitude x 420 gives giant p95 ~190 m
 // at 700-950 m from the street = 10-17 deg.
 function envelope(r) {
-  const rise = smooth(415, 485, r);
-  const rim = lerp(0.40, 0.74, smooth(430, 640, r));
-  return rise * lerp(rim, 1.0, smooth(660, 840, r));
+  // s21 edge-road view: the s19 street A/B pushed the rim out to 430+ to
+  // cure the cloud-wall over street ends, but from the CITY EDGE the same
+  // numbers left a dead pale forecourt (r 200-430) with the whole backdrop
+  // one hazed sheet. Rim now fronting at 370 with more height — still a
+  // plain band before it, but the range RISES right where the buildings end.
+  const rise = smooth(370, 440, r);
+  const rim = lerp(0.46, 0.80, smooth(390, 580, r));
+  return rise * lerp(rim, 1.0, smooth(600, 780, r));
 }
 // Valley-floor plain: ~1 m terraced-field undulation over the whole flat
 // annulus. Lifts the field 1 m clear of the dirt ground plane (which runs
@@ -230,8 +235,12 @@ void main() {
   // (p90+ of the 660-1150 band) — slate rock grounds the range into the plain.
   float dn = vnRing(t, y * 0.004, 160.0, 40.0, 47.9) * 0.6
            + vnRing(t, y * 0.002, 340.0, 20.0, 83.3) * 0.4;
-  float line = 192.0 + (dn - 0.5) * 34.0;
-  float snowK = smoothstep(line, line + 18.0, y) * smoothstep(0.62, 0.40, steep);
+  // s21 edge-road view: at 192 m snow climbed far enough down the giants
+  // that cap-white met haze-white and the range read as pale paper teeth
+  // against the sky. 232 m keeps snow to the true p95 tops and leaves dark
+  // rock mass between the caps — the silhouette now separates from the sky.
+  float line = 288.0 + (dn - 0.5) * 46.0;
+  float snowK = smoothstep(line, line + 30.0, y) * smoothstep(0.62, 0.40, steep);
   // Rock ribs + couloirs stripe the snowfields (kept from the analytic pass)
   float rib = vnRing(t, y * 0.0035, 150.0, 50.0, 5.3) * vnRing(t, y * 0.002, 60.0, 30.0, 1.7);
   float couloir = smoothstep(0.35, 0.6, rib);
@@ -241,12 +250,12 @@ void main() {
   // faces SEPARATE — the street A/B had both converging on the sky's pale
   // tone and the range read as a cloud sheet.
   float ndl = dot(n, uSunDir);
-  float wrap = clamp((ndl + 0.42) / 1.42, 0.0, 1.0);
+  float wrap = clamp((ndl + 0.38) / 1.38, 0.0, 1.0);
   // ambient rises with elevation: high massifs sit in open skylight (the
   // analytic pass carried a dayClear screen lift for the same reason — here
   // the real geometry lets it be a light term)
   float skyLift = smoothstep(70.0, 210.0, y) * 0.30;
-  vec3 col = alb * (uAmbCol * (0.58 + 0.42 * n.y + skyLift) + uSunCol * (0.10 + 1.45 * wrap));
+  vec3 col = alb * (uAmbCol * (0.55 + 0.42 * n.y + skyLift) + uSunCol * (0.10 + 1.30 * wrap));
   vec3 cap = vec3(0.957, 0.965, 0.973);
   // Snow shade is NOT white: sky-fill term drops with the normal so shaded
   // snowfields read pale blue-grey against lit caps (A/B: uniform snow shade
@@ -254,6 +263,11 @@ void main() {
   vec3 snowCol = cap * (uAmbCol * (0.52 + 0.38 * n.y) + uSunCol * (0.22 + 1.10 * wrap));
   snowCol = mix(snowCol, snowCol * (alb * 2.2 + 0.35), snowK * couloir * 0.55);
   col = mix(col, snowCol, snowK);
+  // s21 edge view: lit faces saturated to pure white (lit rock > 1.5 raw)
+  // and the whole giant band read as one cream sheet. Soft highlight knee
+  // after the snow mix — midtone contrast survives, the tops roll into the
+  // haze instead of clipping.
+  col = col * (1.0 + 0.45 * col) / (1.0 + col);
 
   // Broad 2D terrain patches (kept, faded by nothing — real geometry absorbs
   // these now that they don't have to fake relief).
@@ -281,7 +295,10 @@ void main() {
   // from the sun, sun-side headings keep their crispness.
   float dayClear = smoothstep(0.15, 0.55, uSunDir.y);
   hz *= 1.0 - dayClear * 0.62 * flank * uDayK;
-  vec3 hazeTint = mix(uHazeColor, vec3(0.62, 0.69, 0.78), dayClear * uDayK * 0.30);
+  // s21: the day melt tint was near-white — looking away from the sun (full
+  // haze, no clear-sky thinning) the whole giant band washed to a pale sheet
+  // and the range read as a white tarp. Real aerial perspective goes BLUE.
+  vec3 hazeTint = mix(uHazeColor, vec3(0.47, 0.60, 0.76), dayClear * uDayK * 0.55);
   col = mix(col, hazeTint, clamp(hz, 0.0, 1.0));
 
   col *= uNightK;
