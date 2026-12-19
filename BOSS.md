@@ -1130,3 +1130,88 @@ day+night. Six real defects found and fixed, each verified in Playwright shots
 - Carried forward: tempo plate slightly proud of the rear bumper bottom (mild);
   road repair patch edge still reads slightly taped (mild); lamp cubes flat up
   close (mild); real-device GPU profiling pending.
+
+## Session 24 (Dec 2026) — dawn de-nighted, the meringue horizon, the chai crate
+The repo landed with tools/s24evidence.mjs written but never run (no shots, no log
+entry) — ran it as the first act. Six scenes: story-giver spot, wreck aftermath, race
+gate, sunrise, police cruiser night, roadblock (that probe returned null — see
+harness notes). Three real defects found, fixed, each verified in Playwright shots:
+- [x] DAWN READ AS NIGHT (the whole class): the s16 fix brightened the SKY via
+      skyDaylight, but every NATURAL-light consumer still ran off raw _night —
+      at time 0.27 (sun 7 deg up) the world sat at 55% night navy UNDER a
+      95%-day sky: hemi tint 50% indigo (streets navy), fog night lerp, ridge
+      nightK 0.51 (dark flat cutouts), stars 0.27 opacity, dome horizon muddy.
+      Diagnosed with a one-hot uniform bisect (tools/s24bisect.mjs: patch
+      dawn's REAL dome uniforms onto a noon page one at a time, readPixels) —
+      no single villain, the palette as a whole is crushed. Fix: new
+      dayNight.effNight = 1 - skyDaylight, consumed by hemi.color/groundColor,
+      fog FOG_NIGHT lerp, sky.js horizon indigo lerp, star opacity, ridgeK,
+      field uNightK/uDayK, dome nightFactor uniform. Artificial night systems
+      (lamps, neon, windows, headlights) keep _night. Dawn now reads as a pale
+      hazy early morning with a blue-grey ridged range (s24v_dawn_*); night
+      street re-shot unchanged; dusk (0.72) reads pale-gold late afternoon, no
+      navy regression.
+- [x] THE WHITE MERINGUE HORIZON (giver_close/wreck_after in the evidence
+      batch): the dome cloud layer paints bright white right down to the
+      horizon, and at monsoon coverage (uCloudAmt up to 1.5, random per page
+      load) the grazing-angle band sits exactly on the ridge silhouette and
+      read as a snow massif / whipped-cream wall. Isolation test
+      (tools/s24isol.mjs: clouds OFF vs snow uniforms pushed) + a same-uniform
+      noon/dawn pixel A/B proved the ridge itself was innocent. Fix in
+      DOME_FRAG: near-horizon clouds mix ~88% into the horizon tone
+      (exp falloff from vDir.y 0.02) and coverage thins 0.55x right at the
+      rim. Verified at uCloudAmt 1.5: distinct lumps higher up, haze band at
+      the rim, no massif read (s24r_ridge).
+- [x] THE CHAI PASAL WAS A GIANT BLANK CRATE at the story-giver spot (worst
+      street-level finding): blank pale plank back + blank open side filled
+      the frame from the giver pose. First dressing pass was a no-op — LESSON
+      in face math: the back slab spans z -1.22..-1.14 so the EXTERIOR face is
+      -1.22; patches/door/window placed at -1.11..-1.05 were buried on the
+      INTERIOR side, and the stall has only ONE side wall (+X is OPEN) so
+      +X dressings floated in mid-air (tools/s24c_side proved the mural hung
+      on nothing). Second pass: door + dark window + proud patches on the true
+      exterior faces, a patch on the interior back wall (seen through the open
+      front), and a roll-down canvas half-wall on the open +X side carrying a
+      faded painted GHAR GHAR MASALA ACHAR mural. Verified from back, side-SW,
+      wide (s24c*, s24c4_*): reads as a real shack now.
+- VERDICTS, not bugs: cruiser light bar looked flat in the night shot — the
+  5Hz flap + emissive 1.6/0.1 code is fine (s20 verified); the frozen direct
+  render bypasses bloom and freezes the flap phase, harness-limited. Big
+  orange taillight pads at night (mild, carried). Roadblock: probe bug —
+  g.player.vehicle was null (wrong API) and _spawnRoadblock returns undefined,
+  so `roadblock && {...}` printed null; still not visually judged, carried.
+- HARNESS NOTES: (1) CITY LAYOUT RANDOMIZES PER PAGE LOAD — the plaza,
+  stalls, parked cars and ridge VIEW differ between loads; poses must be
+  derived from live state (chaiStop.pos) not hardcoded coordinates, and
+  A/B comparisons need the same load. (2) The chai/kora area is ringed by
+  stalls + kerbside parking: on-foot side shots engulf the camera constantly;
+  the engulfed-camera lesson now fires ~50% of attempts there.
+  (3) readPixels (gl.readPixels with flipped y) works for sky pixel probes
+  without pngjs.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors); story campaign
+  end-to-end 7/7 chapters, Rs 3350, no errors; phone perf census 9032 calls /
+  14.96M tris (s23 re-measured HEAD baseline 9574/15.06M same tool — in band).
+- Carried forward: roadblock visual judgment (probe API fixed next session);
+  cruiser taillight pads oversized at night (mild); lamp cubes flat up close
+  (mild); real-device GPU profiling still pending.
+
+## Session 24 addendum — the nakabandi roadblock finally judged (and fixed)
+The carried probe-API bug solved (state.vehicle after __giveCar; spawn on a quiet
+outskirt road with nearby AI pushed out of the way; camera offset axis must match
+the roadblock's vertical flag). First honest visual judgment: the chevron boards +
+flags were fine, but (1) the spike strip was a 10cm x 1.1m black beam with 22cm
+cones — a sawtooth girder lying on the zebra crossing, and (2) NOTHING said
+police: no constable, no cruiser, no legend — it read as road works.
+- [x] Strip slimmed to 5cm x 0.8m with 15cm spikes (16): reads as a spike strip.
+- [x] TWO CONSTABLES: Assets.cloneCharNamed('Male_Casual') clones playing Idle
+      (rigs updated from police.update), ALL non-skin cloth forced to one navy
+      (0x24395e) — the first attempt lerped random cloneChar cloth 60% toward
+      navy and rolled a woman in a purple dress: judged a bystander, redone.
+      Forced navy also lands on dark hair, which reads as a cap. Bonus.
+      HARNESS: the rig needs mixer ticks (police.update) BEFORE freezing rAF,
+      or the constable T-poses.
+- [x] Boards carry a stencilled TRAFFIC POLICE legend (chevron band + white-on-
+      navy text; barrierTexture replaced by barrierBoardTexture). Verified
+      approach + close (s24rb3_*): reads as a manned checkpoint now.
+- Gates: build passes; bughunt 40s clean; story 7/7, Rs 3350; no perf census
+  re-run (2 rare rigged chars behind a 4-star gate — negligible).

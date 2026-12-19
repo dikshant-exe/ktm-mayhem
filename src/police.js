@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Vehicle, SPECS } from './vehicles.js';
 import { collideCircle, roads, ROAD_HALF } from './city.js';
+import { Assets } from './assets.js';
 
 // Wanted system + police pursuit.
 // Crimes raise the wanted meter (0..5 stars). Cruisers spawn and chase,
@@ -18,24 +19,33 @@ const RB_COOLDOWN = 16;
 const RB_LIFETIME = 20;
 const RB_HIT_LINGER = 6;
 
-// Striped barrier-board texture (orange/white chevrons).
-function barrierTexture() {
+// Nakabandi warning board: chevron band on top, white panel below with a
+// stencilled TRAFFIC POLICE legend (s24: the bare boards read as road works).
+function barrierBoardTexture() {
   const c = document.createElement('canvas');
-  c.width = 128; c.height = 32;
+  c.width = 256; c.height = 96;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#f1f1f1';
-  ctx.fillRect(0, 0, 128, 32);
+  ctx.fillRect(0, 0, 256, 96);
   ctx.fillStyle = '#e05a10';
-  for (let x = -32; x < 128; x += 32) {
+  for (let x = -24; x < 256; x += 24) {
     ctx.beginPath();
-    ctx.moveTo(x, 32);
-    ctx.lineTo(x + 16, 0);
-    ctx.lineTo(x + 32, 0);
-    ctx.lineTo(x + 16, 32);
+    ctx.moveTo(x, 44);
+    ctx.lineTo(x + 12, 0);
+    ctx.lineTo(x + 24, 0);
+    ctx.lineTo(x + 12, 44);
     ctx.closePath();
     ctx.fill();
   }
-  return new THREE.CanvasTexture(c);
+  ctx.fillStyle = '#1c2f52';
+  ctx.fillRect(0, 48, 256, 44);
+  ctx.fillStyle = '#f4f4f4';
+  ctx.font = 'bold 21px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('TRAFFIC POLICE', 128, 75);
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
 }
 
 export class PoliceSystem {
@@ -181,19 +191,20 @@ export class PoliceSystem {
     const vertical = Math.abs(bestX - ahead.x) <= Math.abs(bestZ - ahead.z);
 
     const g = new THREE.Group();
-    const stripe = barrierTexture();
-    const boardMat = new THREE.MeshStandardMaterial({ map: stripe });
+    const boardMat = new THREE.MeshStandardMaterial({ map: barrierBoardTexture() });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x2c3138 });
     const flagMat = new THREE.MeshStandardMaterial({ color: 0xd62828, emissive: 0xd62828, emissiveIntensity: 0.35 });
 
-    // Spike strip across the full road width (local z = along the road)
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.1, 1.1), darkMat);
-    strip.position.y = 0.05;
+    // Spike strip across the full road width (local z = along the road).
+    // s24: the old 10cm x 1.1m beam with 22cm cones read as a black sawtooth
+    // girder lying on the zebra crossing. Real spike strips are LOW.
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.05, 0.8), darkMat);
+    strip.position.y = 0.025;
     g.add(strip);
-    const spikeGeo = new THREE.ConeGeometry(0.07, 0.22, 5);
-    for (let i = 0; i < 14; i++) {
+    const spikeGeo = new THREE.ConeGeometry(0.045, 0.15, 5);
+    for (let i = 0; i < 16; i++) {
       const s = new THREE.Mesh(spikeGeo, darkMat);
-      s.position.set(-4.7 + i * 0.72, 0.2, (Math.random() - 0.5) * 0.7);
+      s.position.set(-4.7 + i * 0.63, 0.12, (Math.random() - 0.5) * 0.4);
       g.add(s);
     }
     // Warning boards on both footpath edges, flags on top
@@ -215,6 +226,32 @@ export class PoliceSystem {
       g.add(mast);
     }
 
+    // Two constables man the boards (s24: nothing said POLICE — the bare
+    // strip + boards read as road works; a random cloneChar even rolled a
+    // woman in a purple dress, judged as a bystander). Fixed male char, ALL
+    // cloth forced to one navy so both read as matching uniform.
+    this._constableRigs = [];
+    const navy = new THREE.Color(0x24395e);
+    for (const sx of [-(ROAD_HALF + 0.4), ROAD_HALF + 0.4]) {
+      const { scene: model, rig } = Assets.cloneCharNamed('Male_Casual');
+      model.traverse((o) => {
+        if (o.isMesh || o.isSkinnedMesh) {
+          o.castShadow = true;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) {
+            const c = m.color;
+            // warm skin tones (r>g>b, bright) stay; everything else = navy
+            if (c && !(c.r > c.g && c.g > c.b && c.r > 0.35)) c.copy(navy);
+          }
+        }
+      });
+      model.position.set(sx, 0, -1.6);
+      model.rotation.y = Math.PI + (sx < 0 ? -0.35 : 0.35);
+      g.add(model);
+      rig.play('Idle', { fade: 0 });
+      this._constableRigs.push(rig);
+    }
+
     const cx = vertical ? bestX : THREE.MathUtils.clamp(ahead.x, -span, span);
     const cz = vertical ? THREE.MathUtils.clamp(ahead.z, -span, span) : bestZ;
     g.position.set(cx, 0, cz);
@@ -227,6 +264,7 @@ export class PoliceSystem {
     if (!this.roadblock) return;
     this.scene.remove(this.roadblock.group);
     this.roadblock = null;
+    this._constableRigs = [];
     this.rbCooldown = RB_COOLDOWN;
   }
 
@@ -253,6 +291,7 @@ export class PoliceSystem {
       if (this.onRoadblockHit) this.onRoadblockHit();
     }
     if (rb.age > (rb.hit ? RB_HIT_LINGER : RB_LIFETIME)) this._removeRoadblock();
+    for (const rig of this._constableRigs) rig.update(dt);
   }
 
   update(dt, playerPos, playerVehicle) {
