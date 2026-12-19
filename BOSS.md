@@ -973,3 +973,56 @@ carried-forward list was NOT the real defect list. Three root causes, each prove
       reuse the snow/haze/flank terms driven by the real normal; keep far rings on the analytic
       cylinder). (2) white trim bands beside vehicle glass; noise-quad bumper plates; driver heads
       through roofs. (3) real-device GPU profiling still pending.
+
+## Session 19 (Dec 2026) — the unjudged heightfield judged + recalibrated; carried vehicle defects closed
+The repo landed with the s19 heightfield (src/ridgefield.js) committed but never A/B'd —
+code existing is not done. Ran the staged probe (tools/s19field.mjs ab) as the first act.
+
+- [x] HEIGHTFIELD JUDGED: the first bake FAILED the street A/B badly — the range began
+      rising 100 m from the city edge at 30-60 deg elevation and read as a grey cloud-wall
+      over every heading (old analytic curtains looked better from the street). Root cause
+      was GEOMETRY scale, not shading: measured percentiles per radius band, then rebuilt
+      the radial profile into the real valley read — flat paddy plain (h≈1 m, clears the
+      dirt plane, no z-fight) to r=415, low crisp rim ramping through 430-640, giants full
+      amplitude past 660, ring 250->1150 m at 120 radial rows. Snowline 148->208 m (the
+      first bake's line put snow on HALF the giant bodies — white glacier bank), slate
+      rock darkened, valley haze hugs the base (1.32->0.72 over 260 m) so the range RISES
+      out of the plain, crest crag moved into the mid octaves (flat weights from fu=6 —
+      the old 0.58-falloff gave one smooth cumulus lobe per 900 m of circumference).
+      VERDICT: new field beats the analytic in all three A/B headings; full 8-heading
+      day+dusk sweep holds (jagged snowy crests, grey rock, depth haze, correct 10-20 deg
+      band height; hidden looking south). Analytic rings stay built-but-hidden for A/B.
+- [x] GLASS TRIM BANDS (carried from s18): windshield panes are degenerate UV lines whose
+      pixels graze white swatch cells (suv cell 1,12 rgb 249,253,255 had ONE tri — the old
+      n>=2 gate skipped exactly the cell the band lived in). Glass is now classified over
+      the WHOLE 16x16 atlas by colour; paint gathers by hue match down the entire paint
+      column (Kenney splits one colour across 8 rows — the +-2-row window left catalogue-
+      colour patchwork hoods). White bands gone, patchwork gone (carview s19carB+).
+- [x] DRIVER HEADS THROUGH ROOFS (carried from s18): two compounding bugs — the driver
+      bbox was measured before the scale multiply AND multiplied again (headY ~0.18 low),
+      and the clamp floor Math.max(0.02, ...) refused to sink the driver below the seat
+      factor. Now: precise setFromObject (posed bbox), raycast DOWN at the head's own XZ
+      for the true roof line (the old global-bbox clamp was defeated by the sedan-sports
+      rear wing), negative y allowed as a deeper seat. Lineup top view: clean roofs.
+- [x] BUMPER RGB CONFETTI (carried from s18) — the longest chase of the session. Four UV
+      sanitizer attempts had zero pixel effect before the evidence won: pixel raycast +
+      magnified crop showed the "noise quads" are (a) u-locked degenerate lines 6 texels
+      wide crossing a swatch column boundary, and (b) in the 6-car lineup, the car BEHIND
+      seen through the nose notch, carrying a full-atlas 0..1 UV face from an added
+      primitive merged into a textured bucket. Fixes: template sanitizer pins any tri
+      crossing a column boundary (measured confetti faces were du 0.02-0.03, below every
+      span gate — the predicate is boundary-crossing, not span size; row-crossing stays
+      legal, that's Kenney's gradient bands), merge-time guard pins any >0.3-atlas face
+      to its centroid texel, and the light slabs now sit fully outside the body (they
+      straddled the bbox plane AT the protruding lamp faces). Lineup + street crops clean.
+- HARNESS LESSONS: crashed probes leak their vite server and poison the port (pkill vite
+  first, fresh port per tool); stubbing Math.random around buildCarModel desyncs (addDriver
+  draws too) — monkeypatch Assets.cloneCar to record names instead; a raycast probe must
+  run inside the SAME camera pose as the screenshot it explains.
+- Gates: build passes; bughunt 40s clean (no errors, no NaNs, 81 vehicles); story 7/7,
+  Rs 3350; perf desktop 3629 calls / 5.62M tris (s18 band +0.36M = the taller field
+  mesh), phone census 1513 / 2.76M — far below the s18 band; iPhone-profile screenshot
+  confirms FULL content (plaza, peds, stupa, mountains), so the drop is coarse-population
+  scene state, not missing render. Carried forward: real-device GPU profiling (still no
+  device here); lamp cubes pinned to a single texel read slightly flat up close (mild);
+  ring-0 face crest banding now geometry-baked, worth one harsh look at glancing angles.
