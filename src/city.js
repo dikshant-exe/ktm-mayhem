@@ -741,8 +741,11 @@ function makeBrickPavingTexture() {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
-  // Sandy joint base
-  ctx.fillStyle = '#9d9179';
+  // Sandy joint base — s22 (4th push): the noon light sums to ~5x on
+  // up-facing surfaces (sun 2.55 + hemi 2.5 + exposure), so every albedo
+  // converges to cream and only VALUE GAPS survive. Mortar pale sand, brick
+  // near-black red — the gap the mips + tonemap can't erase.
+  ctx.fillStyle = '#c2b294';
   ctx.fillRect(0, 0, 512, 512);
   const BW = 64, BH = 32, J = 3; // 64px = 0.45m
   for (let row = -1; row < 17; row++) {
@@ -751,45 +754,52 @@ function makeBrickPavingTexture() {
       // Muted dusty terracotta, TIGHT variance — the first pass scattered
       // red/ochre/maroon per brick and read as candy confetti. Kiln
       // variation is a few shades around one hue; dust does the rest.
-      const jit = (Math.random() - 0.5) * 16;
-      const cr = 152 + jit, cg = 100 + jit * 0.75, cb = 74 + jit * 0.6;
+      // s22 (2nd push): the eye-height grazing view still read as one
+      // featureless cream rink — base 132->118, variance 26->44, joints
+      // 133->110. The mips now carry real value structure.
+      const jit = (Math.random() - 0.5) * 40;
+      const cr = 88 + jit, cg = 50 + jit * 0.6, cb = 34 + jit * 0.45;
       ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
       ctx.fillRect(x + off + J, row * BH + J, BW - J * 2, BH - J * 2);
       // worn top face: fainter, warmer sheen on some bricks
       if (Math.random() < 0.3) {
-        ctx.fillStyle = `rgba(206,192,162,${0.08 + Math.random() * 0.1})`;
+        ctx.fillStyle = `rgba(196,180,150,${0.08 + Math.random() * 0.1})`;
         ctx.fillRect(x + off + J + 3, row * BH + J + 3, BW - J * 2 - 6, BH * 0.45);
       }
     }
   }
-  // Dust drifting across the joints (soft tan blobs, wrap-safe margins) —
-  // heavy: dust is what merges individual bricks into a worn floor
-  for (let i = 0; i < 22; i++) {
-    const x = Math.random() * 512, y = Math.random() * 512, r = 24 + Math.random() * 56;
+  // s22: COARSE per-tile value blotches — brick-scale variance averages away
+  // in the mips; these survive so the grazing-angle floor keeps large-scale
+  // structure. Centres kept r-safe from the edges: an unwrapped gradient
+  // stamps a rectangular SEAM on every tile boundary (crop-proven).
+  for (let i = 0; i < 14; i++) {
+    const r = 60 + Math.random() * 110;
+    const x = r + Math.random() * (512 - r * 2), y = r + Math.random() * (512 - r * 2);
+    const dark = Math.random() < 0.5;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(172,156,122,0.2)');
-    g.addColorStop(1, 'rgba(172,156,122,0)');
+    g.addColorStop(0, dark ? 'rgba(70,52,36,0.16)' : 'rgba(214,196,166,0.13)');
+    g.addColorStop(1, dark ? 'rgba(70,52,36,0)' : 'rgba(214,196,166,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  // Worn pale arcs — two crossing pol paths, feet polish the bricks pale
-  for (const [cx, cy, rr, a0, a1] of [[256, 256, 190, 0.4, 2.3], [256, 256, 150, 3.2, 5.2]]) {
-    for (let a = a0; a < a1; a += 0.05) {
-      const wob = Math.sin(a * 7) * 5;
-      const x = cx + Math.cos(a) * (rr + wob), y = cy + Math.sin(a) * (rr + wob);
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 13);
-      g.addColorStop(0, 'rgba(210,196,164,0.12)');
-      g.addColorStop(1, 'rgba(210,196,164,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x - 13, y - 13, 26, 26);
-    }
+  // Dust drifting across the joints (soft tan blobs, wrap-safe margins) —
+  // heavy: dust is what merges individual bricks into a worn floor
+  for (let i = 0; i < 22; i++) {
+    const r = 24 + Math.random() * 56;
+    const x = r + Math.random() * (512 - r * 2), y = r + Math.random() * (512 - r * 2);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(172,158,126,0.18)');
+    g.addColorStop(1, 'rgba(172,158,126,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
   // Dark stains (oil, spit, monsoon puddle marks)
   for (let i = 0; i < 9; i++) {
-    const x = Math.random() * 512, y = Math.random() * 512, r = 10 + Math.random() * 26;
+    const r = 10 + Math.random() * 26;
+    const x = r + Math.random() * (512 - r * 2), y = r + Math.random() * (512 - r * 2);
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(62,50,38,0.15)');
-    g.addColorStop(1, 'rgba(62,50,38,0)');
+    g.addColorStop(0, 'rgba(58,46,34,0.15)');
+    g.addColorStop(1, 'rgba(58,46,34,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
@@ -801,7 +811,7 @@ function makeBrickPavingTexture() {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8; // grazing-angle floor: 4 still washed to cream at eye height
   return t;
 }
 
@@ -914,12 +924,14 @@ function makePlazaWearTexture() {
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   };
-  // Pale polished zones (feet) — stronger toward the centre where the stupa is
+  // Pale polished zones (feet) — stronger toward the centre where the stupa
+  // is. s22: alphas halved and tone warmed — the old values painted a pale
+  // cream halo around the centre that read as the whole floor at eye height.
   for (let i = 0; i < 30; i++) {
     const a = Math.random() * Math.PI * 2;
     const rr = Math.random() * SZ * 0.32;
     blotch(SZ / 2 + Math.cos(a) * rr, SZ / 2 + Math.sin(a) * rr,
-      30 + Math.random() * 60, '208,196,168', 0.1 + Math.random() * 0.14);
+      30 + Math.random() * 60, '196,172,132', 0.05 + Math.random() * 0.08);
   }
   // Dark grime in the corners and mid-apron stains
   for (const [fx, fy] of [[0.12, 0.12], [0.88, 0.12], [0.12, 0.88], [0.88, 0.88]]) {
@@ -1448,7 +1460,10 @@ function getFlagClothTex() {
 function flagMatFor(color) {
   let m = neonMatCache.get('flag' + color);
   if (!m) {
-    m = new THREE.MeshLambertMaterial({ color, map: getFlagClothTex(), side: THREE.DoubleSide, emissive: color, emissiveMap: getFlagClothTex(), emissiveIntensity: 0.22 });
+    // s22: emissive 0.22 -> 0.4 — a string seen end-on backlit to one pale
+    // tan plank (the plaza glance verdict); the lift keeps each flag's hue
+    // readable on the shade side.
+    m = new THREE.MeshLambertMaterial({ color, map: getFlagClothTex(), side: THREE.DoubleSide, emissive: color, emissiveMap: getFlagClothTex(), emissiveIntensity: 0.4 });
     neonMatCache.set('flag' + color, m);
     noShadowMats.add(m);
   }
@@ -2835,11 +2850,15 @@ export function buildCity(scene) {
         pts.push(new THREE.Vector3(x0 + (x1 - x0) * t, y, z0 + (z1 - z0) * t));
       }
       pushLineSegs(pts);
-      for (let f = 0; f < 7; f++) {
-        const t = (f + 0.5) / 7;
+      // s22: 7 -> 10 flags, random drop + tilt per flag — a string seen
+      // end-on read as one straight tan plank; the jitter breaks the band
+      // into a sagging garland silhouette.
+      for (let f = 0; f < 10; f++) {
+        const t = (f + 0.5) / 10;
         const p = pts[Math.round(t * n)];
-        staticAdd(flagMats[f % flagMats.length], flagGeo.clone(), p.x, p.y - 0.21, p.z,
-          Math.abs(x1 - x0) > Math.abs(z1 - z0) ? 0 : Math.PI / 2);
+        staticAdd(flagMats[(f + Math.floor(Math.random() * 2)) % flagMats.length], flagGeo.clone(),
+          p.x, p.y - 0.21 - Math.random() * 0.16, p.z,
+          (Math.abs(x1 - x0) > Math.abs(z1 - z0) ? 0 : Math.PI / 2) + (Math.random() - 0.5) * 0.3);
       }
     }
   }

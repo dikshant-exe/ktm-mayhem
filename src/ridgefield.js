@@ -72,13 +72,13 @@ const SEED = 7137;
 // giants taking over past 660. Full amplitude x 420 gives giant p95 ~190 m
 // at 700-950 m from the street = 10-17 deg.
 function envelope(r) {
-  // s21 edge-road view: the s19 street A/B pushed the rim out to 430+ to
-  // cure the cloud-wall over street ends, but from the CITY EDGE the same
-  // numbers left a dead pale forecourt (r 200-430) with the whole backdrop
-  // one hazed sheet. Rim now fronting at 370 with more height — still a
-  // plain band before it, but the range RISES right where the buildings end.
+  // s22 street sweep: the s21 rim (0.80 factor) let rim-band peaks reach
+  // 250-350 m at r 370-580 — from the plaza those loomed as a dark slate
+  // wall filling half the sky behind 3-storey buildings. The valley read
+  // is: low olive foothill rim (green, readable), then the WHITE GIANTS
+  // carry all the altitude, out past 660 where haze can do its work.
   const rise = smooth(370, 440, r);
-  const rim = lerp(0.46, 0.80, smooth(390, 580, r));
+  const rim = lerp(0.40, 0.55, smooth(390, 580, r));
   return rise * lerp(rim, 1.0, smooth(600, 780, r));
 }
 // Valley-floor plain: ~1 m terraced-field undulation over the whole flat
@@ -122,7 +122,9 @@ export function heightAt(az, r) {
     const n = ridged2(tu, tvv, fu, fvv, SEED + 31 + k * 57);
     acc += amp * n * lerp(0.30, 1.0, prev);
     prev = n;
-    amp *= 0.72; fvv *= 2;
+    // s22: fvv capped at 8 — the 5th octave's 15 m radial cells alias at the
+    // 6.25 m mesh step (stripe noise).
+    amp *= 0.72; fvv = Math.min(fvv * 2, 8);
     fu = Math.round(fu * 1.7);
   }
 
@@ -139,13 +141,23 @@ export function heightAt(az, r) {
   // along the top edge of the far ring)
   massif *= lerp(0.72, 1.28, vn(t, v * 0.35, 9, 1, SEED + 401));
 
-  // Fine detail: terrain grain down to ~8 m so the baked normals carry
-  // small-scale rock relief under the sun.
-  const det = (vn(t, v * 2.6, 160, 20, SEED + 77) - 0.5) * 9.0
-            + (vn(t, v * 5.1, 320, 40, SEED + 61) - 0.5) * 4.5
-            + (vn(t, v * 9.7, 640, 80, SEED + 43) - 0.5) * 2.2;
+  // Fine detail: terrain grain so the baked normals carry small-scale rock
+  // relief under the sun. s22: BOTH axes must clear ~4x the mesh step. The
+  // first s22 attempt aliased on the AZIMUTH axis (fu=500 gives ~8.5 m cells
+  // at the ~4.2 m az vertex spacing of the giants band) — per-column spike
+  // rows dydz up to 8.4 (83 deg slopes), the woven-tarp read. Cells now
+  // 10-25 m az x 25-33 m radial (grain elongated along the range front).
+  const det = (vn(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 10.0
+            + (vn(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 4.0;
 
-  return env * 470.0 * massif * acc + det * smooth(420, 452, r) + plainH(t, r);
+  // s22 RADIAL HEIGHT CAP: massif*acc peak to ~2.2, so rim-band peaks hit
+  // 500 m at r 400-500 (45 deg over the street) — the range read as a wall
+  // filling half the sky. The believable valley read is a LOW BAND: rim
+  // hills ~90 m (13 deg at 400 m), giants ~280 m (19 deg at 850 m). Soft
+  // cap tanh(h/cap)*cap preserves small hills, compresses the giant tails.
+  const hRaw = env * 470.0 * massif * acc + det * smooth(420, 452, r);
+  const cap = 90.0 + 190.0 * smooth(560, 760, r);
+  return cap * Math.tanh(hRaw / cap) + plainH(t, r);
 }
 
 // Diagnostic: the height function's parts at one sample (tools use).
@@ -222,27 +234,39 @@ void main() {
   alb = mix(alb, high, smoothstep(105.0, 185.0, y));
   alb = mix(alb, rock, smoothstep(0.42, 0.72, steep) * (1.0 - smoothstep(105.0, 145.0, y)));
 
-  // Gullies: dark rock streaks running down the face, broken by a second
-  // noise so they never read as wallpaper stripes (s17 lesson, kept).
-  float gul = vnRing(t + y * 0.0016, y * 0.010, 90.0, 100.0, 3.3)
-            * vnRing(t - y * 0.0009, y * 0.006, 40.0, 60.0, 61.2);
+  // s22: all (t, y)-keyed terms get a face-wobble offset from the baked
+  // normal. Noise keyed only on (azimuth, height) is CONSTANT down each
+  // azimuthal column — that was the drapery: every ray down the face got
+  // the same streak. n.xz varies face to face, so faces at the same
+  // azimuth but different orientation now sample different noise.
+  float wob = (n.x + n.z) * 0.5;
+  float wob2 = (n.x - n.z) * 0.5;
+  float t2 = t + wob * 0.004;
+  float y2 = y + wob2 * 120.0;
+
+  // Gullies: dark streaks running down the face. s22: 1 m vertical cells
+  // (y*0.010*100) blended into 25 m az cells — a warped 1 m stripe grid
+  // = cloth. Now ~25 m az x 110 m vertical, plus a 14 m x 70 m octave.
+  float gul = vnRing(t2 + y2 * 0.0004, y2 / 110.0, 214.0, 1.0, 3.3)
+            * vnRing(t2 - y2 * 0.0003, y2 / 70.0, 380.0, 1.0, 61.2);
   float gulK = smoothstep(0.45, 0.75, gul) * smoothstep(4.0, 30.0, y) * (0.5 + 0.5 * steep);
-  alb *= 1.0 - gulK * 0.28;
+  alb *= 1.0 - gulK * 0.30;
 
   // Ragged snowline: absolute elevation + high-freq dither; steep faces shed.
   // s19 street A/B: 148 m put snow on HALF the giant bodies and the range
   // read as a white glacier/cloud bank. 208 m keeps snow to the giant tops
   // (p90+ of the 660-1150 band) — slate rock grounds the range into the plain.
-  float dn = vnRing(t, y * 0.004, 160.0, 40.0, 47.9) * 0.6
-           + vnRing(t, y * 0.002, 340.0, 20.0, 83.3) * 0.4;
-  // s21 edge-road view: at 192 m snow climbed far enough down the giants
-  // that cap-white met haze-white and the range read as pale paper teeth
-  // against the sky. 232 m keeps snow to the true p95 tops and leaves dark
-  // rock mass between the caps — the silhouette now separates from the sky.
-  float line = 288.0 + (dn - 0.5) * 46.0;
-  float snowK = smoothstep(line, line + 30.0, y) * smoothstep(0.62, 0.40, steep);
-  // Rock ribs + couloirs stripe the snowfields (kept from the analytic pass)
-  float rib = vnRing(t, y * 0.0035, 150.0, 50.0, 5.3) * vnRing(t, y * 0.002, 60.0, 30.0, 1.7);
+  // s22: dither rescaled to ~48 m az x 45-95 m vertical cells (was 35 m az
+  // columns x 6 m vertical rows = white paint splashes down the faces), and
+  // amplitude 46 -> 16 m. Snowline drops with the s22 radial height cap
+  // (giant tops ~257 m): snow occupies only the top band of each giant.
+  float dn = vnRing(t2, y2 / 45.0, 110.0, 1.0, 47.9) * 0.6
+           + vnRing(t2, y2 / 95.0, 230.0, 1.0, 83.3) * 0.4;
+  float line = 214.0 + (dn - 0.5) * 16.0;
+  float snowK = smoothstep(line, line + 22.0, y) * smoothstep(0.62, 0.40, steep);
+  // Rock ribs + couloirs stripe the snowfields (kept from the analytic pass;
+  // s22: 2.9 m vertical cells -> 70-130 m, az 30-59 m)
+  float rib = vnRing(t2, y2 / 70.0, 178.0, 1.0, 5.3) * vnRing(t2 + 0.13, y2 / 130.0, 90.0, 1.0, 1.7);
   float couloir = smoothstep(0.35, 0.6, rib);
 
   // Lighting from the REAL normal: wrap diffuse keeps the anti-sun flanks
@@ -270,9 +294,10 @@ void main() {
   col = col * (1.0 + 0.45 * col) / (1.0 + col);
 
   // Broad 2D terrain patches (kept, faded by nothing — real geometry absorbs
-  // these now that they don't have to fake relief).
-  float pat = vnRing(t + y * 0.0006, y * 0.0025, 44.0, 30.0, 55.5)
-            * vnRing(t, y * 0.004, 80.0, 50.0, 21.7);
+  // these now that they don't have to fake relief). s22: 13 m vertical rows
+  // x 121 m az blobs -> 90-200 m x 89 m az patches.
+  float pat = vnRing(t2 + y2 * 0.0004, y2 / 200.0, 60.0, 1.0, 55.5)
+            * vnRing(t2, y2 / 90.0, 120.0, 1.0, 21.7);
   col *= mix(1.0, 0.86 + pat * 0.28, 0.7);
 
   // Alpenglow on the sun-side flanks at low sun (kept).
@@ -291,14 +316,18 @@ void main() {
   // the range must RISE OUT of the plain, not float on it (street A/B: a
   // uniform haze factor left white masses sitting on the horizon line).
   hz *= 1.32 - 0.78 * clamp(y / 260.0, 0.0, 1.0);
-  // Noon thinning stays directional (s17): scatter strongest looking away
-  // from the sun, sun-side headings keep their crispness.
+  // s22 DIRECTIONAL FLIP: the s17 term THINNED haze looking toward the sun,
+  // which rendered the sun-side headings (glance_ne) as dark crisp slate
+  // walls — backwards physics. Forward-scatter (looking toward the sun)
+  // is where airborne haze BRIGHTENS: sun-side headings now melt toward
+  // the pale horizon tone, anti-sun headings keep their crispness.
   float dayClear = smoothstep(0.15, 0.55, uSunDir.y);
-  hz *= 1.0 - dayClear * 0.62 * flank * uDayK;
-  // s21: the day melt tint was near-white — looking away from the sun (full
-  // haze, no clear-sky thinning) the whole giant band washed to a pale sheet
-  // and the range read as a white tarp. Real aerial perspective goes BLUE.
-  vec3 hazeTint = mix(uHazeColor, vec3(0.47, 0.60, 0.76), dayClear * uDayK * 0.55);
+  hz *= 1.0 + dayClear * 0.55 * flank * uDayK;
+  // Sun-side melt tint leans warm (the dust band the dome paints at the
+  // horizon carries the same warmth).
+  vec3 hazeTint = mix(uHazeColor, uHazeColor * vec3(1.06, 1.0, 0.88), flank * dayClear * uDayK);
+  // Anti-sun headings: real aerial perspective goes BLUE (s21).
+  hazeTint = mix(hazeTint, vec3(0.47, 0.60, 0.76), (1.0 - flank) * dayClear * uDayK * 0.55);
   col = mix(col, hazeTint, clamp(hz, 0.0, 1.0));
 
   col *= uNightK;
@@ -306,8 +335,8 @@ void main() {
 }`;
 
 export function buildRidgeField(scene) {
-  const AZ = 1024;          // azimuth steps (closed ring)
-  const RR = 120;           // radial steps (~7.5 m — resolves the rim front)
+  const AZ = 1280;          // azimuth steps (closed ring)
+  const RR = 144;           // radial steps (~6.25 m — resolves the rim front + det grain)
   const R0 = 250, R1 = 1150;
   const dr = (R1 - R0) / RR;
 
@@ -348,6 +377,29 @@ export function buildRidgeField(scene) {
       normals[idx * 3] = nx * il;
       normals[idx * 3 + 1] = ny * il;
       normals[idx * 3 + 2] = nz * il;
+    }
+  }
+
+  // s22: one 3-tap smoothing lap over the normals (azimuth + radius) — the
+  // bake is a finite difference of a band-limited grid; smoothing removes
+  // the residual per-cell sawtooth that read as woven micro-texture.
+  {
+    const S = new Float32Array(AZ * RR * 3);
+    for (let j = 0; j < RR; j++) {
+      for (let i = 0; i < AZ; i++) {
+        const a = ((i - 1 + AZ) % AZ), b = (i + 1) % AZ;
+        const jd = Math.max(j - 1, 0) * AZ, ju = Math.min(j + 1, RR - 1) * AZ, jc = j * AZ;
+        for (let c = 0; c < 3; c++) {
+          S[(jc + i) * 3 + c] = (normals[(jc + a) * 3 + c] + normals[(jc + b) * 3 + c]
+            + normals[(jd + i) * 3 + c] + normals[(ju + i) * 3 + c]
+            + normals[(jc + i) * 3 + c] * 2) / 6;
+        }
+      }
+    }
+    normals.set(S);
+    for (let k = 0; k < normals.length; k += 3) {
+      const il = 1 / Math.hypot(normals[k], normals[k + 1], normals[k + 2]);
+      normals[k] *= il; normals[k + 1] *= il; normals[k + 2] *= il;
     }
   }
 
