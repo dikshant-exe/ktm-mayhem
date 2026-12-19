@@ -61,22 +61,33 @@ function lerp(a, b, t) { return a + (b - a) * t; }
 const TAU = Math.PI * 2;
 const SEED = 7137;
 
-// Radial amplitude envelope: valley floor (h = 0) out past the city, then
-// foothills rising EARLY and TALL enough to read above their own haze —
-// the s19 first bake put the mean height of every band under ~105 m, so the
-// whole range sat inside the aerial-perspective wash and the snowline band
-// and read as white fog lumps.
+// Radial amplitude envelope — THE VALLEY PROFILE, calibrated against the
+// street A/B (s19field.mjs ab): the first committed bake began rising at
+// r=250 with ~240 m of amplitude, so from the city's south edge the
+// foothill front stood only 100-200 m away at 30-60 deg elevation and the
+// whole range filled the sky above the building line as a grey cloud-wall.
+// The real valley read is a BAND: flat plain -> low crisp hill rim ->
+// hazed giants, all inside ~8-22 deg above the horizon. So: flat farmland
+// plain to r=415, rim ramping to ~60% amplitude through the 430-640 band,
+// giants taking over past 660. Full amplitude x 420 gives giant p95 ~190 m
+// at 700-950 m from the street = 10-17 deg.
 function envelope(r) {
-  const rise = smooth(250, 288, r);
-  const grow = lerp(0.38, 1.0, smooth(280, 385, r));
-  return rise * grow;
+  const rise = smooth(415, 485, r);
+  const rim = lerp(0.40, 0.74, smooth(430, 640, r));
+  return rise * lerp(rim, 1.0, smooth(660, 840, r));
+}
+// Valley-floor plain: ~1 m terraced-field undulation over the whole flat
+// annulus. Lifts the field 1 m clear of the dirt ground plane (which runs
+// out to r=430) so the overlap can't z-fight, and reads as paddy bunds.
+function plainH(t, r) {
+  return (1.1 + (vn(t, r / 45, 90, 64, SEED + 55) - 0.5) * 1.7) * smooth(246, 262, r);
 }
 
 // The heightfield. az in radians (period TAU), r in metres. Returns metres.
 export function heightAt(az, r) {
   const t = az / TAU;
   const env = envelope(r);
-  if (env <= 0.0001) return 0;
+  if (env <= 0.0001) return plainH(t, r);
 
   // Radial coordinate in "ridge wavelengths" — one cycle ~ 240 m, so range
   // fronts come in big discrete tiers (s19 first bake used 170 m and read as
@@ -86,19 +97,21 @@ export function heightAt(az, r) {
   // Domain warp: tangential warp grows with radius (the far ranges fold
   // harder than the foothill front), plus a radial shear so crestlines
   // migrate in/out instead of staying concentric arcs.
-  const warpGrow = lerp(0.25, 1.0, smooth(260, 400, r));
+  const warpGrow = lerp(0.25, 1.0, smooth(430, 760, r));
   const wu = (vn(t, v, 3, 4, SEED + 91) - 0.5) * 0.30 * warpGrow;
   const wv = (vn(t, v, 3, 4, SEED + 17) - 0.5) * 0.55 * warpGrow;
   const tu = t + wu, tvv = v + wv;
 
-  // Ridged multifractal: tangential lattice 4 (wavelength ~ 550 m — broad
-  // massifs, not fins), rising to finer octaves. ridged2's squared transform
-  // is kept as-is: an extra square (crest sharpening) collapses the mean
-  // height by 3x and the range sinks into the haze band (s19 bake two).
-  let acc = 0, amp = 0.52, fu = 4, fvv = 1;
+  // Ridged multifractal: crestline crag lives in the MID octaves — the
+  // street A/B ran the old weights (0.58 falloff from fu=4) and the range
+  // rendered as round cumulus lobes: one dominant smooth bump per 900 m of
+  // circumference with almost no high-frequency silhouette. Weights now
+  // nearly flat from a fu=6 base (crest spacing 160-600 m), which is what
+  // separates "jagged range" from "cloud bank".
+  let acc = 0, amp = 0.50, fu = 6, fvv = 1;
   for (let k = 0; k < 5; k++) {
     acc += amp * ridged2(tu, tvv, fu, fvv, SEED + 31 + k * 57);
-    amp *= 0.58; fu *= 2; fvv *= 2;
+    amp *= 0.74; fu *= 2; fvv *= 2;
   }
 
   // Massif envelope: 2D low-freq noise so whole radial sectors rise into
@@ -115,7 +128,7 @@ export function heightAt(az, r) {
             + (vn(t, v * 5.1, 320, 40, SEED + 61) - 0.5) * 4.5
             + (vn(t, v * 9.7, 640, 80, SEED + 43) - 0.5) * 2.2;
 
-  return env * 240.0 * massif * acc + det * smooth(256, 285, r);
+  return env * 300.0 * massif * acc + det * smooth(420, 452, r) + plainH(t, r);
 }
 
 // Diagnostic: the height function's parts at one sample (tools use).
@@ -132,7 +145,7 @@ export function heightParts(az, r) {
     amp *= 0.58; fu *= 2; fvv *= 2;
   }
   const massif = lerp(0.34, 1.30, vn(t, v * 0.6, 5, 2, SEED + 201));
-  return { env, acc, massif, h: env * 240.0 * massif * acc };
+  return { env, acc, massif, h: env * 300.0 * massif * acc };
 }
 
 const FIELD_VERT = `
@@ -183,10 +196,10 @@ void main() {
   // (below the snow zone only).
   vec3 foot = vec3(0.400, 0.420, 0.282);
   vec3 mid  = vec3(0.312, 0.376, 0.348);
-  vec3 high = vec3(0.416, 0.451, 0.490);
-  vec3 rock = vec3(0.333, 0.337, 0.298);
+  vec3 high = vec3(0.310, 0.338, 0.378);
+  vec3 rock = vec3(0.303, 0.307, 0.273);
   vec3 alb = mix(foot, mid, smoothstep(16.0, 70.0, y));
-  alb = mix(alb, high, smoothstep(80.0, 155.0, y));
+  alb = mix(alb, high, smoothstep(105.0, 185.0, y));
   alb = mix(alb, rock, smoothstep(0.42, 0.72, steep) * (1.0 - smoothstep(105.0, 145.0, y)));
 
   // Gullies: dark rock streaks running down the face, broken by a second
@@ -197,25 +210,30 @@ void main() {
   alb *= 1.0 - gulK * 0.28;
 
   // Ragged snowline: absolute elevation + high-freq dither; steep faces shed.
-  // s19 first bake put the line at 112 m and the far band's mean height sat
-  // right at it — half the range flapped between white and rock per noise
-  // cell and read as fog lumps. 148 m keeps snow on the true giants only.
+  // s19 street A/B: 148 m put snow on HALF the giant bodies and the range
+  // read as a white glacier/cloud bank. 208 m keeps snow to the giant tops
+  // (p90+ of the 660-1150 band) — slate rock grounds the range into the plain.
   float dn = vnRing(t, y * 0.004, 160.0, 40.0, 47.9) * 0.6
            + vnRing(t, y * 0.002, 340.0, 20.0, 83.3) * 0.4;
-  float line = 148.0 + (dn - 0.5) * 34.0;
+  float line = 208.0 + (dn - 0.5) * 34.0;
   float snowK = smoothstep(line, line + 18.0, y) * smoothstep(0.62, 0.40, steep);
   // Rock ribs + couloirs stripe the snowfields (kept from the analytic pass)
   float rib = vnRing(t, y * 0.0035, 150.0, 50.0, 5.3) * vnRing(t, y * 0.002, 60.0, 30.0, 1.7);
   float couloir = smoothstep(0.35, 0.6, rib);
 
   // Lighting from the REAL normal: wrap diffuse keeps the anti-sun flanks
-  // readable without the 1D saturation/clamp bands that caused the drapery.
+  // readable; sun term strengthened (0.10 + 1.45 wrap) so lit faces vs shade
+  // faces SEPARATE — the street A/B had both converging on the sky's pale
+  // tone and the range read as a cloud sheet.
   float ndl = dot(n, uSunDir);
   float wrap = clamp((ndl + 0.42) / 1.42, 0.0, 1.0);
-  vec3 col = alb * (uAmbCol * (0.58 + 0.42 * n.y) + uSunCol * (0.18 + 1.15 * wrap));
+  vec3 col = alb * (uAmbCol * (0.58 + 0.42 * n.y) + uSunCol * (0.10 + 1.45 * wrap));
   vec3 cap = vec3(0.957, 0.965, 0.973);
-  vec3 snowCol = cap * (uAmbCol * 0.85 + uSunCol * (0.30 + 1.05 * wrap));
-  snowCol = mix(snowCol, snowCol * (alb * 2.2 + 0.35), snowK * couloir * 0.45);
+  // Snow shade is NOT white: sky-fill term drops with the normal so shaded
+  // snowfields read pale blue-grey against lit caps (A/B: uniform snow shade
+  // read as one flat white bank).
+  vec3 snowCol = cap * (uAmbCol * (0.52 + 0.38 * n.y) + uSunCol * (0.22 + 1.10 * wrap));
+  snowCol = mix(snowCol, snowCol * (alb * 2.2 + 0.35), snowK * couloir * 0.55);
   col = mix(col, snowCol, snowK);
 
   // Broad 2D terrain patches (kept, faded by nothing — real geometry absorbs
@@ -236,12 +254,15 @@ void main() {
   // silhouette anywhere).
   float dist = max(length(vWorld - cameraPosition) - 235.0, 0.0);
   float hz = 1.0 - exp(-dist * uHazeK);
-  hz *= 1.15 - 0.35 * clamp(y / 230.0, 0.0, 1.0);
+  // Valley haze hugs the base (1.32) and thins toward the peaks (0.72) —
+  // the range must RISE OUT of the plain, not float on it (street A/B: a
+  // uniform haze factor left white masses sitting on the horizon line).
+  hz *= 1.32 - 0.60 * clamp(y / 260.0, 0.0, 1.0);
   // Noon thinning stays directional (s17): scatter strongest looking away
   // from the sun, sun-side headings keep their crispness.
   float dayClear = smoothstep(0.15, 0.55, uSunDir.y);
-  hz *= 1.0 - dayClear * 0.55 * flank * uDayK;
-  vec3 hazeTint = mix(uHazeColor, vec3(0.62, 0.69, 0.78), dayClear * uDayK * 0.45);
+  hz *= 1.0 - dayClear * 0.62 * flank * uDayK;
+  vec3 hazeTint = mix(uHazeColor, vec3(0.62, 0.69, 0.78), dayClear * uDayK * 0.30);
   col = mix(col, hazeTint, clamp(hz, 0.0, 1.0));
 
   col *= uNightK;
@@ -250,8 +271,8 @@ void main() {
 
 export function buildRidgeField(scene) {
   const AZ = 1024;          // azimuth steps (closed ring)
-  const RR = 46;            // radial steps
-  const R0 = 250, R1 = 472;
+  const RR = 120;           // radial steps (~7.5 m — resolves the rim front)
+  const R0 = 250, R1 = 1150;
   const dr = (R1 - R0) / RR;
 
   // Height grid, azimuth-wrapping
