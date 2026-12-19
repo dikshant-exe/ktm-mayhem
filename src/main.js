@@ -49,7 +49,10 @@ scene.background = new THREE.Color(0x87c5eb);
 // Haze: valley dust hanging over the streets, clear near, milky far
 scene.fog = new THREE.Fog(0x9db8c8, 70, 470);
 
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 900);
+// s22: far 900 -> 1500 — the starfield moved to r=1350 (behind the ridge, so
+// mountains occlude it; stars were speckling the silhouettes at dusk) and
+// needs the headroom. 24-bit depth at these ranges has no precision issues.
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 1500);
 
 // Post: GTAO + bloom + color grade + tonemapped output (see post.js)
 const post = createPost(renderer, scene, camera, { coarse: isCoarse });
@@ -1052,6 +1055,12 @@ function step(dt) {
       // night ceiling as neonMats (0.35+1.35) so the dusk look is unchanged.
       for (const m of city.neonTrimMats) {
         m.color.setHex(m.userData.base).multiplyScalar(0.10 + glow * 1.6);
+      }
+      // Painted signboards: near-full colour in daylight (a painted board is
+      // NOT a neon tube — the neon floor rendered them as black voids with
+      // the text crushed into it), lamp-lift at night.
+      for (const m of city.signMatsList) {
+        m.color.setHex(m.userData.base).multiplyScalar(0.85 + glow * 0.55);
       }
       // Street-lamp light pools glow with the night, die in power cuts
       // (0.34: at 0.45 the additive quad + bloom blew to a white flood)

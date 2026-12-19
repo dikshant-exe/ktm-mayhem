@@ -1392,6 +1392,9 @@ function clutterMatFor(hex) {
 const buildingMats = [];
 // Emissive neon materials — dialed up at night, dimmed by loadshedding.
 const neonMats = [];
+// Painted shop signboards — own day/night dial (see the s22 note below);
+// they must NOT ride the neon day floor that dims boards to near-black.
+const signMatsList = [];
 // Pure-colour neon TRIM strips (no map) — these read as glowing neon tubes
 // even at the old 0.35x day floor, because MeshBasic 0.35 linear renders as
 // ~63% display brightness: saturated magenta/cyan bars over sunlit plaster.
@@ -1874,9 +1877,11 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
         let sMat = signMatCache.get(sKey);
         if (!sMat) {
           sMat = new THREE.MeshBasicMaterial({ map: makeSignTexture(name, color) });
-          // neonMats loop calls setHex(base) — it needs a number, not a CSS string
+          // s22: painted signboards are NOT neon — the 0.35 day floor dimmed
+          // the whole board to a near-black void (the LAKPA crop verdict).
+          // Own dial: ~full colour at day, boosted when the lamps come on.
           sMat.userData.base = new THREE.Color(color).getHex();
-          neonMats.push(sMat);
+          signMatsList.push(sMat);
           signMatCache.set(sKey, sMat);
           noShadowMats.add(sMat);
         }
@@ -3269,7 +3274,7 @@ export function buildCity(scene) {
   }
 
   buildObstacleGrid(obstacles);
-  return { obstacles, buildingMats, neonMats, neonTrimMats, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza), plazaLight };
+  return { obstacles, buildingMats, neonMats, neonTrimMats, signMatsList, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza), plazaLight };
 }
 
 // --- Obstacle spatial hash ---

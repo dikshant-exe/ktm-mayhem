@@ -1026,3 +1026,54 @@ code existing is not done. Ran the staged probe (tools/s19field.mjs ab) as the f
   scene state, not missing render. Carried forward: real-device GPU profiling (still no
   device here); lamp cubes pinned to a single texel read slightly flat up close (mild);
   ring-0 face crest banding now geometry-baked, worth one harsh look at glancing angles.
+
+## Session 22 (Dec 2026) — the range was a wall; the plaza "ice-rink" was the inside of a stupa
+Fresh-eyes sweep (tools/s20street.mjs, 27 shots: 8 poses x day/dusk/night + drive). The sweep's
+first defect list had ONE phantom that cost the session's middle third, and four real fixes.
+
+- [x] MOUNTAINS WERE A DARK SLATE WALL (the carried "ring-0 banding" item, root-caused at last):
+      massif*acc peaks ~2.2 let rim-band hits reach 500 m at r 400-500 — 45 deg over the street,
+      filling half the frame in every shot. Fix: HARD RADIAL HEIGHT CAP, soft via tanh — rim
+      hills <=90 m (13 deg at 400 m), giants <=280 m (19 deg at 850 m). The range now reads as
+      the real valley band: green foothill rim, hazy white giant tops. Snowline re-sited 288 ->
+      214 m to the capped tops; dither amplitude 46 -> 16 m (old dither ran 35 m az columns x
+      6 m vertical rows = the "paint splash" waterfall streaks).
+- [x] HEIGHTFIELD ALIASING (two independent bugs, found with a shaded-relief map tool, tools/s22fieldmap):
+      (1) det octave 2 fu=500 gives ~8.5 m azimuthal cells at the ~4.2 m az vertex spacing —
+      per-column spike rows, dydz up to 26 (89 deg slopes), the "woven tarp" micro-texture.
+      fu 500 -> 250, det cells now 10-25 m az x 25-33 m radial. (2) The ridged transform's
+      V-crease doubles effective frequency, so fvv=8's 30 m radial cells aliased too — fvv
+      capped at 4, plus a 3-tap normal smoothing lap after the bake.
+- [x] HAZE DIRECTION FLIPPED: the s17 term THINNED haze looking toward the sun, so sun-side
+      headings rendered as crisp dark walls (glance_ne) — backwards physics. Forward-scatter
+      brightens: sun-side headings now melt toward the warm horizon tone, anti-sun keeps blue.
+- [x] PLAZA "ICE-RINK" = THE STUPA DOME'S INTERIOR. The sweep pose spawned the camera at plaza
+      centre (23,23) — INSIDE the eyes-stupa; the "featureless cream floor" was the dome's
+      inner surface (whitewash), proven by raycast (first hit y=1.3 m at 4 m). Four texture
+      pushes chased a phantom; poses moved to the plaza corner. The real plaza now reads
+      proper brick (the value-gap pushes — dark brick/pale mortar, wrap-safe tile blotches,
+      anisotropy 8 — kept; the s17-era tile had inverted values and unwrapped gradients that
+      stamped rectangular seams on every tile boundary).
+- [x] FLAG STRINGS READ AS ONE TAN PLANK end-on: emissive 0.22 -> 0.4 (hue survives backlight),
+      7 -> 10 flags with random drop + tilt (band breaks into a garland silhouette).
+- [x] SHOP SIGNBOARDS DIMMED TO BLACK VOIDS: painted Thamel boards rode the neon day floor
+      (0.35x) — the LAKPA board crushed to near-black. They are paint, not neon: own dial
+      (0.85 day + glow*0.55 night) via city.signMatsList; generic-block signs were already
+      undimmed.
+- [x] STARS SPECKLED THE MOUNTAIN SILHOUETTES at dusk/night: transparent points draw after
+      opaque, and at dome r=420 they sat in FRONT of the ridge (700+). Stars moved to r=1350
+      (behind the 1150 outer edge), camera far 900 -> 1500 for the headroom.
+- [x] VEHICLES READ AS UNWRAPPED TOYS up close: the respray filled each panel with one flat
+      colour — added two-octave grime mottle (dust film/rain streaks) to painted cells,
+      seeded per colour.
+- HARNESS LESSON: a probe pose that spawns INSIDE geometry (a monument) invalidates every
+  screenshot it takes — judge WHAT a pixel belongs to (raycast the pixel) before tuning any
+  material. Four texture iterations were spent on the dome's inner wall.
+- Gates: build passes; bughunt 40s clean x2 (no errors, no NaNs, 79 vehicles); story 7/7,
+  Rs 3350; perf phone 1684 calls / 2.84M tris (s19: 1513/2.76M — the ridge mesh grew
+  244k -> 368k tris for the finer grid, in band). Dusk/night sweep re-judged: silhouette
+  clean, no star speckle, plaza brick reads.
+- Carried forward: real-device GPU profiling (still no device); tempo/scooter lamp cubes
+  read slightly flat up close (mild); LAKPA navy-on-blue board contrast is inherently low
+  (palette choice, legible); road repair patch is better since s18 but the hard rectangle
+  edge still reads slightly taped.

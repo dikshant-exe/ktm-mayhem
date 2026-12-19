@@ -692,6 +692,26 @@ export const Assets = {
       lumScale.set(k, cellMeanLum(cx, cy));
     }
     const inv255 = 1 / 255;
+    // s22 grime mottle for painted cells: two octaves of smooth value noise
+    // (dust film, rain streaks, wax patches). The respray otherwise fills
+    // each panel with ONE flat colour over the atlas gradient — up close the
+    // bodies read as unwrapped plastic toys (vehicle_close verdict). Amount
+    // is seeded per colour so the fleet doesn't wear identically.
+    const seed = (hex ^ (name.length * 131)) | 0;
+    const h2 = (x, y) => {
+      let n = (Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed, 1274126177)) | 0;
+      n = Math.imul(n ^ (n >>> 13), 1274126177);
+      n ^= n >>> 16;
+      return (n >>> 0) / 4294967295;
+    };
+    const vnoise = (x, y, cell) => {
+      const ix = Math.floor(x / cell), iy = Math.floor(y / cell);
+      const fx = x / cell - ix, fy = y / cell - iy;
+      const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+      const a = h2(ix, iy), b = h2(ix + 1, iy), c = h2(ix, iy + 1), e = h2(ix + 1, iy + 1);
+      return a + (b - a) * ux + (c - a) * uy + (a - b - c + e) * ux * uy;
+    };
+    const grime = (x, y) => 1 - 0.13 * vnoise(x, y, 9) - 0.07 * vnoise(x, y, 33);
     for (let y = 0; y < src.px.height; y++) {
       const vy = Math.min(15, Math.floor(y / cs)); // canvas band = cell cy
       for (let x = 0; x < W; x++) {
@@ -701,7 +721,7 @@ export const Assets = {
         let r, g, b;
         if (targets.has(k)) {
           const [tr, tg, tb] = targets.get(k);
-          const f = lum / Math.max(1, lumScale.get(k));
+          const f = (lum / Math.max(1, lumScale.get(k))) * grime(x, y);
           r = tr * f; g = tg * f; b = tb * f;
         } else {
           // gentle global desaturation toward luma — knocks the catalogue

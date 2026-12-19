@@ -354,12 +354,17 @@ export class Sky {
 
     // Starfield: points scattered on the upper hemisphere, parented to the
     // dome so they follow the camera. Fade in with nightFactor.
+    // s22: radius 400 -> 1350. Transparent points draw AFTER the opaque
+    // ridge field, and at 400 m they sat IN FRONT of the mountains (700+) —
+    // stars speckled the dark silhouette in every dusk/night shot. At 1350
+    // they sit behind the whole ridge (outer edge 1150) and the depth test
+    // occludes them.
     const starCount = 520;
     const starPos = [];
     for (let i = 0; i < starCount; i++) {
       const a = Math.random() * Math.PI * 2;
       const e = Math.asin(Math.random() * 0.92 + 0.08); // keep above horizon
-      const r = 400;
+      const r = 1350;
       starPos.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r);
     }
     const starGeo = new THREE.BufferGeometry();
