@@ -1,0 +1,55 @@
+// Multi-pose sweep: one server/page boot, N placed shots.
+// Usage: node tools/sweep.mjs <outPrefix>
+// Poses: [name, x, z, headingDeg, timeOfDay, rain]
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+
+const prefix = process.argv[2] || 'sweep';
+mkdirSync('shots', { recursive: true });
+
+// Roads at multiples of 46, ROAD_HALF=5 -> stand at 46±2, look along the road.
+const POSES = [
+  ['street_day_north', 44, -60, 0, 10.5, 0],
+  ['street_day_south', 48, 60, 180, 10.5, 0],
+  ['street_day_east', -60, 44, 90, 10.5, 0],
+  ['street_morning', 44, 0, 0, 8.2, 0],
+  ['plaza_day', 0, -20, 0, 10.5, 0],
+  ['street_dusk', 44, -60, 0, 17.8, 0],
+  ['street_night', 44, -60, 0, 21.5, 0],
+  ['street_rain', 44, -60, 0, 14, 1],
+  ['canyon_aerial', 44, -30, 0, 10.5, 0],
+];
+
+const server = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => setTimeout(r, 2500));
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+
+await page.goto('http://localhost:4173/', { waitUntil: 'load' });
+await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+await page.evaluate(() => document.querySelector('#startBtn')?.click());
+await page.waitForTimeout(400);
+
+for (const [name, x, z, hdg, time, rain] of POSES) {
+  await page.evaluate(([px, pz, h, t, rn]) => {
+    const g = window.__game;
+    g.player.placeAt({ x: px, y: 0, z: pz }, h);
+    if (t != null) g.dayNight.time = t;
+  }, [x, z, hdg * Math.PI / 180, time, rain]).catch(e => errors.push(name + ': ' + e.message));
+  await page.waitForTimeout(5000);
+  await page.screenshot({ path: `shots/${prefix}_${name}.png` });
+  console.log('shot', name);
+}
+
+const st = await page.evaluate(() => {
+  const g = window.__game;
+  const f = g.focus();
+  return { pos: { x: +f.pos.x.toFixed(1), z: +f.pos.z.toFixed(1) }, vehicles: g.vehicles ? g.vehicles.vehicles.length : null };
+});
+console.log('STATE:', JSON.stringify(st));
+console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
+await browser.close(); server.kill(); process.exit(0);

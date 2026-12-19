@@ -421,11 +421,13 @@ export const Assets = {
   // top-left origin and the texture uploads unflipped, flipY=false).
   // skipNamedWheel excludes wheel-* meshes (car templates); the standalone
   // wheel GLBs themselves are named wheel-* too, so they pass false.
-  _carCellHist(t, skipNamedWheel = true) {
+  _carCellHist(t, skipNamedWheel = true, onlyNamedWheel = false) {
     const cells = {};
     t.traverse((o) => {
       if (!o.isMesh || !o.geometry || !o.geometry.attributes.uv) return;
-      if (skipNamedWheel && o.name && o.name.startsWith('wheel-')) return;
+      const isWheel = o.name && o.name.startsWith('wheel-');
+      if (onlyNamedWheel && !isWheel) return;
+      if (skipNamedWheel && isWheel) return;
       const uv = o.geometry.attributes.uv;
       const idx = o.geometry.index;
       const tris = idx ? idx.count / 3 : uv.count / 3;
@@ -497,34 +499,35 @@ export const Assets = {
       const hist = this._carCellHist(t);
       const entries = Object.entries(hist);
       if (!entries.length) continue;
-      // Paint = dominant by UV AREA (not tri count — panes tessellate dense
-      // but cover no area, s18). Kenney splits ONE paint colour across many
-      // swatch ROWS of its column (shading gradient bands) — the s18 ±2-row
-      // window left rows 4-7 in catalogue colour while 8-11 were resprayed,
-      // so hood/roof panels rendered as a two-tone patchwork (s19 carview).
-      // Now: any cell in the dominant column whose hue matches the dominant
-      // paint hue joins the job (yellow lights / red tails in OTHER columns
-      // stay untouched).
+      // Paint = EVERY body cell, chosen by its OWN colour role (s21 probe:
+      // one fixed paint produced red roofs over catalogue-green hoods — the
+      // old rule painted only the dominant COLUMN hue-matched, but these
+      // models split one body colour across SEVERAL columns, and pale
+      // white/silver bodies fell into the glass bucket entirely). Now:
+      // a cell with real UV area is glass/smoked only if pale neutral-cool,
+      // stays trim if dark (tyres, grilles) or amber lamp, and otherwise
+      // joins the paint — any hue, any column. A respray is a whole-car job.
+      // Pale cream/hueless cells with real area are BODY (white cars exist);
+      // the grid-wide glass scan below only catches degenerate-UV panes that
+      // graze cells with no area of their own.
       const byArea = entries.slice().sort((a, b) => b[1].area - a[1].area);
-      const [pk] = byArea[0];
-      const [pcx, pcy] = pk.split(',').map(Number);
       const maxArea = byArea[0][1].area;
-      const [pr0, pg0, pb0] = cellColor(pcx, pcy);
-      const pHue = hueOf(pr0, pg0, pb0);
-      const pSat = Math.max(pr0, pg0, pb0) === 0 ? 0
-        : (Math.max(pr0, pg0, pb0) - Math.min(pr0, pg0, pb0)) / Math.max(pr0, pg0, pb0);
-      const hueNear = (h, h0) => {
-        if (h < 0 || h0 < 0) return h < 0 && h0 < 0;
-        const d = Math.abs(h - h0);
-        return Math.min(d, 360 - d) <= 25;
-      };
-      const paint = [pk];
-      for (const [k, e] of byArea.slice(1)) {
+      const paint = [];
+      for (const [k, e] of entries) {
+        if (e.area < maxArea * 0.02) continue;
         const [cx, cy] = k.split(',').map(Number);
-        if (cx !== pcx) continue;
-        if (e.area < maxArea * 0.05) continue;
         const [r, g, b] = cellColor(cx, cy);
-        if (!hueNear(hueOf(r, g, b), pHue)) continue;
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        const sat = mx === 0 ? 0 : (mx - mn) / mx;
+        const hue = hueOf(r, g, b);
+        // dark trim: tyres, grilles, bumpers in near-black — keep
+        if (lum < 0.28 && sat < 0.3) continue;
+        // amber headlamp cells — keep, but ONLY when small: the van's
+        // saturated yellow BODY cells share this hue band, and lamps are
+        // always minor-area swatches (s21 paintprobe: a bare hue gate left
+        // the whole van in catalogue yellow)
+        if (sat > 0.45 && lum > 0.5 && hue > 30 && hue < 75 && e.area < maxArea * 0.15) continue;
         paint.push(k);
       }
       // Glass = PALE cells anywhere in the atlas (not just histogram cells):
@@ -598,8 +601,10 @@ export const Assets = {
       });
     }
 
-    // Wheels: the Kenney hub cell is pale cream — white discs read as toy
-    // hubcaps. Classify cream cells per wheel file and repaint them dark.
+    // Wheels: the Kenney hub cell is pale cream/light grey — bright discs
+    // read as toy hubcaps. Classify pale cells per wheel file and repaint
+    // them dark (s21: the hue 10-60 gate missed NEUTRAL pale hubs — widen
+    // to any pale low-sat cell).
     this.wheelSkins = {};
     for (const [name, t] of Object.entries(this.wheels)) {
       const hist = this._carCellHist(t, false);
@@ -611,10 +616,28 @@ export const Assets = {
         const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
         const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
         const sat = mx === 0 ? 0 : (mx - mn) / mx;
-        const hue = hueOf(r, g, b);
-        if (lum > 0.6 && sat < 0.5 && hue >= 10 && hue <= 60) cream.push(k);
+        if (lum > 0.55 && sat < 0.45) cream.push(k);
       }
       if (cream.length) this.wheelSkins[name] = cream;
+    }
+    // Built-in wheel meshes (car kit GLBs carry their own wheel-* nodes):
+    // classify pale hub cells per CAR so paintCar can swap them too — the
+    // standalone cloneWheel path missed them and every traffic car drove on
+    // catalogue pale-rim discs (s21 paintprobe).
+    this.carWheelSkins = {};
+    for (const [name, t] of Object.entries(this.cars)) {
+      const hist = this._carCellHist(t, true, true);
+      const cream = [];
+      for (const [k, e] of Object.entries(hist)) {
+        if (e.area < 8) continue;
+        const [cx, cy] = k.split(',').map(Number);
+        const [r, g, b] = cellColor(cx, cy);
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        const sat = mx === 0 ? 0 : (mx - mn) / mx;
+        if (lum > 0.5 && sat < 0.45) cream.push(k);
+      }
+      if (cream.length) this.carWheelSkins[name] = cream;
     }
   },
 
@@ -622,9 +645,11 @@ export const Assets = {
   // resprayed with `hex` (preserving the swatch's shading gradient), glass
   // cells darkened to smoked glass, everything else gently desaturated.
   // `forceGlass` cells are repainted to `hex` regardless of carSkins (used
-  // for the wheel-hub repaint).
-  _paintedCarTex(name, hex, forceGlass = null) {
-    const key = name + ':' + hex.toString(16);
+  // for the standalone wheel-hub repaint). `hubCells` are repainted to a
+  // fixed dark metal (used for cars' BUILT-IN wheel nodes, which share the
+  // car atlas — hubs must go dark, not take the body paint).
+  _paintedCarTex(name, hex, forceGlass = null, hubCells = null) {
+    const key = name + ':' + hex.toString(16) + (hubCells ? ':hubs' : '');
     if (!this._skinCache) this._skinCache = new Map();
     const hit = this._skinCache.get(key);
     if (hit) return hit;
@@ -660,6 +685,7 @@ export const Assets = {
       targets.set(k, [pr, pg, pb]);
     }
     for (const k of glassSet) targets.set(k, glassColor);
+    if (hubCells) for (const k of hubCells) targets.set(k, [0x56, 0x5b, 0x61]);
     const lumScale = new Map();
     for (const k of targets.keys()) {
       const [cx, cy] = k.split(',').map(Number);
@@ -709,9 +735,18 @@ export const Assets = {
   paintCar(scene, name, hex) {
     if (!this._carMap || !this.carSkins) return;
     const tex = this._paintedCarTex(name, hex);
+    // built-in wheel nodes get their own skin: pale hub cells forced to
+    // dark metal, so traffic doesn't ride on catalogue rim discs
+    const cream = this.carWheelSkins && this.carWheelSkins[name];
+    const wheelTex = cream && cream.length ? this._paintedCarTex(name, hex, null, cream) : tex;
     scene.traverse((o) => {
       if (!o.isMesh || !o.material || !o.material.map) return;
-      if (o.name && o.name.startsWith('wheel-')) return;
+      const isWheel = o.name && o.name.startsWith('wheel-');
+      if (isWheel) {
+        o.material.map = wheelTex;
+        o.material.needsUpdate = true;
+        return;
+      }
       o.material.map = tex;
       o.material.needsUpdate = true;
     });

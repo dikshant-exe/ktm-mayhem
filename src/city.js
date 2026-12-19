@@ -607,6 +607,130 @@ function makePavingTexture() {
   return t;
 }
 
+// Generic side-wall texture for the flat body masses behind the facade
+// modules. Drawn near-white so the per-lot BODY_COLORS tint multiplies
+// through: faint shuttered window insets on dusty stucco. Corner lots show
+// these flanks to two streets — flat single-tone slabs there read as raw
+// toy mass (s21 tan-pixel tally: 415 samples of bare #a88d6f in one frame).
+function makeSideWallTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#d9d2c4';
+  ctx.fillRect(0, 0, 256, 256);
+  // stucco mottling
+  for (let i = 0; i < 16; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, r = 20 + Math.random() * 60;
+    const g = 195 + Math.random() * 30;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(${g},${g - 8},${g - 22},0.14)`);
+    grad.addColorStop(1, `rgba(${g},${g - 8},${g - 22},0)`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // faint speckle
+  for (let i = 0; i < 1400; i++) {
+    ctx.fillStyle = `rgba(120,110,96,${Math.random() * 0.10})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.3, 1.3);
+  }
+  // window insets: 5 storeys x 7 bays, FAINT (the first pass drew 4x3 at
+  // 0.42 alpha — one tile spans a whole wall face, so each "window" read
+  // as a 3m black hole; real shutters are subtle from a distance)
+  const cols = 7, rows = 5;
+  const cw = 256 / cols, rh = 256 / rows;
+  for (let r0 = 0; r0 < rows; r0++) {
+    for (let b = 0; b < cols; b++) {
+      const x = b * cw + cw * 0.32, y = r0 * rh + rh * 0.28;
+      const w = cw * 0.36, h = rh * 0.44;
+      ctx.fillStyle = 'rgba(96,88,78,0.20)';
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = 'rgba(60,54,48,0.13)';
+      ctx.fillRect(x + 1, y + 1, w - 2, h * 0.5);
+      // faint sill
+      ctx.fillStyle = 'rgba(240,234,222,0.35)';
+      ctx.fillRect(x - 1, y + h, w + 2, 2);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// Block-yard slab: dusty compacted concrete with faint LARGE paver joints
+// (one 512 tile spans the whole ~36m slab), soft mottling, hairline cracks,
+// dirt drifts and the odd oil stain. The old flat single-tone slab read as
+// a raw toy slab under direct sun (s21 tan-pixel tally: 664 samples of
+// bare #776f61 in one street frame).
+function makeBlockSlabTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#8f887b';
+  ctx.fillRect(0, 0, 512, 512);
+  // big soft tone patches — poured bays that weathered differently
+  for (let i = 0; i < 22; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512, r = 60 + Math.random() * 130;
+    const g = 118 + Math.random() * 38;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(${g},${g - 5},${g - 16},${0.10 + Math.random() * 0.14})`);
+    grad.addColorStop(1, `rgba(${g},${g - 5},${g - 16},0)`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // faint 4.5m paver joints (36m / 8) — soft, sand-filled, never crisp
+  ctx.strokeStyle = 'rgba(70,64,54,0.17)';
+  ctx.lineWidth = 2;
+  const S = 512 / 8;
+  for (let i = 0; i <= 8; i++) {
+    ctx.beginPath(); ctx.moveTo(i * S + (Math.random() - 0.5) * 3, 0); ctx.lineTo(i * S + (Math.random() - 0.5) * 3, 512); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i * S + (Math.random() - 0.5) * 3); ctx.lineTo(512, i * S + (Math.random() - 0.5) * 3); ctx.stroke();
+  }
+  // aggregate speckle
+  for (let i = 0; i < 5200; i++) {
+    const g = 100 + Math.random() * 60;
+    ctx.fillStyle = `rgba(${g},${g - 4},${g - 14},${0.10 + Math.random() * 0.16})`;
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 1.5);
+  }
+  // hairline cracks — sparse, faint
+  ctx.strokeStyle = 'rgba(56,50,42,0.13)';
+  for (let i = 0; i < 7; i++) {
+    ctx.lineWidth = 0.8 + Math.random();
+    ctx.beginPath();
+    let x = Math.random() * 512, y = Math.random() * 512;
+    ctx.moveTo(x, y);
+    for (let s = 0; s < 5; s++) {
+      x += (Math.random() - 0.5) * 130;
+      y += (Math.random() - 0.5) * 130;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  // dirt drifts + one oil stain
+  for (let i = 0; i < 10; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512, r = 30 + Math.random() * 70;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, 'rgba(112,98,76,0.10)');
+    grad.addColorStop(1, 'rgba(112,98,76,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  {
+    const x = Math.random() * 512, y = Math.random() * 512, r = 12 + Math.random() * 18;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, 'rgba(48,44,40,0.20)');
+    grad.addColorStop(1, 'rgba(48,44,40,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 // Worn fired-brick paving for the temple square: staggered courses of
 // hand-fired bricks (kiln-scattered tones, some overburnt dark, some dusty
 // ochre), sandy joints, dust drifting between courses, pale polished arcs
@@ -1481,8 +1605,10 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
     }
     return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, map });
   });
-  const bodyBucket = (color) => ensureBucket('body' + color.toString(16), () =>
-    new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
+  const bodyBucket = (color) => ensureBucket('body' + color.toString(16), () => {
+    if (!buildCity._sideTex) buildCity._sideTex = makeSideWallTexture();
+    return new THREE.MeshStandardMaterial({ color, roughness: 0.95, map: buildCity._sideTex });
+  });
   const BODY_COLORS = [0x9c6b4f, 0xa88d6f, 0x8f7a5e, 0x7d6650, 0xb09a7e];
   // Flat-colored kit pieces carry their tint in vertex colors, so every
   // untextured module shares ONE white vertex-color material city-wide.
@@ -1732,7 +1858,7 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
         const sKey = name + '|' + color;
         let sMat = signMatCache.get(sKey);
         if (!sMat) {
-          sMat = new THREE.MeshBasicMaterial({ map: makeSignTexture(name, color), side: THREE.DoubleSide });
+          sMat = new THREE.MeshBasicMaterial({ map: makeSignTexture(name, color) });
           // neonMats loop calls setHex(base) — it needs a number, not a CSS string
           sMat.userData.base = new THREE.Color(color).getHex();
           neonMats.push(sMat);
@@ -1824,8 +1950,14 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
   }
 
   // Paved slab under the whole block — no grass peeking through gaps.
-  const slabBucket = ensureBucket('slab', () =>
-    new THREE.MeshStandardMaterial({ color: 0x776f61, roughness: 1 }));
+  // Textured dusty yard concrete (flat single-tone read as a raw tan slab
+  // under sun, s21); three tint buckets break the uniform block field.
+  const slabIdx = Math.abs(Math.round(cx / SPACING) * 7 + Math.round(cz / SPACING) * 13) % 3;
+  const slabTints = [0x9a9184, 0x8e8578, 0xa29a8b];
+  const slabBucket = ensureBucket('slab' + slabIdx, () => {
+    if (!buildCity._slabTex) buildCity._slabTex = makeBlockSlabTexture();
+    return new THREE.MeshStandardMaterial({ color: slabTints[slabIdx], map: buildCity._slabTex, roughness: 1 });
+  });
   addPrim(new THREE.BoxGeometry(inner, 0.12, inner), slabBucket, cx, 0.0, cz);
 
   // Interior core: a plain tall box so you can't see over/through the block.
@@ -1965,6 +2097,57 @@ export function buildCity(scene) {
   dashes.receiveShadow = true;
   cityGroup.add(dashes);
 
+  // --- Zebra crossings (instanced) ---
+  // Junction mouths used to be bare asphalt aprons — the single biggest
+  // "empty wide road" tell in the s21 sweep. Worn white bars on every
+  // approach of every intersection, same chalk family as the dashes.
+  {
+    const zTex = makeDashTexture();
+    const zGeo = new THREE.PlaneGeometry(0.55, 2.6);
+    const zMat = new THREE.MeshLambertMaterial({ map: zTex, transparent: true, depthWrite: false });
+    const stripesPer = 11;
+    const zebras = new THREE.InstancedMesh(zGeo, zMat, roads.length * roads.length * 4 * stripesPer);
+    const qZV = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); // bars long in Z
+    const qZH = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, Math.PI / 2)); // bars long in X
+    const zColor = new THREE.Color();
+    const mouth = ROAD_HALF + 2.2;   // bar-row offset from the intersection centre
+    const span = stripesPer * 0.6;   // bars across a ~6.6m mouth
+    let zi = 0;
+    for (const rx of roads) {
+      for (const rz of roads) {
+        for (const s of [-1, 1]) {
+          // V-road approaches: bars elongated along Z, marched across X
+          for (let b = 0; b < stripesPer; b++) {
+            const x = rx - span / 2 + 0.3 + b * 0.6;
+            const z = rz + s * mouth;
+            const sc = 0.9 + Math.random() * 0.25;
+            m4.compose(new THREE.Vector3(x, 0.034, z), qZV, new THREE.Vector3(sc, sc, 1));
+            zebras.setMatrixAt(zi, m4);
+            const wear = Math.random();
+            zColor.setRGB(0.82 - wear * 0.16, 0.80 - wear * 0.17, 0.72 - wear * 0.16);
+            zebras.setColorAt(zi, zColor);
+            zi++;
+          }
+          // H-road approaches: bars elongated along X, marched across Z
+          for (let b = 0; b < stripesPer; b++) {
+            const x = rx + s * mouth;
+            const z = rz - span / 2 + 0.3 + b * 0.6;
+            const sc = 0.9 + Math.random() * 0.25;
+            m4.compose(new THREE.Vector3(x, 0.034, z), qZH, new THREE.Vector3(sc, sc, 1));
+            zebras.setMatrixAt(zi, m4);
+            const wear = Math.random();
+            zColor.setRGB(0.82 - wear * 0.16, 0.80 - wear * 0.17, 0.72 - wear * 0.16);
+            zebras.setColorAt(zi, zColor);
+            zi++;
+          }
+        }
+      }
+    }
+    zebras.count = zi;
+    zebras.receiveShadow = true;
+    cityGroup.add(zebras);
+  }
+
   // --- Raised footpaths with curb ---
   const inner = SPACING - ROAD_HALF * 2; // block size
   const pavingTex = makePavingTexture();
@@ -2027,6 +2210,13 @@ export function buildCity(scene) {
   const landmarkBlocks = new Set(['2,2', '5,5']);
   // The four blocks around the central plaza are the dense Thamel district
   const thamelBlocks = new Set(['3,4', '4,3', '5,4', '4,5']);
+  // Yard slabs for the GENERIC blocks: they had none — every ordinary block
+  // sat on the bare ground plane, reading as flat tan dirt fields around the
+  // house rows (s21 down-ray: no slab hit anywhere in a generic block; the
+  // paved slab existed only in Thamel). Three tinted textured variants.
+  const slabYardTex = makeBlockSlabTexture();
+  const slabMats = [0x9a9184, 0x8e8578, 0xa29a8b].map(c =>
+    new THREE.MeshStandardMaterial({ color: c, map: slabYardTex, roughness: 1 }));
   for (let i = 0; i < roads.length - 1; i++) {
     for (let j = 0; j < roads.length - 1; j++) {
       const cx = (roads[i] + roads[i + 1]) / 2;
@@ -2068,6 +2258,8 @@ export function buildCity(scene) {
           geo.translate(x, y, z);
           staticBucket(mat).geos.push(geo);
         };
+        // yard slab first (see note above) — houses and courtyards sit on it
+        addBox(slabMats[(i * 7 + j * 13) % 3], cx, 0.06, cz, inner, 0.12, inner);
         const house = (x, z, w, d, h, towardX, towardSign, plain = false) => {
           const fi = Math.floor(rng() * FACADES.length);
           addBox(facadeMatFor(fi, w, h), x, h / 2, z, w, h, d);

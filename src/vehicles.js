@@ -29,7 +29,7 @@ const CAR_COLORS = [
   0xb3a071,                     // faded gold
   0x516b5e,                     // faded green
 ];
-const TEMPO_COLORS = [0x0f4c81, 0x9c6644, 0x606c38];
+const TEMPO_COLORS = [0x2e5470, 0x8a6a4e, 0x66703f];
 // Real-world bike paints — saturated toy hues read as plastic under sun
 const SCOOTER_COLORS = [0xff6b35, 0xb3202a, 0x1d2126, 0xe8e3d5, 0x3d5a77, 0x7d8288];
 
@@ -1181,6 +1181,7 @@ export class VehicleSystem {
   }
 
   _spawnParked(n) {
+    this._parkSlots = [];
     const span = roads[roads.length - 1] - roads[0];
     const kinds = ['scooter', 'car', 'tempo', 'micro', 'scooter', 'car', 'tempo'];
     let ki = 0;
@@ -1191,6 +1192,14 @@ export class VehicleSystem {
       const px = vertical ? off : along;
       const pz = vertical ? along : off;
       if (this._nearRamp(px, pz, 2.5)) return; // never park inside a ramp's swing band
+      // Slot de-dup: the guaranteed Thamel rows and the random scatter can
+      // both pick the same kerb — overlapped car bodies read as a bug
+      // (s21 street shot: two SUVs fused nose-to-tail).
+      for (const t of this._parkSlots) {
+        if (t.vertical !== vertical || t.line !== line || t.side !== side) continue;
+        if (Math.abs(t.along - along) < 7.2) return;
+      }
+      this._parkSlots.push({ vertical, line, side, along });
       if (vertical) v.parkAt(new THREE.Vector3(off, 0, along), side * (Math.random() < 0.5 ? 0 : Math.PI));
       else v.parkAt(new THREE.Vector3(along, 0, off), side > 0 ? Math.PI / 2 : -Math.PI / 2);
       this.add(v);
