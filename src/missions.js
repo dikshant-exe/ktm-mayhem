@@ -33,6 +33,54 @@ function beamAlphaTexture() {
 
 let beamAlpha = null;
 
+// Worn painted target disc under a marker (s25): bold outer band, thin
+// inner ring, centre dot — drawn white and tinted by the material colour.
+// Dust washes + scuffs keep it from reading as a candy decal in full sun.
+let _discTex = null;
+export function markerDiscTexture() {
+  if (_discTex) return _discTex;
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  const cx = 128, cy = 128;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(cx, cy, 126, 0, Math.PI * 2); ctx.fill();
+  // cut the interior back out (band, not a filled pie)
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.beginPath(); ctx.arc(cx, cy, 96, 0, Math.PI * 2); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(cx, cy, 66, 0, Math.PI * 2);
+  ctx.lineWidth = 7; ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fill();
+  // tick marks at the compass points
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 9;
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44);
+    ctx.lineTo(cx + Math.cos(a) * 60, cy + Math.sin(a) * 60);
+    ctx.stroke();
+  }
+  // dust + scuff (soft erase)
+  ctx.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 26; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, r = 6 + Math.random() * 26;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(0,0,0,${0.10 + Math.random() * 0.22})`);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  _discTex = t;
+  return t;
+}
+
 function buildMarker(color) {
   const g = new THREE.Group();
   const ring = new THREE.Mesh(
@@ -42,6 +90,20 @@ function buildMarker(color) {
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.3;
   g.add(ring);
+  // Painted ground target (s25): in full sun the day-dimmed ring + beam
+  // were invisible past 30m — a goal you could not find. A Lambert disc
+  // picks up real sun/shade, reads from the air and the street, and never
+  // glows. One shared white pattern, tinted per colour.
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(1.72, 28),
+    new THREE.MeshLambertMaterial({ color, map: markerDiscTexture(), transparent: true })
+  );
+  disc.rotation.x = -Math.PI / 2;
+  // sits above BOTH ground planes — goals land on the raised footpath
+  // (top 0.22) as often as the road; at 0.06 the disc was buried under
+  // the paving for footpath goals (s25)
+  disc.position.y = 0.24;
+  g.add(disc);
   if (!beamAlpha) beamAlpha = beamAlphaTexture();
   const beam = new THREE.Mesh(
     new THREE.CylinderGeometry(0.45, 0.6, 3.8, 12, 1, true),
@@ -55,10 +117,10 @@ function buildMarker(color) {
   // Spinning diamond reads as "gameplay marker" — a plain cube read as a
   // mystery box glued to the skyline.
   const icon = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.32),
+    new THREE.OctahedronGeometry(0.42),
     new THREE.MeshToonMaterial({ color, emissive: color, emissiveIntensity: 1.5 })
   );
-  icon.position.y = 1.9;
+  icon.position.y = 2.1;
   g.add(icon);
   g.userData.icon = icon;
   g.userData.ring = ring;
@@ -125,23 +187,26 @@ export class Missions {
   }
 
   update(dt, playerPos, time) {
-    // Markers sit dark in daylight (main.js sets nightFactor): an additive
+    // Markers sat dark in daylight (main.js sets nightFactor): an additive
     // yellow pillar at full strength at noon read as a glowing banana slab
-    // over the street. Same class as the s12 neon-trim / traffic-lens fix.
+    // over the street. But the s13 fix over-dimmed — the s25 evidence batch
+    // couldn't SEE a goal past 30m (ring ×0.16 = swamp puddle, icon dark).
+    // New split: the painted disc + near-full-colour ring + painted toon
+    // icon carry DAY, the beam + emissive carry NIGHT.
     const night = this.nightFactor || 0;
     // Marker + arrow animation
     for (const m of [this.pickup, this.dropoff]) {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = time * 2;
-      m.userData.icon.position.y = 1.9 + Math.sin(time * 3) * 0.25;
-      m.userData.icon.material.emissiveIntensity = 0.5 + night * 1.0;
-      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar(0.45 + night * 0.55);
-      // the toon ring too — saturated candy gold in full sun otherwise
-      m.userData.ring.material.color.setHex(m.userData.color).multiplyScalar(0.16 + night * 0.84);
-      // Beam is strong from afar (it's the wayfinding cue) but fades out up
-      // close, where it would otherwise fill the screen like frosted glass
+      m.userData.icon.position.y = 2.1 + Math.sin(time * 3) * 0.25;
+      m.userData.icon.material.emissiveIntensity = 0.12 + night * 1.4;
+      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar(0.3 + night * 0.7);
+      // painted steel ring, not a swamp puddle (was 0.16 at day)
+      m.userData.ring.material.color.setHex(m.userData.color).multiplyScalar(0.78 + night * 0.22);
+      // Beam: faint hint by day, proper pillar at night — wayfinding with
+      // the disc, never a flood slab up close
       const d = m.position.distanceTo(playerPos);
-      m.userData.beam.material.opacity = 0.32 * THREE.MathUtils.clamp((d - 9) / 26, 0.1, 1);
+      m.userData.beam.material.opacity = (0.13 + night * 0.22) * THREE.MathUtils.clamp((d - 9) / 26, 0.1, 1);
     }
     if (this.state === 'idle') {
       this.cooldown -= dt;

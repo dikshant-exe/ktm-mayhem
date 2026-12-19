@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { roads, SPACING, ROAD_HALF } from './city.js';
+import { markerDiscTexture } from './missions.js';
 
 // Story mode: an original comedy-crime campaign.
 //
@@ -49,6 +50,18 @@ function marker(color) {
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.3;
   g.add(ring);
+  // Painted ground target (s25): the day-dimmed ring/beam/icon were
+  // invisible past 30m — same fix class as missions.js.
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(1.72, 28),
+    new THREE.MeshLambertMaterial({ color, map: markerDiscTexture(), transparent: true })
+  );
+  disc.rotation.x = -Math.PI / 2;
+  // sits above BOTH ground planes — goals land on the raised footpath
+  // (top 0.22) as often as the road; at 0.06 the disc was buried under
+  // the paving for footpath goals (s25)
+  disc.position.y = 0.24;
+  g.add(disc);
   if (!beamAlpha) beamAlpha = beamAlphaTexture();
   const beam = new THREE.Mesh(
     new THREE.CylinderGeometry(0.45, 0.6, 3.8, 12, 1, true),
@@ -60,10 +73,10 @@ function marker(color) {
   beam.position.y = 2.0;
   g.add(beam);
   const icon = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.32),
+    new THREE.OctahedronGeometry(0.42),
     new THREE.MeshToonMaterial({ color, emissive: color, emissiveIntensity: 1.5 })
   );
-  icon.position.y = 1.9;
+  icon.position.y = 2.1;
   g.add(icon);
   g.userData.icon = icon;
   g.userData.ring = ring;
@@ -255,19 +268,21 @@ export class Story {
 
   update(dt, pos, { driving, vehicleKmh, stars }) {
     this._time += dt;
-    // Markers sit dark in daylight (main.js sets nightFactor) — same additive
-    // glow-at-noon class as the missions markers.
+    // Markers sat dark in daylight (main.js sets nightFactor) — the s25
+    // evidence batch showed a goal past 30m was unfindable (ring ×0.16,
+    // dark icon). New split as in missions.js: disc + ring + painted icon
+    // carry DAY, beam + emissive carry NIGHT.
     const night = this.nightFactor || 0;
     // marker bob + distance-faded beam
     for (const m of [this.markerGiver, this.markerGoal]) {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = this._time * 2.2;
-      m.userData.icon.position.y = 1.9 + Math.sin(this._time * 3) * 0.25;
-      m.userData.icon.material.emissiveIntensity = 0.5 + night * 1.0;
-      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar(0.45 + night * 0.55);
-      // the toon ring too — saturated candy gold in full sun otherwise
-      m.userData.ring.material.color.setHex(m.userData.color).multiplyScalar(0.16 + night * 0.84);
-      m.userData.beam.material.opacity = 0.28 * THREE.MathUtils.clamp((m.position.distanceTo(pos) - 9) / 26, 0.1, 1);
+      m.userData.icon.position.y = 2.1 + Math.sin(this._time * 3) * 0.25;
+      m.userData.icon.material.emissiveIntensity = 0.12 + night * 1.4;
+      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar(0.3 + night * 0.7);
+      // painted steel ring, not a swamp puddle (was 0.16 at day)
+      m.userData.ring.material.color.setHex(m.userData.color).multiplyScalar(0.78 + night * 0.22);
+      m.userData.beam.material.opacity = (0.13 + night * 0.22) * THREE.MathUtils.clamp((m.position.distanceTo(pos) - 9) / 26, 0.1, 1);
     }
 
     if (this.state === 'to-giver') {

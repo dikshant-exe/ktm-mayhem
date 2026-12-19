@@ -789,6 +789,163 @@ function makeBlockSlabTexture() {
   return t;
 }
 
+// Corrugated tin roof sheeting: sinusoidal ridge shading (the sheet's ribs
+// run along V), fixing-bolt rust streaks, faded paint patches, eave grime.
+// Drawn mid-grey-neutral so the per-roof material colour tints multiply —
+// one texture serves rust-red, oxide-red, blue-grey, green and zinc roofs.
+function makeTinRoofTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#b9b6b0';
+  ctx.fillRect(0, 0, 512, 512);
+  // corrugation: vertical light/dark bands, ~16 ribs per sheet (a 4-8m roof
+  // lands ribs at 25-50cm — right for metre-ish sheet widths)
+  for (let x = 0; x < 512; x++) {
+    const rib = Math.sin((x / 512) * Math.PI * 2 * 16);
+    const v = 178 + rib * 26;
+    ctx.fillStyle = `rgb(${v | 0},${(v - 3) | 0},${(v - 8) | 0})`;
+    ctx.fillRect(x, 0, 1, 512);
+  }
+  // subtle across-rib shading (each crest catches a highlight)
+  for (let i = 0; i < 16; i++) {
+    const x = (i / 16) * 512;
+    const grad = ctx.createLinearGradient(x - 6, 0, x + 6, 0);
+    grad.addColorStop(0, 'rgba(60,58,54,0.10)');
+    grad.addColorStop(0.5, 'rgba(255,253,248,0.13)');
+    grad.addColorStop(1, 'rgba(60,58,54,0.10)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - 8, 0, 16, 512);
+  }
+  // fixing bolts down the ribs with rust halos
+  for (let i = 0; i < 40; i++) {
+    const x = ((i % 8) + 0.5) * 64 + (Math.random() - 0.5) * 6;
+    const y = Math.floor(i / 8) * 96 + 30 + Math.random() * 40;
+    ctx.fillStyle = 'rgba(52,38,30,0.55)';
+    ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+    const grad = ctx.createRadialGradient(x, y, 1, x, y, 14 + Math.random() * 16);
+    grad.addColorStop(0, 'rgba(122,64,38,0.34)');
+    grad.addColorStop(1, 'rgba(122,64,38,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - 32, y - 32, 64, 64);
+  }
+  // long rust runs under a few bolts + sheet-lap seams
+  ctx.strokeStyle = 'rgba(110,58,32,0.22)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 6; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 300;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (Math.random() - 0.5) * 10, y + 90 + Math.random() * 140); ctx.stroke();
+  }
+  // sheet-lap horizontal seams every ~1/3
+  ctx.strokeStyle = 'rgba(58,54,50,0.28)';
+  ctx.lineWidth = 4;
+  for (const y of [170, 341]) {
+    ctx.beginPath(); ctx.moveTo(0, y + (Math.random() - 0.5) * 6); ctx.lineTo(512, y + (Math.random() - 0.5) * 6); ctx.stroke();
+  }
+  // faded/patchy paint blotches (sun-bleached sheets replaced piecemeal)
+  for (let i = 0; i < 14; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512, r = 30 + Math.random() * 90;
+    const light = Math.random() < 0.5;
+    const g = light ? 205 : 118;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(${g},${g - 6},${g - 14},${0.13 + Math.random() * 0.15})`);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // grime at the tile edges (eaves darken)
+  for (const [y0, y1] of [[0, 26], [486, 512]]) {
+    const grad = ctx.createLinearGradient(0, y0, 0, y1);
+    grad.addColorStop(0, 'rgba(46,42,38,0.20)');
+    grad.addColorStop(1, 'rgba(46,42,38,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, Math.min(y0, y1), 512, 26);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// Worn concrete/plaster roof slab: mottled grey weathering, hairline
+// contraction joints, stain blooms — the taller replacements' tops.
+function makeConcreteRoofTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#aaa7a0';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 16; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, r = 26 + Math.random() * 70;
+    const g = 128 + Math.random() * 46;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(${g},${g - 4},${g - 12},${0.12 + Math.random() * 0.15})`);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // rain-stain streaks from parapets
+  ctx.strokeStyle = 'rgba(84,80,72,0.16)';
+  ctx.lineWidth = 2.5;
+  for (let i = 0; i < 8; i++) {
+    const x = Math.random() * 256;
+    ctx.beginPath(); ctx.moveTo(x, Math.random() * 40); ctx.lineTo(x + (Math.random() - 0.5) * 14, 90 + Math.random() * 150); ctx.stroke();
+  }
+  // hairline contraction joints
+  ctx.strokeStyle = 'rgba(66,62,56,0.20)';
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    let x = Math.random() * 256, y = Math.random() * 256;
+    ctx.moveTo(x, y);
+    for (let s = 0; s < 4; s++) { x += (Math.random() - 0.5) * 90; y += (Math.random() - 0.5) * 90; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  // aggregate speckle
+  for (let i = 0; i < 2600; i++) {
+    const g = 110 + Math.random() * 60;
+    ctx.fillStyle = `rgba(${g},${g - 4},${g - 12},${0.10 + Math.random() * 0.15})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.2, 1.2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// Roof material caches — one material per (scope, kind, colour) so the
+// merged buckets stay tiny. SCOPE MATTERS: Thamel geometries go through
+// normalizeGeo (they carry a vertex-color attribute) while the generic
+// blocks push raw boxes (no color attribute) — sharing a material between
+// the two builders would mix attribute conventions in one merge bucket and
+// mergeGeometries would drop the whole bucket (s25: the mud roofs vanished).
+// Tin reads matte (rusted sheets); concrete rougher.
+const _roofMats = new Map();
+// Rooftop sheeting palette (s25 roofscape): rust, oxide red, blue-grey,
+// faded green, dull zinc — the real KTM tin sea. Concrete slabs for the
+// taller replacements. Module level: both the Thamel and generic builders.
+const TIN_ROOF_COLORS = [0x9c5a40, 0xa85148, 0x8fa1ad, 0x7d9080, 0xa9a49b];
+const CONC_ROOF_COLORS = [0x9a958c, 0xa39e94, 0x8e897f];
+let _tinTex = null, _concTex = null;
+function roofMatFor(scope, kind, color) {
+  const key = scope + kind + color.toString(16);
+  let m = _roofMats.get(key);
+  if (!m) {
+    if (kind === 'tin') {
+      if (!_tinTex) _tinTex = makeTinRoofTexture();
+      m = new THREE.MeshStandardMaterial({ color, map: _tinTex, roughness: 0.82, metalness: 0.12 });
+    } else {
+      if (!_concTex) _concTex = makeConcreteRoofTexture();
+      m = new THREE.MeshStandardMaterial({ color, map: _concTex, roughness: 0.95 });
+    }
+    _roofMats.set(key, m);
+  }
+  return m;
+}
+
 // Worn fired-brick paving for the temple square: staggered courses of
 // hand-fired bricks (kiln-scattered tones, some overburnt dark, some dusty
 // ochre), sandy joints, dust drifting between courses, pale polished arcs
@@ -1973,6 +2130,28 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
         side.ax === 'x' ? cx + aMid : cx + bodyLat,
         height / 2,
         side.ax === 'x' ? cz + bodyLat : cz + aMid);
+      // ROOFSCAPE (s25): the flat painted body top made every roof in the
+      // city read pale cream from the air and from the hillsides. Real KTM
+      // low-rise is a sea of corrugated tin (rust/oxide-red/blue-grey/green
+      // /zinc), with grey concrete slabs on the taller replacements and a
+      // few mud-terrace tans. Slab overhangs the body slightly, like real
+      // sheeting pinned past the wall line.
+      {
+        const rRoll = rng();
+        const rKind = rRoll < 0.58 ? 'tin' : rRoll < 0.88 ? 'conc' : 'mud';
+        const rColor = rKind === 'tin'
+          ? TIN_ROOF_COLORS[Math.floor(rng() * TIN_ROOF_COLORS.length)]
+          : rKind === 'conc' ? CONC_ROOF_COLORS[Math.floor(rng() * CONC_ROOF_COLORS.length)]
+            : 0x9d8f78;
+        const roofBkt = ensureBucket('roof' + rKind + rColor.toString(16), () => roofMatFor('thamel', rKind === 'tin' ? 'tin' : 'conc', rColor));
+        addPrim(side.ax === 'x'
+          ? new THREE.BoxGeometry(w + 0.3, 0.16, depth + 0.3)
+          : new THREE.BoxGeometry(depth + 0.3, 0.16, w + 0.3),
+          roofBkt,
+          side.ax === 'x' ? cx + aMid : cx + bodyLat,
+          height + 0.08,
+          side.ax === 'x' ? cz + bodyLat : cz + aMid);
+      }
       if (bay) {
         const bayW = bay.mods * spacing;
         const aBay = -face + (i + bay.start) * spacing + bayW / 2;
@@ -1997,7 +2176,7 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
           const p = wPos(i + m);
           addModule('Prop_ACUnit', new THREE.Vector3(
             side.ax === 'x' ? p.x + (rng() - 0.5) * spacing : cx + side.latSign * (face - 1.5 - rng() * 2.5),
-            height + 0.05,
+            height + 0.26, // sits ON the roof slab (slab top = height + 0.16)
             side.ax === 'x' ? cz + side.latSign * (face - 1.5 - rng() * 2.5) : p.z + (rng() - 0.5) * spacing
           ), rng() * Math.PI);
         }
@@ -2348,6 +2527,18 @@ export function buildCity(scene) {
             const sw = w - 1.6, sd = d - 1.6, sh = 2.9;
             addBox(facadeMatFor(fi, sw, sh), x, h + sh / 2, z, sw, sh, sd);
             h += sh;
+          }
+          // ROOFSCAPE (s25): same tin/concrete/mud roof slabs as Thamel —
+          // the outskirt blocks' bare texture tops read pale cream from the
+          // air. Slab spans the whole house; setback tops keep their own.
+          {
+            const rRoll = rng();
+            const rKind = rRoll < 0.58 ? 'tin' : rRoll < 0.88 ? 'conc' : 'mud';
+            const rColor = rKind === 'tin'
+              ? TIN_ROOF_COLORS[Math.floor(rng() * TIN_ROOF_COLORS.length)]
+              : rKind === 'conc' ? CONC_ROOF_COLORS[Math.floor(rng() * CONC_ROOF_COLORS.length)]
+                : 0x9d8f78;
+            addBox(roofMatFor('generic', rKind === 'tin' ? 'tin' : 'conc', rColor), x, h + 0.08, z, w + 0.3, 0.16, d + 0.3);
           }
           // Parapet ring on flat roofs
           if (!plain && h > 4 && rng() < 0.6) {

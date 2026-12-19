@@ -1215,3 +1215,47 @@ police: no constable, no cruiser, no legend — it read as road works.
       approach + close (s24rb3_*): reads as a manned checkpoint now.
 - Gates: build passes; bughunt 40s clean; story 7/7, Rs 3350; no perf census
   re-run (2 rare rigged chars behind a 4-star gate — negligible).
+
+## Session 25 (Dec 2026) — roofscape variety, the unfindable daylight marker
+Fresh evidence batch (s25*) over scenes never or rarely judged: the hero ON FOOT
+(never judged up close), animals, AI traffic in motion, a daytime police chase,
+a live mission in progress, the wire canopy from below, and full-city aerials.
+- VERDICT, no bug: the rigged hero, cows, street canyons and the cruiser all
+  hold up (the "floating light bar" in the chase shot was a SECOND cruiser's
+  bar directly behind — live census showed every bar mounted right; carried
+  taillight-pad item re-judged proportionate at honest distance).
+- HARNESS: lane-follow AI vehicles do not populate .vel — probe .speed
+  (vehicles.js AI path); vel stays 0 so any speed filter on vel selects
+  nothing. Marker probes must set goal positions derived from live state;
+  road-line coords are multiples of 46 (roads = -184..184 step 46).
+- [x] ROOFSCAPE (worst city-wide toy-tell left): every roof in the city was
+      the flat painted body top — aerials read as a uniform pale-cream
+      waffle iron. Both builders now drop a roof slab per building: 58%
+      corrugated tin (5-colour palette: rust, oxide red, blue-grey, faded
+      green, zinc — canvas ridges + bolt-rust halos + lap seams + paint
+      patches), 30% worn concrete, 12% mud-tan terrace. Thamel AC units
+      re-seated on the slab. Aerials + hillside reads now show the real
+      KTM tin sea (s25_aerial_* before/after is night and day).
+      LESSON: the Thamel buckets (normalizeGeo adds a vertex-color attr)
+      and the generic-block buckets (raw boxes, no color attr) must NEVER
+      share a material — mergeGeometries dropped the whole mixed bucket
+      (console.error + vanish). roofMatFor() now caches per scope.
+- [x] DAYLIGHT MISSION MARKERS WERE UNFINDABLE (the s13 day-dim overdid
+      it): ring x0.16 = swamp-green puddle, icon emissive 0.5 = dark,
+      additive beam = pale goo; past 30m a goal simply did not exist
+      (verified in the evidence batch). Fix in story.js + missions.js
+      (races gates already judged fine): painted Lambert ground disc
+      (shared white target pattern, tinted per colour, dust-scuffed) that
+      picks up real sun/shade and reads from the air; ring day dial
+      0.16 -> 0.78; icon emissive 0.12+night*1.4, size 0.32 -> 0.42;
+      beam faint by day (0.13), proper pillar at night. ALSO: goals land
+      on the footpath half the time and the disc was at y=0.06 — BURIED
+      under the 0.22 footpath slab; now y=0.24, above both surfaces.
+      Verified: eye level, 60m down the street, glancing, night (s25_marker_*).
+- Carried forward: grey slab box w/ saturated red slab top seen once at a
+  corner in s25_mission_marker_far — not a kit miss (census clean), not in
+  any aerial or grey-material sweep; unreproduced, likely a market-stall
+  canopy at glancing angle. Repro needs a pinned seed.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors); story
+  end-to-end 7/7, Rs 3350; perf phone 1597 calls / 2.96M tris vs baseline
+  HEAD re-measured same session 1789 / 3.02M — no regression.
