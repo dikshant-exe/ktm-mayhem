@@ -78,7 +78,8 @@ export class Missions {
 
     // Guide arrow above the player — a slim tapered dart, not a billboard.
     this.arrow = new THREE.Group();
-    const arrowMat = new THREE.MeshToonMaterial({ color: 0xffd94d, emissive: 0xffd94d, emissiveIntensity: 0.4 });
+    const arrowMat = new THREE.MeshToonMaterial({ color: 0xffd94d, emissive: 0xffd94d, emissiveIntensity: 0.08 });
+    this.arrowMat = arrowMat; // s23 daylight dial in update()
     // Tapering 4-sided shaft: thin at the tail, thick where it meets the head
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.19, 0.95, 4), arrowMat);
     shaft.rotation.x = Math.PI / 2;
@@ -133,10 +134,10 @@ export class Missions {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = time * 2;
       m.userData.icon.position.y = 1.9 + Math.sin(time * 3) * 0.25;
-      m.userData.icon.material.emissiveIntensity = 0.22 + night * 1.28;
-      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar(0.16 + night * 0.84);
+      m.userData.icon.material.emissiveIntensity = 0.5 + night * 1.0;
+      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar(0.45 + night * 0.55);
       // the toon ring too — saturated candy gold in full sun otherwise
-      m.userData.ring.material.color.setHex(m.userData.color).multiplyScalar(0.34 + night * 0.66);
+      m.userData.ring.material.color.setHex(m.userData.color).multiplyScalar(0.16 + night * 0.84);
       // Beam is strong from afar (it's the wayfinding cue) but fades out up
       // close, where it would otherwise fill the screen like frosted glass
       const d = m.position.distanceTo(playerPos);
@@ -167,6 +168,10 @@ export class Missions {
     // giant yellow chevron.
     if (t) {
       this.arrow.position.set(playerPos.x, 4.6 + Math.sin(time * 4) * 0.15, playerPos.z);
+      // s23: the arrow's constant 0.4 emissive slipped through the s13
+      // daylight-glow sweep — at noon it read as an amber blob glowing over
+      // the player/scooter. Same nightFactor dial as the markers.
+      this.arrowMat.emissiveIntensity = 0.08 + night * 1.1;
       const ang = Math.atan2(t.x - playerPos.x, t.z - playerPos.z);
       this.arrow.rotation.y = ang;
       if (this.camera) {

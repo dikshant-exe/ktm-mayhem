@@ -263,10 +263,10 @@ export class Story {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = this._time * 2.2;
       m.userData.icon.position.y = 1.9 + Math.sin(this._time * 3) * 0.25;
-      m.userData.icon.material.emissiveIntensity = 0.22 + night * 1.28;
-      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar(0.16 + night * 0.84);
+      m.userData.icon.material.emissiveIntensity = 0.5 + night * 1.0;
+      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar(0.45 + night * 0.55);
       // the toon ring too — saturated candy gold in full sun otherwise
-      m.userData.ring.material.color.setHex(m.userData.color).multiplyScalar(0.34 + night * 0.66);
+      m.userData.ring.material.color.setHex(m.userData.color).multiplyScalar(0.16 + night * 0.84);
       m.userData.beam.material.opacity = 0.28 * THREE.MathUtils.clamp((m.position.distanceTo(pos) - 9) / 26, 0.1, 1);
     }
 

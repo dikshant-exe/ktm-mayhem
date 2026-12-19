@@ -1218,6 +1218,7 @@ window.addEventListener('keydown', (e) => {
 const startBtn = document.getElementById('startBtn');
 startBtn.addEventListener('click', () => {
   centerEl.classList.add('hidden');
+  document.getElementById('hud').classList.remove('prestart');
   state.started = true;
   audio.start();
   applySettings();

@@ -412,9 +412,16 @@ export function buildTempoModel() {
   profile.quadraticCurveTo(1.55, 0.3, 1.4, 0.28);
   profile.quadraticCurveTo(0.5, 0.2, -0.8, 0.22);    // floor
   profile.quadraticCurveTo(-1.2, 0.22, -1.35, 0.3);
+  // s23: the shells were rotated +PI/2, which maps the profile's sloped nose
+  // to -Z — the OPPOSITE end from the single front wheel at +Z. The tempo
+  // drove tall-flat-end-first with the spare wheel hanging on the SLOPED
+  // nose, and the windshield/side-window panels (placed near +Z) sat buried
+  // inside the hull: a windowless brown loaf with a half-sunk spare.
+  // -PI/2 puts the nose at +Z over the front wheel; extrude then spans
+  // x in [-depth, 0], so the centring offsets flip sign too.
   const shell = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, { depth: 1.15, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 3 }), paint);
-  shell.rotation.y = Math.PI / 2;
-  shell.position.set(-0.575, 0.05, 0);
+  shell.rotation.y = -Math.PI / 2;
+  shell.position.set(0.575, 0.05, 0);
   g.add(shell);
 
   // Dark rub strips along the tub sides — with tub + canopy in one paint
@@ -441,17 +448,21 @@ export function buildTempoModel() {
   canopyProfile.lineTo(-1.3, 0.96);                          // underside rear
   canopyProfile.quadraticCurveTo(-1.44, 0.96, -1.48, 0.98);
   const canopy = new THREE.Mesh(new THREE.ExtrudeGeometry(canopyProfile, { depth: 1.3, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.04, bevelSegments: 2 }), paint);
-  canopy.rotation.y = Math.PI / 2;
-  canopy.position.set(-0.65, 0.05, 0);
+  canopy.rotation.y = -Math.PI / 2;
+  canopy.position.set(0.65, 0.05, 0);
   g.add(canopy);
 
-  // Windshield + side windows (dark inset panels)
+  // Windshield + side windows (dark panels). s23: these were buried INSIDE
+  // the hull (sides at ±0.48 vs a 0.635 half-width hull; windshield inside
+  // the old rear slope) — no glass was ever visible from outside. Side
+  // panels now break the hull skin; the windshield rises proud from the
+  // nose slope like a real rickshaw's front frame.
   const winMat = mat(0x35404f, 0x11161d, 0.1);
   const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.45, 0.06), winMat);
-  windshield.position.set(0, 0.95, 0.98);
-  windshield.rotation.x = -0.35;
+  windshield.position.set(0, 0.9, 1.06);
+  windshield.rotation.x = -0.42;
   g.add(windshield);
-  for (const sx of [-0.48, 0.48]) {
+  for (const sx of [-0.645, 0.645]) {
     const side = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.38, 0.9), winMat);
     side.position.set(sx, 0.95, 0.15);
     g.add(side);
@@ -469,7 +480,7 @@ export function buildTempoModel() {
   const spare = kenneyWheel('wheel-dark');
   if (spare) {
     spare.rotation.y = Math.PI / 2; // axis along Z so the face points back
-    spare.position.set(0, 0.62, -1.44);
+    spare.position.set(0, 0.62, -1.53); // proud of the flat rear face (-1.41)
     g.add(spare);
   }
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.03), mat(0xf2f0e8));

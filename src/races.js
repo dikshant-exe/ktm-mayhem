@@ -254,8 +254,8 @@ export class Races {
     // additive halo used to read as a glowing gold coin on noon asphalt.
     const night = this.nightFactor || 0;
     this.halo.material.opacity = 0.05 + night * 0.27;
-    this.cpRingMat.emissiveIntensity = 0.22 + night * 1.08;
-    this.cpBeamMat.color.setHex(0x69f0ae).multiplyScalar(0.16 + night * 0.84);
+    this.cpRingMat.emissiveIntensity = 0.5 + night * 0.8;
+    this.cpBeamMat.color.setHex(0x69f0ae).multiplyScalar(0.45 + night * 0.55);
 
     if (this.state === 'idle') {
       this.ring.visible = this.cooldown <= 0;

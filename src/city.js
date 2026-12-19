@@ -363,25 +363,30 @@ function makeAsphaltTexture() {
   ctx.fillStyle = '#6b655c';
   ctx.fillRect(0, 0, 512, 512);
   // Low-frequency mottling so the 12m repeat doesn't read as a pattern:
-  // big soft cloudy patches of slightly different tone.
+  // big soft cloudy patches of slightly different tone. s23: capped darker —
+  // the old +30-bright patches read as pale tonal blotches in sunlight.
   for (let i = 0; i < 26; i++) {
-    const g = 92 + Math.random() * 30;
+    const g = 86 + Math.random() * 22;
     const x = Math.random() * 512, y = Math.random() * 512, r = 60 + Math.random() * 130;
     const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, `rgba(${g},${g - 4},${g - 10},${0.10 + Math.random() * 0.12})`);
+    grad.addColorStop(0, `rgba(${g},${g - 4},${g - 10},${0.08 + Math.random() * 0.10})`);
     grad.addColorStop(1, `rgba(${g},${g - 4},${g - 10},0)`);
     ctx.fillStyle = grad;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  // Aggregate speckle — two passes, fine and coarse
+  // Aggregate speckle — two passes, fine and coarse. s23: the old bright
+  // wide-alpha speckle (g up to 154 at alpha 0.40) clustered into milky
+  // salt-white blotches under the sun at 5-15m — bird droppings on the
+  // tarmac. Stones stay a few points above the base and quiet in alpha;
+  // the relief lives in the bump/roughness map, not the albedo.
   for (let i = 0; i < 9000; i++) {
-    const g = 96 + Math.random() * 58;
-    ctx.fillStyle = `rgba(${g},${g - 2},${g - 9},${0.14 + Math.random() * 0.26})`;
+    const g = 88 + Math.random() * 30;
+    ctx.fillStyle = `rgba(${g},${g - 2},${g - 9},${0.07 + Math.random() * 0.09})`;
     ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 1.5);
   }
   for (let i = 0; i < 1600; i++) {
-    const g = 68 + Math.random() * 48;
-    ctx.fillStyle = `rgba(${g},${g - 2},${g - 8},${0.12 + Math.random() * 0.2})`;
+    const g = 70 + Math.random() * 26;
+    ctx.fillStyle = `rgba(${g},${g - 2},${g - 8},${0.08 + Math.random() * 0.08})`;
     ctx.fillRect(Math.random() * 512, Math.random() * 512, 2.6, 2.6);
   }
   // Wheel tracks: polished (darker + slightly oily) bands where tyres run.
@@ -470,27 +475,32 @@ function makeAsphaltSurfaceMap() {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#9a9a9a';
+  ctx.fillStyle = '#b8b8b8';
   ctx.fillRect(0, 0, 256, 256);
-  // aggregate: dense fine speckle, bright stones over mid base
+  // aggregate: dense fine speckle, bright stones over mid base. s23: the
+  // whole map rides ~0.25 brighter — roughnessMap multiplies the material's
+  // roughness 1.0, and the old 0.60 base let the noon sun paint milky
+  // specular blotches across every sunlit street.
   for (let i = 0; i < 3600; i++) {
-    const g = 120 + Math.random() * 100;
-    ctx.fillStyle = `rgba(${g},${g},${g},${0.35 + Math.random() * 0.45})`;
+    const g = 130 + Math.random() * 90;
+    ctx.fillStyle = `rgba(${g},${g},${g},${0.3 + Math.random() * 0.4})`;
     ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.2, 1.2);
   }
   for (let i = 0; i < 500; i++) {
-    const g = 70 + Math.random() * 70;
-    ctx.fillStyle = `rgba(${g},${g},${g},${0.4 + Math.random() * 0.4})`;
+    const g = 95 + Math.random() * 70;
+    ctx.fillStyle = `rgba(${g},${g},${g},${0.35 + Math.random() * 0.35})`;
     ctx.fillRect(Math.random() * 256, Math.random() * 256, 2.2, 2.2);
   }
-  // polished wheel tracks: dark (smooth + slightly recessed). Same lane
+  // polished wheel tracks: darker (smooth + slightly recessed). Same lane
   // geometry as the color map: lanes at ±2.2m of a 10m road => ±0.44 U.
+  // s23: floored at ~0.42 roughness — the old 0.20-0.27 polish read as a
+  // wet mirror streak down the lane under the sun.
   for (const u of [-0.44, 0.44]) {
     const x = 128 + u * 110;
     const g = ctx.createRadialGradient(x, 128, 4, x, 128, 44);
-    g.addColorStop(0, 'rgba(52,52,52,0.55)');
-    g.addColorStop(0.7, 'rgba(70,70,70,0.3)');
-    g.addColorStop(1, 'rgba(70,70,70,0)');
+    g.addColorStop(0, 'rgba(108,108,108,0.55)');
+    g.addColorStop(0.7, 'rgba(120,120,120,0.3)');
+    g.addColorStop(1, 'rgba(120,120,120,0)');
     ctx.fillStyle = g;
     ctx.save();
     ctx.translate(x, 128);
@@ -503,6 +513,54 @@ function makeAsphaltSurfaceMap() {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 4;
+  return t;
+}
+
+// Zebra-bar wear: paint body intact in the middle, tyres scrub BOTH ends of
+// every bar (wheels roll across the bar ends entering/leaving the crossing),
+// edge nibbles break the crisp rectangle. s23: zebras reused the dash
+// texture, whose mid-bar scuff clusters read as grime dots on paper cards.
+function makeZebraTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 64, 256);
+  ctx.fillStyle = 'rgba(255,255,255,1)';
+  const pad = 6;
+  ctx.fillRect(pad, 4, 64 - pad * 2, 248);
+  const hole = (x, y, r, a) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(0,0,0,${a})`);
+    g.addColorStop(0.7, `rgba(0,0,0,${a * 0.5})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.globalCompositeOperation = 'source-over';
+  };
+  // End scrub bands — wide shallow bites where tyres cross
+  for (const y0 of [8, 236]) {
+    for (let i = 0; i < 9; i++) {
+      hole(6 + Math.random() * 52, y0 + (Math.random() - 0.5) * 26, 4 + Math.random() * 8, 0.45 + Math.random() * 0.35);
+    }
+  }
+  // Sparse mid-bar wear + thin scrub scratches
+  for (let i = 0; i < 6; i++) hole(8 + Math.random() * 48, 40 + Math.random() * 176, 2.5 + Math.random() * 4, 0.4 + Math.random() * 0.3);
+  for (let i = 0; i < 5; i++) {
+    const y = Math.random() * 256;
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.fillRect(6 + Math.random() * 24, y, 12 + Math.random() * 30, 1.2 + Math.random() * 1.6);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // Ragged edge nibbles
+  for (let i = 0; i < 22; i++) {
+    const side = Math.random() < 0.5 ? pad : 64 - pad;
+    hole(side, Math.random() * 256, 2 + Math.random() * 4, 0.5 + Math.random() * 0.4);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -2122,7 +2180,7 @@ export function buildCity(scene) {
   // "empty wide road" tell in the s21 sweep. Worn white bars on every
   // approach of every intersection, same chalk family as the dashes.
   {
-    const zTex = makeDashTexture();
+    const zTex = makeZebraTexture();
     const zGeo = new THREE.PlaneGeometry(0.55, 2.6);
     const zMat = new THREE.MeshLambertMaterial({ map: zTex, transparent: true, depthWrite: false });
     const stripesPer = 11;
@@ -2144,7 +2202,7 @@ export function buildCity(scene) {
             m4.compose(new THREE.Vector3(x, 0.034, z), qZV, new THREE.Vector3(sc, sc, 1));
             zebras.setMatrixAt(zi, m4);
             const wear = Math.random();
-            zColor.setRGB(0.82 - wear * 0.16, 0.80 - wear * 0.17, 0.72 - wear * 0.16);
+            zColor.setRGB(0.76 - wear * 0.10, 0.74 - wear * 0.10, 0.66 - wear * 0.10);
             zebras.setColorAt(zi, zColor);
             zi++;
           }
@@ -2156,7 +2214,7 @@ export function buildCity(scene) {
             m4.compose(new THREE.Vector3(x, 0.034, z), qZH, new THREE.Vector3(sc, sc, 1));
             zebras.setMatrixAt(zi, m4);
             const wear = Math.random();
-            zColor.setRGB(0.82 - wear * 0.16, 0.80 - wear * 0.17, 0.72 - wear * 0.16);
+            zColor.setRGB(0.76 - wear * 0.10, 0.74 - wear * 0.10, 0.66 - wear * 0.10);
             zebras.setColorAt(zi, zColor);
             zi++;
           }
