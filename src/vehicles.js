@@ -544,24 +544,85 @@ export function buildPoliceModel() {
   const g = built.scene;
   const { wheels, steer } = collectWheels(g);
   const lights = addVehicleLights(g);
-  // Light bar (red + blue halves) — flashed by the police AI when pursuing
+  // Light bar: slim dark housing with two low lenses. The old build was two
+  // naked saturated red/blue boxes twice this size sitting straight on the
+  // roof — Duplo bricks (s20 evidence). Lenses keep the material refs the
+  // pursuit flash writes (police.js sets emissiveIntensity 1.6/0.1).
   const box = new THREE.Box3().setFromObject(g);
   const s = g.scale.x || 1;
   const min = box.min.clone().divideScalar(s);
   const size = box.getSize(new THREE.Vector3()).divideScalar(s);
-  const barY = min.y + size.y + 0.09;
-  const barR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.3), mat(0xff3333, 0xff3333, 0.2));
-  barR.position.set(-0.3, barY, min.z + size.z * 0.45);
-  const barB = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.3), mat(0x3366ff, 0x3366ff, 0.2));
-  barB.position.set(0.3, barY, min.z + size.z * 0.45);
-  g.add(barR, barB);
+  const barY = min.y + size.y + 0.055;
+  const barZ = min.z + size.z * 0.45;
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.07, 0.30), mat(0x23272d));
+  housing.position.set(0, barY + 0.035, barZ);
+  const barR = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.24), mat(0xd8262e, 0xd8262e, 0.55));
+  barR.position.set(-0.33, barY + 0.10, barZ);
+  const barB = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.24), mat(0x2b5fd9, 0x2b5fd9, 0.55));
+  barB.position.set(0.33, barY + 0.10, barZ);
+  g.add(housing, barR, barB);
+
+  // Livery: navy side band + POLICE door plates. The old cruiser was an
+  // anonymous white/grey sedan — nothing said POLICE until the bar lit.
+  // The Kenney body TAPERS (max bbox width is the wheel-arch flare), so the
+  // band/plate x comes from a raycast at the exact mount height, not from
+  // halfW — the first pass floated planks 30 cm off the body (s20 evidence).
+  const halfW = size.x / 2;
+  g.updateMatrixWorld(true);
+  const sideX = (yLoc, zLoc, sign) => {
+    const R = halfW + 2.0;
+    const ray = new THREE.Raycaster(
+      new THREE.Vector3(sign * R * s, yLoc * s, zLoc * s),
+      new THREE.Vector3(-sign, 0, 0), 0, (R + 1.5) * s);
+    const hits = ray.intersectObject(g, true);
+    return hits.length ? hits[0].point.x / s + sign * 0.014 : sign * halfW;
+  };
+  const bandY = min.y + size.y * 0.40;
+  const bandZ = min.z + size.z * 0.52;
+  // mid-body span between the wheel arches (arches flare past the body skin)
+  const bandLen = 0.9;
+  for (const side of [-1, 1]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.17, bandLen), paintMat(0x1c2f52));
+    band.position.set(sideX(bandY, bandZ, side), bandY, bandZ);
+    g.add(band);
+    const plate = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.85, 0.21),
+      new THREE.MeshStandardMaterial({ map: policePlateTex(), roughness: 0.55, transparent: true })
+    );
+    plate.rotation.y = side * Math.PI / 2;
+    const plateY = min.y + size.y * 0.62;
+    const plateZ = min.z + size.z * 0.30;
+    plate.position.set(sideX(plateY, plateZ, side), plateY, plateZ);
+    g.add(plate);
+    band.userData.keep = true;
+    plate.userData.keep = true;
+  }
   const driver = addDriver(g);
   driver.traverse((o) => { o.userData.keep = true; });
+  housing.userData.keep = true;
   barR.userData.keep = true;
   barB.userData.keep = true;
   mergeVehicleBody(g);
   g.userData.paint = built.body && built.body.material ? built.body.material : mat(0xf2f2f2);
   return { group: g, wheels, steer, driver, lightbar: [barR, barB], tailMat: lights.tailMat, headlight: lights.headMat };
+}
+
+// 'POLICE' door decal. mirrored = true draws a flipped canvas for the -x
+// side (a plane rotated to face -x mirrors the texture).
+function policePlateTex(mirrored = false) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const x = c.getContext('2d');
+  if (mirrored) { x.translate(256, 0); x.scale(-1, 1); }
+  x.fillStyle = '#1c2f52';
+  x.font = 'bold 46px Arial, sans-serif';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText('POLICE', 128, 34);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
 }
 
 // Shared AI driving: steer a Vehicle toward a point with arcade inputs.

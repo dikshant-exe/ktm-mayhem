@@ -102,16 +102,23 @@ export function heightAt(az, r) {
   const wv = (vn(t, v, 3, 4, SEED + 17) - 0.5) * 0.55 * warpGrow;
   const tu = t + wu, tvv = v + wv;
 
-  // Ridged multifractal: crestline crag lives in the MID octaves — the
-  // street A/B ran the old weights (0.58 falloff from fu=4) and the range
-  // rendered as round cumulus lobes: one dominant smooth bump per 900 m of
-  // circumference with almost no high-frequency silhouette. Weights now
-  // nearly flat from a fu=6 base (crest spacing 160-600 m), which is what
-  // separates "jagged range" from "cloud bank".
-  let acc = 0, amp = 0.50, fu = 6, fvv = 1;
+  // CORRELATED ridged multifractal (s20 fix). The s19 bake summed five
+  // INDEPENDENT octaves with near-flat weights — each octave tiled the whole
+  // ring with same-size ridged cones, so every radius band carried ~90
+  // near-equal spikes (crest-spacing census: median 52 m, p10 19 m) and the
+  // snowline whitewashed them all into a uniform sawtooth wall. Real ranges
+  // chain: fine crag concentrates ON the dominant crests, cols stay smooth.
+  // The gain term (weight scaled by the previous octave's signal) does that.
+  // Azimuth frequencies grow x1.7 (rounded, stays integer so the ring
+  // closes) while radial cells still double — high octaves become radial
+  // spurs/gullies, not another azimuthal stripe grid.
+  let acc = 0, amp = 0.50, fu = 6, fvv = 1, prev = 1.0;
   for (let k = 0; k < 5; k++) {
-    acc += amp * ridged2(tu, tvv, fu, fvv, SEED + 31 + k * 57);
-    amp *= 0.74; fu *= 2; fvv *= 2;
+    const n = ridged2(tu, tvv, fu, fvv, SEED + 31 + k * 57);
+    acc += amp * n * lerp(0.30, 1.0, prev);
+    prev = n;
+    amp *= 0.72; fvv *= 2;
+    fu = Math.round(fu * 1.7);
   }
 
   // Massif envelope: 2D low-freq noise so whole radial sectors rise into
@@ -119,8 +126,13 @@ export function heightAt(az, r) {
   // rim — never a uniform amphitheatre). CALIBRATED: at these radii the
   // lattice only spans ~2 rows, so the sampled noise mean is ~0.6, not 0.5 —
   // the s19 bake assumed 0.5 and the giants came out 40% short (mean 51 m at
-  // r=410, zero snow above 148 m anywhere on the ring).
-  const massif = lerp(0.45, 1.50, vn(t, v * 0.6, 5, 2, SEED + 201));
+  // r=410, zero snow above 148 m anywhere on the ring). s20: vn^1.25 pushes
+  // the lows lower (deep cols between distinct giants, not one bumpy slab).
+  let massif = lerp(0.30, 1.52, Math.pow(vn(t, v * 0.6, 5, 2, SEED + 201), 1.25));
+  // second envelope octave: whole-ring section heights vary too (s20 — the
+  // 5-lattice alone left the crest TIPS stepping at a near-regular rhythm
+  // along the top edge of the far ring)
+  massif *= lerp(0.72, 1.28, vn(t, v * 0.35, 9, 1, SEED + 401));
 
   // Fine detail: terrain grain down to ~8 m so the baked normals carry
   // small-scale rock relief under the sun.
@@ -128,7 +140,7 @@ export function heightAt(az, r) {
             + (vn(t, v * 5.1, 320, 40, SEED + 61) - 0.5) * 4.5
             + (vn(t, v * 9.7, 640, 80, SEED + 43) - 0.5) * 2.2;
 
-  return env * 300.0 * massif * acc + det * smooth(420, 452, r) + plainH(t, r);
+  return env * 470.0 * massif * acc + det * smooth(420, 452, r) + plainH(t, r);
 }
 
 // Diagnostic: the height function's parts at one sample (tools use).
@@ -194,9 +206,12 @@ void main() {
   // Elevation-band albedo: valley olive foothills -> slate green mid ->
   // gray-brown high ranges. Steep faces shed their soil and show rock
   // (below the snow zone only).
-  vec3 foot = vec3(0.400, 0.420, 0.282);
-  vec3 mid  = vec3(0.312, 0.376, 0.348);
-  vec3 high = vec3(0.310, 0.338, 0.378);
+  vec3 foot = vec3(0.372, 0.388, 0.290);
+  vec3 mid  = vec3(0.318, 0.352, 0.322);
+  // s20: the high band was charcoal — dark slate albedo x shade flanks
+  // stacked to a storm-cloud wall over the street ends. Distant giants live
+  // in thick air and read pale blue-grey; the haze melt below leans on this.
+  vec3 high = vec3(0.372, 0.398, 0.442);
   vec3 rock = vec3(0.303, 0.307, 0.273);
   vec3 alb = mix(foot, mid, smoothstep(16.0, 70.0, y));
   alb = mix(alb, high, smoothstep(105.0, 185.0, y));
@@ -215,7 +230,7 @@ void main() {
   // (p90+ of the 660-1150 band) — slate rock grounds the range into the plain.
   float dn = vnRing(t, y * 0.004, 160.0, 40.0, 47.9) * 0.6
            + vnRing(t, y * 0.002, 340.0, 20.0, 83.3) * 0.4;
-  float line = 208.0 + (dn - 0.5) * 34.0;
+  float line = 192.0 + (dn - 0.5) * 34.0;
   float snowK = smoothstep(line, line + 18.0, y) * smoothstep(0.62, 0.40, steep);
   // Rock ribs + couloirs stripe the snowfields (kept from the analytic pass)
   float rib = vnRing(t, y * 0.0035, 150.0, 50.0, 5.3) * vnRing(t, y * 0.002, 60.0, 30.0, 1.7);
@@ -227,7 +242,11 @@ void main() {
   // tone and the range read as a cloud sheet.
   float ndl = dot(n, uSunDir);
   float wrap = clamp((ndl + 0.42) / 1.42, 0.0, 1.0);
-  vec3 col = alb * (uAmbCol * (0.58 + 0.42 * n.y) + uSunCol * (0.10 + 1.45 * wrap));
+  // ambient rises with elevation: high massifs sit in open skylight (the
+  // analytic pass carried a dayClear screen lift for the same reason — here
+  // the real geometry lets it be a light term)
+  float skyLift = smoothstep(70.0, 210.0, y) * 0.30;
+  vec3 col = alb * (uAmbCol * (0.58 + 0.42 * n.y + skyLift) + uSunCol * (0.10 + 1.45 * wrap));
   vec3 cap = vec3(0.957, 0.965, 0.973);
   // Snow shade is NOT white: sky-fill term drops with the normal so shaded
   // snowfields read pale blue-grey against lit caps (A/B: uniform snow shade
@@ -257,7 +276,7 @@ void main() {
   // Valley haze hugs the base (1.32) and thins toward the peaks (0.72) —
   // the range must RISE OUT of the plain, not float on it (street A/B: a
   // uniform haze factor left white masses sitting on the horizon line).
-  hz *= 1.32 - 0.60 * clamp(y / 260.0, 0.0, 1.0);
+  hz *= 1.32 - 0.78 * clamp(y / 260.0, 0.0, 1.0);
   // Noon thinning stays directional (s17): scatter strongest looking away
   // from the sun, sun-side headings keep their crispness.
   float dayClear = smoothstep(0.15, 0.55, uSunDir.y);
