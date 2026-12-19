@@ -75,20 +75,24 @@ function addVehicleLights(g) {
   const s = g.scale.x || 1;
   const size = box.getSize(new THREE.Vector3()).divideScalar(s);
   const min = box.min.clone().divideScalar(s);
-  const zRear = min.z - 0.02 / s;
-  const zFront = min.z + size.z + 0.02 / s;
+  const zRear = min.z - 0.06 / s;
+  const zFront = min.z + size.z + 0.06 / s;
   const y = min.y + size.y * 0.42;
   // Lamp slabs: base colour is dark glass — the emissive channel (driven
   // per-frame from the day/night factor) does all the glowing. Pale lit
   // slabs read as glowing toys at noon.
+  // They must sit FULLY outside the body: the bbox ends AT the protruding
+  // lamp faces, so a slab straddling that plane intersects the lamp cubes
+  // and the per-pixel depth fights painted RGB confetti over the lamps
+  // (s19: clone with lights = confetti, clone without = clean bumper).
   const tailMat = mat(0x301416, 0xff2a2a, 0.15);
   const headMat = mat(0x2e3236, 0xffc94d, 0.2);
   const w = size.x * 0.12, h = size.y * 0.1;
   for (const sx of [min.x + size.x * 0.28, min.x + size.x * 0.72]) {
-    const t = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), tailMat);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), tailMat);
     t.position.set(sx, y, zRear);
     g.add(t);
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), headMat);
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), headMat);
     hl.position.set(sx, y, zFront);
     g.add(hl);
   }
@@ -105,22 +109,49 @@ function addDriver(g, side = 0.45, scale = 0.85) {
   const min = box.min.clone().divideScalar(s);
   const driver = Assets.cloneBg(Math.random() < 0.5 ? 'Male_Sitting' : 'Female_Sitting');
   driver.scale.multiplyScalar(scale);
-  const dBox = new THREE.Box3().setFromObject(driver);
-  let y = Math.max(0.02, min.y + size.y * 0.17 - dBox.min.y * scale);
-  // Head-through-the-roof clamp: on low bodies (sedan-sports hood decks,
-  // taxi roofs) the 17% seat factor sat the driver's skull in plain air
-  // above the roofline. Keep the whole head under the body top.
-  const headY = dBox.max.y * scale + y;
-  const maxHead = min.y + size.y - 0.06;
-  if (headY > maxHead) y = Math.max(0.02, y - (headY - maxHead));
-  driver.position.set(
-    min.x + size.x * side,
-    y,
-    min.z + size.z * 0.52
-  );
+  // precise=true: the Sitting GLB's BIND pose is standing — a plain
+  // setFromObject returned the ~2.1 m standing box for a ~1.2 m seated render
+  // (s19 probe: dBoxMaxY 2.17 vs a roof that clamps at 2.0). The precise box
+  // applies the skeleton pose and measures the driver as actually rendered.
+  const dBox = new THREE.Box3().setFromObject(driver, true);
+  // dBox is computed AFTER driver.scale was multiplied — it already includes
+  // `scale`. The old *scale factors here double-scaled the head extent, so
+  // headY underestimated by ~0.18 and the clamp below seated every skull
+  // THROUGH the roof (s19 carview top view).
+  let y = Math.max(0.02, min.y + size.y * 0.17 - dBox.min.y);
+  // Head-through-the-roof clamp. The old global-bbox clamp failed because
+  // the body bbox max is set by roof-high appendages (the sedan-sports rear
+  // wing), not the cabin roof — the head stayed under the WING but poked
+  // through the roof beside it (s19 carview top view). Fix: raycast DOWN at
+  // the head's own XZ from above the body; the first hit IS the surface
+  // above the driver (roof, or canopy on tempos/micros).
+  // cloneCar has already rescaled (scale s) and re-seated the group by the
+  // time we run, and the raycaster works in WORLD space while driver
+  // position is local: do the round-trip through g's matrixWorld exactly.
+  const headX = min.x + size.x * side;
+  const headZ = min.z + size.z * 0.52;
+  g.updateMatrixWorld(true);
+  const originW = new THREE.Vector3(headX, min.y + size.y + 1.0, headZ).applyMatrix4(g.matrixWorld);
+  const dirW = new THREE.Vector3(0, -1, 0).transformDirection(g.matrixWorld);
+  _ray.set(originW, dirW);
+  const hits = _ray.intersectObject(g, true);
+  // world y -> local y (uniform scale s, no rotation on these groups)
+  let maxHead = min.y + size.y;
+  if (hits.length) maxHead = (hits[0].point.y - g.position.y) / s;
+  maxHead -= 0.04;
+  const headY = dBox.max.y + y;
+  // NOTE: no 0.02 floor here — the old floor defeated the whole clamp (the
+  // Quaternius seated bbox starts the driver at y≈0.3, the clamp tried to
+  // sink them, the floor refused, and the scalp stayed through the roof,
+  // s19 probe). A negative y is correct: it's a deeper seat, hidden by the
+  // cabin. Floor only guards absurd sinks.
+  if (headY > maxHead) y = Math.max(-0.45, y - (headY - maxHead));
+  driver.position.set(headX, y, headZ);
   g.add(driver);
   return driver;
 }
+const _ray = new THREE.Raycaster();
+_ray.far = 30;
 
 // Find wheel nodes (named wheel-*), wrap the front ones in steering pivots.
 function collectWheels(g) {
@@ -296,6 +327,29 @@ function mergeVehicleBody(g) {
     }
   } catch (e) {
     return; // attribute mismatch — leave the originals in place
+  }
+  // Full-atlas face guard: added primitives (BoxGeometry-style) carry default
+  // 0..1 UVs, and one merged into a textured bucket renders the ENTIRE swatch
+  // grid on its face — the s19 lineup "confetti lamp" (raycast: merged-body
+  // uvBox [0,1,0,1] on the car behind, seen through the nose notch). After the
+  // template sanitizer no legit face spans > 0.3 of the atlas in one axis, so
+  // pin any that does to its centroid texel.
+  for (const geo of merged.values()) {
+    const uv = geo.attributes.uv;
+    if (!uv) continue;
+    const tris = uv.count / 3;
+    let fixed = 0;
+    for (let f = 0; f < tris; f++) {
+      const a = f * 3, b = f * 3 + 1, c = f * 3 + 2;
+      const us = [uv.getX(a), uv.getX(b), uv.getX(c)];
+      const vs = [uv.getY(a), uv.getY(b), uv.getY(c)];
+      if (Math.max(...us) - Math.min(...us) <= 0.3 && Math.max(...vs) - Math.min(...vs) <= 0.3) continue;
+      const cu = (Math.floor(((us[0] + us[1] + us[2]) / 3) * 16) + 0.5) / 16;
+      const cv = (vs[0] + vs[1] + vs[2]) / 3;
+      for (const vi of [a, b, c]) uv.setXY(vi, cu, cv);
+      fixed++;
+    }
+    if (fixed) uv.needsUpdate = true;
   }
   for (const o of doomed) o.parent.remove(o);
   for (const [key, geo] of merged) {

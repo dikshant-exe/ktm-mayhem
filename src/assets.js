@@ -498,39 +498,104 @@ export const Assets = {
       const entries = Object.entries(hist);
       if (!entries.length) continue;
       // Paint = dominant by UV AREA (not tri count — panes tessellate dense
-      // but cover no area, s18). Kenney splits one paint swatch across
-      // several rows (gradient bands), so every body cell in the dominant
-      // column within ±2 rows belongs to the paint job.
+      // but cover no area, s18). Kenney splits ONE paint colour across many
+      // swatch ROWS of its column (shading gradient bands) — the s18 ±2-row
+      // window left rows 4-7 in catalogue colour while 8-11 were resprayed,
+      // so hood/roof panels rendered as a two-tone patchwork (s19 carview).
+      // Now: any cell in the dominant column whose hue matches the dominant
+      // paint hue joins the job (yellow lights / red tails in OTHER columns
+      // stay untouched).
       const byArea = entries.slice().sort((a, b) => b[1].area - a[1].area);
       const [pk] = byArea[0];
       const [pcx, pcy] = pk.split(',').map(Number);
       const maxArea = byArea[0][1].area;
+      const [pr0, pg0, pb0] = cellColor(pcx, pcy);
+      const pHue = hueOf(pr0, pg0, pb0);
+      const pSat = Math.max(pr0, pg0, pb0) === 0 ? 0
+        : (Math.max(pr0, pg0, pb0) - Math.min(pr0, pg0, pb0)) / Math.max(pr0, pg0, pb0);
+      const hueNear = (h, h0) => {
+        if (h < 0 || h0 < 0) return h < 0 && h0 < 0;
+        const d = Math.abs(h - h0);
+        return Math.min(d, 360 - d) <= 25;
+      };
       const paint = [pk];
       for (const [k, e] of byArea.slice(1)) {
         const [cx, cy] = k.split(',').map(Number);
-        if (cx !== pcx || Math.abs(cy - pcy) > 2) continue;
+        if (cx !== pcx) continue;
         if (e.area < maxArea * 0.05) continue;
+        const [r, g, b] = cellColor(cx, cy);
+        if (!hueNear(hueOf(r, g, b), pHue)) continue;
         paint.push(k);
       }
-      // Glass = PALE cells (any column): every Kenney face maps to a UV
-      // line, so panes can't be told out by area — but window swatches are
-      // pale neutral (white / grey-blue, sat < 0.4) while paint and accent
-      // swatches are saturated. Saturated pale-cream (hue 10-60) stays a
-      // trim color; neutral-cool pale turns smoked glass. Verified per car
-      // in the s18 carview lineups (tools/carview.mjs).
+      // Glass = PALE cells anywhere in the atlas (not just histogram cells):
+      // windshield/rear-pane quads are degenerate UV LINES whose pixels graze
+      // several neighbouring swatches — the s19 carview showed a white band
+      // INSIDE resprayed glass where the line crossed the atlas's white
+      // swatch (suv cell 1,12 rgb 249,253,255: 1 tri, so the old n>=2 gate
+      // skipped exactly the cell the band lived in). Classify the whole
+      // 16x16 grid by colour: pale neutral-cool = smoked glass; saturated
+      // pale-cream (hue 10-60) stays trim.
       const glass = [];
-      for (const [k, e] of entries) {
-        if (paint.includes(k)) continue;
-        const [cx, cy] = k.split(',').map(Number);
-        const [r, g, b] = cellColor(cx, cy);
-        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-        const sat = mx === 0 ? 0 : (mx - mn) / mx;
-        const hue = hueOf(r, g, b);
-        if (e.n < 2) continue;
-        if (sat <= 0.4 && lum > 0.45 && (hue === -1 || hue <= 10 || hue >= 180)) glass.push(k);
+      for (let cy = 0; cy < 16; cy++) {
+        for (let cx = 0; cx < 16; cx++) {
+          const k = cx + ',' + cy;
+          if (paint.includes(k)) continue;
+          const [r, g, b] = cellColor(cx, cy);
+          const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          const sat = mx === 0 ? 0 : (mx - mn) / mx;
+          const hue = hueOf(r, g, b);
+          if (sat <= 0.4 && lum > 0.45 && (hue === -1 || hue <= 10 || hue >= 180)) glass.push(k);
+        }
       }
       this.carSkins[name] = { paint, glass };
+
+      // Degenerate-UV sanitizer. The s19 span probe showed EVERY runaway tri
+      // is a u-DEGENERATE LINE (du = 0.00 — windshield panes, bumper detail
+      // strips, s18's pane finding): their fixed-u column can sit on a swatch
+      // COLUMN BOUNDARY, and the line then samples adjacent swatches' edge
+      // pixels down its length — the sedan bumper's RGB confetti. The pixel
+      // raycast measured the confetti faces at dv 0.117-0.150, so the first
+      // gate (0.15) missed them; one swatch cell is 1/16 = 0.0625, and no
+      // intentional line spans more than one — gate at 0.08. Snap such tris
+      // to a single sample point in the tri centroid's cell (a zero-area UV
+      // line can't carry a real gradient anyway).
+      t.traverse((o) => {
+        if (!o.isMesh || !o.geometry || !o.geometry.attributes.uv) return;
+        if (o.name && o.name.startsWith('wheel-')) return;
+        const uv = o.geometry.attributes.uv;
+        const idx = o.geometry.index;
+        const tris = idx ? idx.count / 3 : uv.count / 3;
+        let fixed = 0;
+        for (let f = 0; f < tris; f++) {
+          const a = idx ? idx.getX(f * 3) : f * 3;
+          const b = idx ? idx.getX(f * 3 + 1) : f * 3 + 1;
+          const c = idx ? idx.getX(f * 3 + 2) : f * 3 + 2;
+          const us = [uv.getX(a), uv.getX(b), uv.getX(c)];
+          const vs = [uv.getY(a), uv.getY(b), uv.getY(c)];
+          const du = Math.max(...us) - Math.min(...us);
+          const dv = Math.max(...vs) - Math.min(...vs);
+          // Pin any tri whose u-range CROSSES a swatch COLUMN boundary. On a
+          // flat-colour atlas a panel legitimately spanning two columns is
+          // impossible (it would paint a hard vertical seam), so a crossing
+          // tri is always sampling two unrelated swatches — under mip
+          // minification that's the headlamp RGB confetti, whose faces turned
+          // out to be only ~6 texels wide (du ≈ 0.02-0.03), below every span
+          // gate (s19 carE/carF). Row-crossing (v) stays legal: that's
+          // Kenney's gradient-band mapping.
+          const crossesCol =
+            Math.floor(Math.min(...us) * 16) !== Math.floor(Math.max(...us) * 16);
+          const line = du <= 0.02;
+          const both = du > 0.15 && dv > 0.15;
+          if (!crossesCol && !line && !both) continue;
+          const cu = us.reduce((x, y) => x + y, 0) / 3;
+          const cvv = vs.reduce((x, y) => x + y, 0) / 3;
+          const uPin = (Math.floor(cu * 16) + 0.5) / 16; // cell interior, off boundaries
+          for (const vi of [a, b, c]) uv.setXY(vi, uPin, line || both ? cvv : uv.getY(vi));
+          fixed++;
+        }
+        if (fixed) { uv.needsUpdate = true; }
+      });
     }
 
     // Wheels: the Kenney hub cell is pale cream — white discs read as toy
