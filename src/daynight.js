@@ -86,9 +86,9 @@ export class DayNight {
     // Day fill: warm dust-grey (KTM shade bounce is dust-colored, not
     // sky-blue). The old 0xc9d6de read navy-violet on shadowed asphalt.
     // Rain pushes it overcast-gray.
-    this.hemi.color.setHex(0xd3d6cb).lerp(new THREE.Color(0x2a3560), this._night)
+    this.hemi.color.setHex(0xd3d6cb).lerp(new THREE.Color(0x2a3560), this.effNight)
       .lerp(new THREE.Color(0x9aa7b4), rain * 0.7);
-    if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color).lerp(new THREE.Color(0x3a2f26), this._night * 0.6);
+    if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color).lerp(new THREE.Color(0x3a2f26), this.effNight * 0.6);
 
     // Sky: blend night -> sunset -> day.
     // The old sky used `daylight` (sunHeight*1.6+0.25) directly, so with the
@@ -97,6 +97,13 @@ export class DayNight {
     // sunset read as full night (s16dusk evidence). Real sky holds bright
     // until the sun is nearly on the horizon, then falls through sunset.
     const skyDaylight = THREE.MathUtils.smoothstep(this.sunHeight, -0.10, 0.16);
+    // s24: the s16 fix brightened the SKY at dawn/dusk but every NATURAL-light
+    // consumer (hemi tint, fog night lerp, ridge nightK, stars, dome horizon)
+    // still ran off _night — sun 7 deg up left the world at 55% night navy
+    // UNDER a 95%-day sky ("dawn reads as night", s24 evidence). effNight
+    // tracks the sky curve for those; artificial night systems (lamps, neon,
+    // windows, headlights) keep _night, which keys on real darkness.
+    this.effNight = 1 - skyDaylight;
     const c = this._c.copy(SKY_NIGHT).lerp(SKY_DAY, skyDaylight);
     // Warm band used to die by |sunHeight|*4, so 0.28 (sun 0.19 up) got NO
     // sunset tint — dawn read as a hazy blue day while windows glowed.
@@ -115,7 +122,7 @@ export class DayNight {
     if (this.fog) {
       // Valley haze: a touch warmer than the sky, so rooftops melt into the
       // horizon instead of standing out as gray slabs.
-      this.fog.color.copy(c).lerp(FOG_DUST, 0.45 * (1 - this._night)).lerp(FOG_NIGHT, this._night * 0.4);
+      this.fog.color.copy(c).lerp(FOG_DUST, 0.45 * (1 - this.effNight)).lerp(FOG_NIGHT, this.effNight * 0.4);
     }
 
     // Windows glow at night — unless the power is out. The old linear

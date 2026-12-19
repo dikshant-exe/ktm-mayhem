@@ -1,0 +1,21 @@
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+const server = spawn('npx', ['vite', 'preview', '--port', '4233', '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => setTimeout(r, 2500));
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+await page.goto('http://localhost:4233/?time=0.5&rain=1', { waitUntil: 'load' });
+await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+await page.evaluate(() => document.querySelector('#startBtn')?.click());
+await page.waitForTimeout(1200);
+await page.evaluate(() => { window.__raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; });
+await page.evaluate(() => {
+  const g = window.__game;
+  const cam = new (g.camera.constructor)(62, 16 / 9, 0.3, 4000);
+  cam.position.set(46, 1.8, -46); cam.lookAt(700, 140, 700); cam.updateMatrixWorld(true);
+  g.renderer.render(g.scene, cam);
+});
+await page.waitForTimeout(120);
+await page.screenshot({ path: 'shots/s24r_ridge.png' });
+console.log('shot rain ridge, cloudAmt', await page.evaluate(() => window.__game.sky.domeUniforms.uCloudAmt.value.toFixed(2)));
+await browser.close(); server.kill(); process.exit(0);

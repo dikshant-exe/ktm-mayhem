@@ -84,6 +84,13 @@ void main() {
     // Lit tops toward the sun, gray-blue bellies away from it
     vec3 cloudCol = mix(vec3(0.80, 0.82, 0.87), vec3(1.03, 1.01, 0.98), 0.3 + 0.7 * pow(s, 3.0));
     cloudCol += vec3(1.0, 0.72, 0.42) * pow(s, 8.0) * 0.4 * sunGlow;
+    // Horizon haze fusion (s24): at grazing angles the bright cloud band sits
+    // exactly on the ridge silhouette and read as a SNOW MASSIF (white
+    // meringue wall in day shots under monsoon coverage). Distant clouds melt
+    // into the horizon tone and thin out right above the rim.
+    float chz = exp(-max(vDir.y - 0.02, 0.0) * 7.0);
+    cloudCol = mix(cloudCol, horizonColor * 1.03 + vec3(0.02), chz * 0.88);
+    cov *= 0.55 + 0.45 * smoothstep(0.02, 0.26, vDir.y);
     c = mix(c, cloudCol, cov * cfade * 0.9);
   }
 
@@ -484,16 +491,19 @@ export class Sky {
   // Called after DayNight/Monsoon update. skyColor = scene.background.
   // sunDirWorld: normalized direction toward the sun (for dome scatter +
   // per-pixel ridge flank lighting).
-  update(camera, skyColor, nightFactor, sunDirWorld, time = 0, sunsetK = 0) {
+  update(camera, skyColor, nightFactor, sunDirWorld, time = 0, sunsetK = 0, effNight = nightFactor) {
     this.domeUniforms.topColor.value.copy(skyColor);
     // Horizon: faint warm dust by day (matches daynight's fog tint so
-    // fogged blocks melt into the dome haze), deep indigo at night
-    const day = 1 - nightFactor;
+    // fogged blocks melt into the dome haze), deep indigo at night.
+    // effNight (s24) tracks the sky-brightness curve, not raw darkness —
+    // a 7-deg morning sun used to leave the horizon 55% indigo under a
+    // bright sky.
+    const day = 1 - effNight;
     this.domeUniforms.horizonColor.value.copy(skyColor)
       .lerp(new THREE.Color(0xd6dbd6), 0.4 * day)
-      .lerp(new THREE.Color(0x2a3560), nightFactor * 0.4);
+      .lerp(new THREE.Color(0x2a3560), effNight * 0.4);
     if (sunDirWorld) this.domeUniforms.sunDir.value.copy(sunDirWorld);
-    this.domeUniforms.nightFactor.value = nightFactor;
+    this.domeUniforms.nightFactor.value = effNight;
     this.domeUniforms.uSunsetK.value = sunsetK;
     this.domeUniforms.sunGlow.value = THREE.MathUtils.clamp(this._sunGlow ?? 1, 0, 1);
     this.domeUniforms.uTime.value = time;
@@ -502,9 +512,10 @@ export class Sky {
     // Linear nightFactor*0.9 had stars at 0.41 opacity with the sun still
     // ~10deg up (nightFactor 0.46 at time 0.72 — s16dusk evidence). Square
     // the curve so stars stay faint through late golden hour and only
-    // really appear once the sky is properly dark.
-    this.stars.material.opacity = nightFactor * nightFactor * 0.9;
-    const ridgeK = 1 - nightFactor * 0.9;
+    // really appear once the sky is properly dark. Keyed on effNight (s24):
+    // a 7-deg morning sun had stars at 0.27 opacity in a day-blue sky.
+    this.stars.material.opacity = effNight * effNight * 0.9;
+    const ridgeK = 1 - effNight * 0.9;
     // Alpenglow strength: full when the sun sits near the horizon, gone when
     // it climbs. The old 1-|y|*4.5 window shut at sunHeight 0.22, so the
     // whole early-evening ring (sun 0.2-0.35 up) rendered with NO warm/violet
@@ -512,7 +523,7 @@ export class Sky {
     // glow runs the whole low-sun arc, and kill it only once the sun is
     // genuinely below the rim (nightK crushes the ridge colour then anyway).
     const glowK = sunDirWorld
-      ? THREE.MathUtils.clamp(1 - Math.abs(sunDirWorld.y) * 2.0, 0, 1) * (1 - nightFactor * 0.3)
+      ? THREE.MathUtils.clamp(1 - Math.abs(sunDirWorld.y) * 2.0, 0, 1) * (1 - effNight * 0.3)
       : 0;
     for (const r of this.ridges) {
       r.mat.uniforms.nightK.value = ridgeK;
@@ -529,7 +540,7 @@ export class Sky {
       if (sunDirWorld) u.uSunDir.value.copy(sunDirWorld);
       u.uNightK.value = ridgeK;
       u.uGlowK.value = glowK;
-      u.uDayK.value = 1 - nightFactor;
+      u.uDayK.value = 1 - effNight;
       u.uHazeColor.value.copy(this.domeUniforms.horizonColor.value);
       const sy = sunDirWorld ? sunDirWorld.y : 0.5;
       const sunI = THREE.MathUtils.lerp(0.12, 1.35, THREE.MathUtils.clamp((sy + 0.05) / 0.45, 0, 1));

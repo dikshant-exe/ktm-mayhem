@@ -125,6 +125,43 @@ export class ChaiStop {
     // Back wall planks + one side wall
     add(woodMat, new THREE.BoxGeometry(W, 2.1, 0.08), 0, 1.05, -D / 2 + 0.02);
     add(woodMat, new THREE.BoxGeometry(0.08, 2.1, D), -W / 2 + 0.02, 1.05, 0);
+    // s24: from the temple square the pasal presented TWO blank pale plank
+    // slabs (back + blind side) — a giant unbroken crate dominating the
+    // story-giver view. Real shack backs are patched, holed and cluttered.
+    const weatherMat = new THREE.MeshStandardMaterial({ map: makePlankTexture('#55402a'), roughness: 0.95 });
+    // Exterior faces: back slab spans z -1.22..-1.14 (EXTERIOR = -1.22), the
+    // single side slab spans x -1.82..-1.74 (EXTERIOR = -1.82). The +X side
+    // is OPEN (bench side) — it gets a roll-up canvas half-wall below.
+    // First dressing pass landed on the interior faces (buried / floating).
+    const BKF = -D / 2 - 0.03;   // back exterior face - 3cm proud
+    const SXF = -W / 2 - 0.03;   // -X exterior face - 3cm proud
+    // Back door: pale frame + dark slab, recessed in the frame
+    add(wood2Mat, new THREE.BoxGeometry(0.86, 1.72, 0.03), 0.95, 0.86, BKF);
+    add(darkMat, new THREE.BoxGeometry(0.74, 1.58, 0.04), 0.97, 0.8, BKF + 0.02);
+    // Small back window (dark glass, pale lintel + sill)
+    add(wood2Mat, new THREE.BoxGeometry(0.78, 0.06, 0.03), -0.85, 1.62, BKF);
+    add(wood2Mat, new THREE.BoxGeometry(0.78, 0.06, 0.03), -0.85, 1.05, BKF);
+    add(darkMat, new THREE.BoxGeometry(0.7, 0.5, 0.03), -0.85, 1.33, BKF + 0.005);
+    // Repairs: mismatched darker plank patches — back exterior, back interior
+    // (seen through the open front), -X side exterior
+    add(weatherMat, new THREE.BoxGeometry(0.62, 0.5, 0.025), -1.35, 0.62, BKF + 0.01);
+    add(weatherMat, new THREE.BoxGeometry(0.5, 0.85, 0.025), 1.9, 1.15, BKF + 0.01);
+    add(weatherMat, new THREE.BoxGeometry(0.55, 0.72, 0.025), -0.4, 1.35, -D / 2 + 0.09);
+    add(weatherMat, new THREE.BoxGeometry(0.55, 1.1, 0.025), SXF, 0.72, 0.55, Math.PI / 2);
+    add(weatherMat, new THREE.BoxGeometry(0.5, 0.62, 0.025), SXF, 1.5, -0.5, Math.PI / 2);
+    // Vent hole: dark circle punched high on the side wall (smoke escape)
+    add(darkMat, new THREE.CylinderGeometry(0.11, 0.11, 0.07, 10), SXF, 1.85, 0.2, Math.PI / 2, Math.PI / 2);
+    // +X OPEN side: rolled-up canvas half-wall (roll-down tarpaulin, half
+    // lowered) — closes the "open box" read from the square, carries the mural
+    add(darkMat, new THREE.BoxGeometry(0.04, 1.05, D - 0.3), W / 2 - 0.12, 0.52, 0.1);
+    add(weatherMat, new THREE.CylinderGeometry(0.09, 0.09, D - 0.35, 8), W / 2 - 0.12, 1.12, 0.1, 0, Math.PI / 2);
+    // Clutter against the back: gas-crate stack + a sack
+    add(wood2Mat, new THREE.BoxGeometry(0.55, 0.4, 0.45), -1.55, 0.2, -D / 2 - 0.28);
+    add(wood2Mat, new THREE.BoxGeometry(0.5, 0.35, 0.4), -1.53, 0.57, -D / 2 - 0.26);
+    add(redMat, new THREE.CylinderGeometry(0.16, 0.16, 0.55, 10), 1.62, 0.28, -D / 2 - 0.22);
+    // Rust blotches over the tin (breaks the even corrugation field)
+    add(weatherMat, new THREE.BoxGeometry(0.9, 0.02, 0.5), -1.1, 2.66, -0.2, 0, -0.16);
+    add(weatherMat, new THREE.BoxGeometry(0.7, 0.02, 0.55), 0.9, 2.64, 0.35, 0, -0.16);
     // Counter across the front: plank face + worktop
     add(wood2Mat, new THREE.BoxGeometry(W, 0.95, 0.6), 0, 0.48, D / 2 - 0.35);
     add(steelMat, new THREE.BoxGeometry(W + 0.1, 0.05, 0.7), 0, 0.98, D / 2 - 0.35);
@@ -182,6 +219,35 @@ export class ChaiStop {
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), new THREE.MeshBasicMaterial({ map: makeSignTexture() }));
     sign.position.set(0, 2.95, D / 2 + 0.3);
     g.add(sign);
+    // s24: faded painted mural ad on the blind side wall — the second big
+    // blank slab seen from the square. Sun-bleached paint on planks.
+    {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const x = c.getContext('2d');
+      x.fillStyle = 'rgba(214, 202, 178, 1)'; // whitewash ground
+      x.fillRect(0, 0, 256, 128);
+      x.globalAlpha = 0.55;
+      x.fillStyle = '#a3372c';
+      x.font = 'bold 34px sans-serif';
+      x.textAlign = 'center';
+      x.fillText('GHAR GHAR', 128, 58);
+      x.font = 'bold 24px sans-serif';
+      x.fillStyle = '#2f5d3a';
+      x.fillText('MASALA ACHAR', 128, 92);
+      x.globalAlpha = 0.3;
+      for (let i = 0; i < 60; i++) { // plank grime through the paint
+        x.fillStyle = Math.random() > 0.5 ? '#241c12' : '#6b5a3e';
+        x.fillRect(Math.random() * 256, Math.random() * 128, 2 + Math.random() * 5, 1.5);
+      }
+      const t = new THREE.CanvasTexture(c);
+      const ad = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7),
+        new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, transparent: true, opacity: 0.9 }));
+      // Painted on the +X roll-up canvas half-wall (faces the street SW)
+      ad.rotation.y = Math.PI / 2;
+      ad.position.set(W / 2 - 0.095, 0.52, 0.1);
+      g.add(ad);
+    }
     const signBack = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.7, 0.08), woodMat);
     signBack.position.set(0, 2.95, D / 2 + 0.22);
     g.add(signBack);
