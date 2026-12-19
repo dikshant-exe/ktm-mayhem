@@ -1077,3 +1077,56 @@ first defect list had ONE phantom that cost the session's middle third, and four
   read slightly flat up close (mild); LAKPA navy-on-blue board contrast is inherently low
   (palette choice, legible); road repair patch is better since s18 but the hard rectangle
   edge still reads slightly taped.
+
+## Session 23 (Dec 2026) — road speckle class, the buried tempo glass, marker dial correction, HUD off the title screen
+Fresh-eyes batch (tools/s23evidence.mjs) over never/recently-judged scenes: on-foot
+player, cow close, tempo close, marker at 30m, wires-up canyon, start UI, monsoon
+day+night. Six real defects found and fixed, each verified in Playwright shots
+(tools/s23verify.mjs):
+- [x] ROAD ALBEDO SPECKLE + MILKY GLINTS (worst offender, 3 shots): the asphalt
+      colour map's bright wide-alpha aggregate speckle (g up to 154 @ alpha 0.40)
+      clustered into salt-white blotches under the sun, and the roughnessMap's
+      0.60 base let MeshStandard sun specular paint milky patches; the polished
+      wheel tracks sat at 0.20-0.27 roughness = wet mirror streaks. Speckle capped
+      a few points over base; surface map rides ~0.25 brighter (roughness floor
+      ~0.5 overall); track polish floored at ~0.42. Roads now read as dusty worn
+      asphalt in all three lightings.
+- [x] ZEBRA BARS READ AS PAPER CARDS: they reused makeDashTexture, whose mid-bar
+      scuff-hole clusters became grime dots on every stripe, and instance colour
+      swung to 0.66 (blown white + speckle). Dedicated makeZebraTexture: tyre
+      scrub bites at BOTH bar ends, sparse mid wear, edge nibbles; wear variance
+      narrowed to 0.66-0.76. Reads as worn paint head-on (s23v_road_close).
+- [x] TEMPO DROVE WINDOWLESS AND BACKWARDS (found while re-judging the s10
+      rebuild): both extruded shells were rotated +PI/2, mapping the profile's
+      sloped nose to -Z — the OPPOSITE end from the single front wheel at +Z.
+      The van drove tall-flat-end-first with the spare hung on the SLOPED nose,
+      and the windshield (z 0.98) + side windows (x ±0.48 vs a 0.635 half-width
+      hull) sat fully buried inside the hull — no glass visible from outside,
+      ever. Flip to -PI/2 (centring offsets sign-flip too), glass moved proud
+      (sides ±0.645, windshield rising off the nose slope), spare hung clear of
+      the flat rear face. Drives nose-first; spare/plate/taillights on the tail.
+- [x] NOON MARKER INVISIBLE -> RING NEON (the s13 dial corrected both ways):
+      probe showed beam #806322 @ 0.32 additive ≈ nothing at 30m (wayfinding
+      dead), and my floor-raise exposed the OPPOSITE: the 1.5m toon ring tonemap-
+      CLIPPED to neon-gold under the 2.55 sun even at the 0.34 dial (a saturated
+      albedo lit at 2.5x saturates). Final: beams 0.45+night*0.55, icons
+      0.5+night*1.0, rings 0.16+night*0.84 (missions, story, races cp). Noon:
+      clearly visible, not glowy; night unchanged (s23v_marker_noon/night).
+- [x] GUIDE ARROW'S CONSTANT 0.4 EMISSIVE — a leftover from the s13 daylight-glow
+      sweep (it dialled markers but not the arrow): at noon it read as an amber
+      blob hovering over the player/scooter. Now 0.08+night*1.1.
+- [x] START SCREEN SHOWED THE LIVE HUD: mission countdown ticking, minimap,
+      wanted stars, race toast and cash all visible behind the PLAY menu.
+      #hud.prestart visibility:hidden until the start click.
+- VERDICTS, not bugs: the cow-crosswalk close shot engulfed the camera (the s4
+  trap again); police "did not spawn" in the evidence run was a bad probe API —
+  police.stars is a getter over wanted (crimes call raise()), assignment no-ops.
+- PERF: phone census 9.1-9.7k calls / 14.6-15.1M tris — above the logged 8.7k /
+  12.6M band, but a stash A/B measured HEAD at 9574 / 15.06M with the same
+  tool+build: NO regression, the whole band shifted with emulation/browser
+  conditions (second time this trap fires — always re-measure HEAD same-session).
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 74 vehicles); story
+  campaign end-to-end 7/7 chapters, Rs 3350, no errors.
+- Carried forward: tempo plate slightly proud of the rear bumper bottom (mild);
+  road repair patch edge still reads slightly taped (mild); lamp cubes flat up
+  close (mild); real-device GPU profiling pending.
