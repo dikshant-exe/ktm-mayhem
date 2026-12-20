@@ -319,13 +319,26 @@ void main() {
   // layers also take a COOL shift at noon: warm pale haze against a warm sky
   // is exactly the low-contrast pairing that makes the range read as paper.
   // Dawn/dusk haze is untouched; that thickness is the point there.
-  float hz = uHaze * (1.15 - 0.35 * elev) + exp(-max(vPos.y, 0.0) * 0.05) * 0.12;
+  // s32: a street-level camera sees only the BOTTOM ~5% of the NEAR ring
+  // through a building gap (2m eye, 12m roofline, 290m ring) — that band is
+  // the shader's darkest tone (foot = rock*0.58 + base*0.18) and had a token
+  // 0.12 dust, so every street gap read as a dark slate wall. Valley haze
+  // pools at the feet of real ranges: the foot melt now scales INVERSE to
+  // ring haze (near rings dissolve at the base, far rings keep the s12
+  // balance). Verified from above vs from street level.
+  float footDust = exp(-max(vPos.y, 0.0) * 0.045)
+                 * mix(0.52, 0.12, smoothstep(0.10, 0.40, uHaze));
+  float hzBase = uHaze * (1.15 - 0.35 * elev);
   // s17: the noon haze cut is now DIRECTIONAL. The old uniform 55% cut kept
   // shade-side (north) headings at full-contrast charcoal against the bright
   // sky — the curtain verdict. Scattering is strongest looking away from the
   // sun: shade-side faces keep their haze and melt into the sky tone, while
   // sun-side headings stay crisp and layered (s12's fused-layers fix intact).
-  hz *= 1.0 - dayClear * 0.55 * flank;
+  // The foot melt keeps 70% of itself on the sun side — dust at the base of
+  // a range is not directional the way line-of-sight scattering is.
+  hzBase *= 1.0 - dayClear * 0.55 * flank;
+  footDust *= 1.0 - dayClear * 0.30 * flank;
+  float hz = hzBase + footDust;
   vec3 hazeTint = mix(hazeColor, vec3(0.62, 0.69, 0.78), dayClear * 0.45);
   col = mix(col, hazeTint, clamp(hz, 0.0, 1.0));
   col *= nightK;

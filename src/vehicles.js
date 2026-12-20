@@ -451,6 +451,7 @@ export function buildCarModel() {
   const driver = addDriver(g);
   driver.traverse((o) => { o.userData.keep = true; });
   mergeVehicleBody(g);
+  g.userData.carName = name; // probe hook (mergeVehicleBody may rebuild children)
   g.userData.paint = built.body && built.body.material ? built.body.material : mat(0x888888);
   return { group: g, wheels, steer, driver, tailMat: lights.tailMat, headlight: lights.headMat };
 }
@@ -468,6 +469,7 @@ export function buildMicroModel() {
   const driver = addDriver(g, 0.55);
   driver.traverse((o) => { o.userData.keep = true; });
   mergeVehicleBody(g);
+  g.userData.carName = name; // probe hook
   g.userData.paint = built.body && built.body.material ? built.body.material : mat(0x888888);
   return { group: g, wheels, steer, driver, tailMat: lights.tailMat, headlight: lights.headMat };
 }

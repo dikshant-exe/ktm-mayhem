@@ -1576,3 +1576,57 @@ run) shot every action visual for the first time. Verdicts and fixes:
       also caught the harness shooting the FRONT from a sign-error vantage;
       rear face is min.z (where addVehicleLights puts taillights). Verified:
       legend + taillights + lightbar read clean from behind.
+
+## Session 32 (Dec 2026) — fresh-eyes batch over never-judged scenes: zebra bloom, noon mountain wall, stall-rear hoarding
+An interrupted session-32 had left tools/s32evidence.mjs written but never run (no shots,
+no log entry). Ran it, judged harshly, fixed, verified in Playwright shots:
+- [x] ZEBRA CROSSINGS BLOOMED AS GLOWING WHITE PLANKS (4 shots): pure-white texture
+      + 0.76 instance tone crossed the bloom threshold under the 2.55-noon sun; the
+      all-over-wear holes only covered the bar ENDS, leaving a ~2m pristine slab.
+      Fix (city.js): bone-white base, 16 wear holes the full bar length, instance
+      tones 0.62->0.48 with wider wear range. Junctions now read dusty worn paint
+      (s32v_zebra_junction vs s32canyon_live before).
+- [x] NOON MOUNTAIN READ AS A DARK SLATE WALL through building gaps: from a 2m eye
+      a street sees only the bottom ~5% of the NEAR ring (290m, 40m tall), which is
+      the shader's darkest tone (foot = rock*0.58 + base*0.18) under a token 0.12
+      dust term. From above (s32r sweep, 8 headings) the ring reads great — the
+      defect only exists at street level. Fix (sky.js): foot-dust now scales INVERSE
+      to ring haze (near ring 0.52, far rings unchanged 0.12), decay 0.045, keeps 70%
+      of itself on the sun side. A/B at the original vantage (s32v_tree_ab): gap now
+      shows a hazy range.
+- [x] MARKET STALL REARS READ AS CONSTRUCTION HOARDING: straight-topped pale-gray
+      slabs with floating saturated color chips (the 64px tarp texture blurred to
+      nothing; the hanging "jackets" were flat die-cut stickers). Fix (market.js):
+      256x128 tarp with sewn seams + stitch-dashed patches + dust foot, repeat 2x;
+      irregular sagging TOP edge + a hanging rod (breaks the hoarding line);
+      jackets get a shared grayscale wrinkle map, desaturated palette, narrower hem;
+      sacks get a burlap weave (were cream pillows); goods palette desaturated
+      (candy 0xd62828 etc. read plastic) + a darker-shade material mixed into every
+      pile (was one flat colour per heap); olive tarp warmed after it read army
+      camo; price boards MeshBasic -> Lambert (they glowed as floating white
+      slivers in the night market).
+- [x] FLAGS: garland bunting palette desaturated to sun-faded cloth (pure primaries
+      read as plastic chips on every street shot).
+- Verdicts, not bugs: big vehicles (truck/ambulance) DO spawn — the s32 evidence
+      probe matched v.kind ('micro') so it found nothing; vehicle meshes now carry
+      userData.carName for probes. Night market reads as a lit bazaar (bulbs, dim
+      fruit, muted flags). Noon ridge sweep from above confirms no regression.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 77 vehicles); story
+      end-to-end 7/7 chapters, Rs 3350, no errors; perf phone 2.94-2.98M tris (flat
+      vs HEAD 2.93M baseline re-measured this env), calls 1926-1983 vs baseline 1756
+      — DELTA IS MEASUREMENT NOISE: stall gaps are random per load (0.18 skip), one
+      load had 18 stalls, another 23 (~12 meshes each). stallUniqueMats identical
+      (27) and per-stall meshes identical (12.00) across builds. Future perf
+      comparisons must average over loads or pin the stall census.
+- Harness notes: headless rAF may fire ~0.3fps or not at all — a 300ms "night wait"
+      produced a byte-identical day shot twice. New window.__stepOnce(dt) steps the
+      sim deterministically (night lighting applies immediately); window.__frameN
+      counts rendered frames for polling. clearSnap's blocker list must INCLUDE
+      skinned meshes (vendors engulfed "clear" poses) but poses can still land
+      INSIDE trees/domes (backfaces don't raycast) — deterministic vantages beat
+      pickers; stall rows are 4.2m apart, so straight-on rear shots from 4.2m land
+      in the neighbouring stall.
+- Carried forward: real-device GPU profiling (no device in this env); snow streaks
+      on the near ring at glancing street angles read slightly paint-like (mild);
+      the tan foreground slab in plaza-edge shots is the stupa plinth base (correct,
+      not a bug).

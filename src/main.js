@@ -893,6 +893,7 @@ function tick() {
   }
   adaptPerf(performance.now() - t0, dt);
   post.composer.render();
+  window.__frameN = (window.__frameN || 0) + 1; // probe hook: harness waits on real rendered frames
   requestAnimationFrame(tick);
 }
 
@@ -1296,6 +1297,9 @@ startBtn.addEventListener('click', () => {
 window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, explosions, fireworks, market, smoke, scene, camera, renderer, dayNight, post, assets: Assets, audio, THREE, sky };
 window.THREE = THREE; // probe hook for tools/*.mjs raycasts
 window.__setPaused = (v) => { paused = v; }; // probe hook: freeze the world
+// Probe hook: run one sim step deterministically (headless rAF fires at
+// ~0.3fps or not at all — s31/s32 lesson; lighting changes need real steps)
+window.__stepOnce = (dt = 1 / 30) => { try { step(dt); } catch (e) { console.error(e); } };
 
 // Cheat: spawn a rideable vehicle for tests
 window.__giveCar = () => {

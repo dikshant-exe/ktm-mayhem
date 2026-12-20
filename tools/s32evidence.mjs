@@ -97,9 +97,14 @@ await load('?time=0.5');
     await freeze();
     await snap('stall_vendor_day', [x + 3.4, 1.6, z + 9], [x, 1.3, z]);
     await thaw();
-    // night bulbs
+    // night bulbs — s31 lesson: headless runs ~0.3fps, a 300ms wait produced
+    // ZERO rendered frames and a byte-identical "night" shot. Wait for real
+    // rendered frames via the __frameN hook instead.
     await page.evaluate(() => { window.__game.dayNight.time = 0.97; window.__game.dayNight.loadshedding = false; });
-    await page.waitForTimeout(300);
+    {
+      const n0 = await page.evaluate(() => window.__frameN || 0);
+      await page.waitForFunction(n => window.__frameN >= n + 3, n0 + 3, { timeout: 30000 }).catch(() => console.log('frame wait timeout'));
+    }
     await freeze();
     await snap('stall_vendor_night', [x + 3.4, 1.6, z + 9], [x, 1.3, z]);
     await thaw();
@@ -111,11 +116,12 @@ await load('?time=0.5');
 {
   const bigs = await page.evaluate(() => {
     const g = window.__game;
-    const want = ['truck', 'ambulance', 'garbage'];
+    const want = ['truck', 'ambulance', 'garbage-truck'];
     const out = {};
     for (const v of g.vehicles.vehicles) {
-      const k = (v.kind || '').toLowerCase();
-      const hit = want.find(w => k.includes(w));
+      // model name, not kind — every big van is kind 'micro'
+      const k = (v.mesh?.userData?.carName || '').toLowerCase();
+      const hit = want.find(w => k === w);
       if (hit && !out[hit]) out[hit] = [+v.pos.x.toFixed(1), +v.pos.z.toFixed(1), +v.heading.toFixed(2), v.mode];
     }
     return out;

@@ -26,51 +26,147 @@ const STALL_HUES = [
 // patch rectangles and hanging odds-and-ends. The old back shared the pale
 // striped canopy material and read as a blank white hoarding board propped
 // on poles (s32 evidence, 3 shots).
-const BACK_CLOTHS = ['#4a4438', '#3f4450', '#4e4d3c', '#54443c'];
+const BACK_CLOTHS = ['#4a4438', '#3f4450', '#57493a', '#54443c']; // warmed olive — dark olive + dark patches read army camo
 
-function makeTarpTexture(base) {
+// Grayscale wrinkle map for hanging cloth: folds across the width, soft
+// shading, darkened hem. Tinted by the material colour — one map serves all.
+function makeHangTexture() {
+  if (makeHangTexture._t) return makeHangTexture._t;
   const c = document.createElement('canvas');
   c.width = 64; c.height = 64;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = base;
+  ctx.fillStyle = '#cfcfcf';
   ctx.fillRect(0, 0, 64, 64);
-  // Sewn patch rectangles — the strongest "old tarp" cue at distance
-  for (let i = 0; i < 5; i++) {
-    const px = Math.random() * 52, py = Math.random() * 52;
-    const pw = 8 + Math.random() * 12, ph = 6 + Math.random() * 10;
-    ctx.fillStyle = Math.random() < 0.5
-      ? `rgba(255,240,215,${0.05 + Math.random() * 0.07})`
-      : `rgba(20,16,12,${0.08 + Math.random() * 0.09})`;
-    ctx.fillRect(px, py, pw, ph);
-    ctx.strokeStyle = 'rgba(15,12,10,0.22)';
-    ctx.strokeRect(px + 0.5, py + 0.5, pw, ph);
+  // vertical fold bands (cloth hangs in folds, not flat)
+  for (let i = 0; i < 7; i++) {
+    const x = Math.random() * 64, w = 3 + Math.random() * 8;
+    const g = ctx.createLinearGradient(x - w, 0, x + w, 0);
+    const a = 0.18 + Math.random() * 0.2;
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(0.5, `rgba(30,30,30,${a})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - w, 0, w * 2, 64);
+    // highlight ridge beside the fold
+    ctx.fillStyle = `rgba(255,255,255,${a * 0.5})`;
+    ctx.fillRect(x + w, 0, 2.5, 64);
   }
-  // Horizontal seam lines (sewn panels)
-  ctx.fillStyle = 'rgba(12,10,8,0.28)';
-  ctx.fillRect(0, 21, 64, 1.5);
-  ctx.fillRect(0, 43, 64, 1.5);
-  // Grime + bleach streaks
-  for (let i = 0; i < 90; i++) {
-    ctx.fillStyle = `rgba(20,16,10,${0.04 + Math.random() * 0.09})`;
+  // diagonal crease
+  ctx.strokeStyle = 'rgba(25,25,25,0.3)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(Math.random() * 20, 0);
+  ctx.bezierCurveTo(30, 20, 20, 40, 40 + Math.random() * 20, 64);
+  ctx.stroke();
+  // hem shadow at the bottom
+  const hem = ctx.createLinearGradient(0, 52, 0, 64);
+  hem.addColorStop(0, 'rgba(0,0,0,0)');
+  hem.addColorStop(1, 'rgba(0,0,0,0.4)');
+  ctx.fillStyle = hem;
+  ctx.fillRect(0, 52, 64, 12);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  makeHangTexture._t = t;
+  return t;
+}
+
+// Burlap weave for the gunny sacks — the old smooth beige spheres read as
+// dropped pillows.
+function makeSackTexture() {
+  if (makeSackTexture._t) return makeSackTexture._t;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#b39b6f';
+  ctx.fillRect(0, 0, 64, 64);
+  for (let y = 0; y < 64; y += 3) {
+    ctx.fillStyle = `rgba(60,48,30,${0.16 + Math.random() * 0.12})`;
+    ctx.fillRect(0, y, 64, 1.4);
+  }
+  for (let x = 0; x < 64; x += 3) {
+    ctx.fillStyle = `rgba(255,240,210,${0.08 + Math.random() * 0.1})`;
+    ctx.fillRect(x, 0, 1.4, 64);
+  }
+  for (let i = 0; i < 30; i++) {
+    ctx.fillStyle = `rgba(70,56,34,${0.08 + Math.random() * 0.14})`;
     ctx.beginPath();
-    ctx.ellipse(Math.random() * 64, Math.random() * 64, 2 + Math.random() * 6, 1.5 + Math.random() * 4, Math.random() * 3, 0, Math.PI * 2);
+    ctx.ellipse(Math.random() * 64, Math.random() * 64, 2 + Math.random() * 5, 1.5 + Math.random() * 4, Math.random() * 3, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (let i = 0; i < 7; i++) {
-    ctx.fillStyle = `rgba(225,215,190,${0.05 + Math.random() * 0.05})`;
-    ctx.fillRect(Math.random() * 60, 0, 1.5 + Math.random() * 2.5, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  makeSackTexture._t = t;
+  return t;
+}
+
+function makeTarpTexture(base) {
+  // s32 pass 2: the 64px version blurred into a featureless pale slab — from
+  // the street the stall backs read as CONSTRUCTION HOARDING (straight top,
+  // no seams, flat tone). 256x128 with real sewn-panel structure: visible
+  // seams, stitched patches, a dusty foot, warm bleach streaks. The cloth
+  // must read as CLOTH from 3m and from 15m.
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 256, 128);
+  // Woven ground noise: fine cross-hatch so the tone is never flat plastic
+  for (let y = 0; y < 128; y += 2) {
+    ctx.fillStyle = `rgba(0,0,0,${0.05 + Math.random() * 0.05})`;
+    ctx.fillRect(0, y + (y % 4 ? 0 : 1), 256, 1);
   }
-  return new THREE.CanvasTexture(c);
+  // Horizontal seam lines (sewn panels) with stitch dashes
+  for (const sy of [42, 85]) {
+    ctx.fillStyle = 'rgba(12,10,8,0.4)';
+    ctx.fillRect(0, sy, 256, 2);
+    ctx.fillStyle = 'rgba(200,188,160,0.25)';
+    for (let x = 2; x < 256; x += 7) ctx.fillRect(x, sy + 3, 3.5, 1.5);
+  }
+  // Stitched patch rectangles — warm offcuts, low contrast, visible stitch
+  const patchCols = ['rgba(120,100,72,0.5)', 'rgba(70,66,52,0.55)', 'rgba(96,84,60,0.5)'];
+  for (let i = 0; i < 6; i++) {
+    const px = Math.random() * 200, py = 8 + Math.random() * 90;
+    const pw = 18 + Math.random() * 34, ph = 14 + Math.random() * 26;
+    ctx.fillStyle = patchCols[i % patchCols.length];
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = 'rgba(15,12,10,0.5)';
+    ctx.setLineDash([3, 2.5]);
+    ctx.strokeRect(px + 1, py + 1, pw - 2, ph - 2);
+    ctx.setLineDash([]);
+  }
+  // Grime + bleach streaks
+  for (let i = 0; i < 110; i++) {
+    ctx.fillStyle = `rgba(20,16,10,${0.05 + Math.random() * 0.10})`;
+    ctx.beginPath();
+    ctx.ellipse(Math.random() * 256, Math.random() * 128, 3 + Math.random() * 10, 2 + Math.random() * 6, Math.random() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = `rgba(225,215,190,${0.06 + Math.random() * 0.07})`;
+    ctx.fillRect(Math.random() * 246, 0, 2 + Math.random() * 4, 128);
+  }
+  // Dust wash pooling at the foot (tarps soak the street's dust at the base)
+  const dust = ctx.createLinearGradient(0, 70, 0, 128);
+  dust.addColorStop(0, 'rgba(52,44,32,0)');
+  dust.addColorStop(1, 'rgba(52,44,32,0.45)');
+  ctx.fillStyle = dust;
+  ctx.fillRect(0, 70, 256, 58);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2, 1);
+  return t;
 }
 
 const GOODS = [
-  { color: 0xf4a261, kind: 'pile', r: 0.085 },  // suntala (oranges)
-  { color: 0xd62828, kind: 'pile', r: 0.08 },   // apples
-  { color: 0x588157, kind: 'pile', r: 0.075 },  // peas (kerau)
-  { color: 0xe9c46a, kind: 'pile', r: 0.07 },   // bananas (bunched)
+  { color: 0xd98a4e, kind: 'pile', r: 0.085 },  // suntala (oranges)
+  { color: 0xb13530, kind: 'pile', r: 0.08 },   // apples
+  { color: 0x5a7a52, kind: 'pile', r: 0.075 },  // peas (kerau)
+  { color: 0xd9bd6a, kind: 'pile', r: 0.07 },   // bananas (bunched)
   { color: 0x7f5539, kind: 'crate', h: 0.5 },   // clay pots
-  { color: 0x0f4c81, kind: 'crate', h: 0.4 },   // dyed cloth
-  { color: 0xcb997e, kind: 'crate', h: 0.6 },   // handcraft baskets
+  { color: 0x35597a, kind: 'crate', h: 0.4 },   // dyed cloth
+  { color: 0xb08c72, kind: 'crate', h: 0.6 },   // handcraft baskets
 ];
 
 function makeStripeTexture(a, b, variant = 0) {
@@ -171,7 +267,7 @@ export class StreetMarket {
     this.canopyMats = new Map();
     this.goodsMats = new Map();
     this.platterMat = new THREE.MeshStandardMaterial({ color: 0x588157, roughness: 0.9 });
-    this.sackMat = new THREE.MeshStandardMaterial({ color: 0xc2ac83, roughness: 1 });
+    this.sackMat = new THREE.MeshStandardMaterial({ color: 0xc2ac83, roughness: 1, map: makeSackTexture() });
     this._priceTex = null;
     this._rows(scene, obstacles);
 
@@ -239,9 +335,16 @@ export class StreetMarket {
 
   _goodsMat(hex) {
     if (!this.goodsMats.has(hex)) {
-      this.goodsMats.set(hex, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.75 }));
+      this.goodsMats.set(hex, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.92 }));
     }
     return this.goodsMats.get(hex);
+  }
+  // Darker shade variant of a goods material — mixed into a pile so the heap
+  // isn't one flat candy colour (s32: uniform-saturation heaps read as
+  // plastic balls).
+  _goodsMatShade(hex) {
+    const c = new THREE.Color(hex).multiplyScalar(0.78).getHex();
+    return this._goodsMat(c);
   }
 
   _priceTexture() {
@@ -317,9 +420,14 @@ export class StreetMarket {
     // Back cloth panel (blocks the footpath side). Billowed: the old dead-flat
     // plane with straight vertical edges read as a paper sheet propped on the
     // poles (s12 evidence) — cloth hangs in catenary curves and catches wind.
+    // s32 pass 2: the straight TOP edge at one height was the hoarding tell —
+    // the top now sags irregularly between its tack points, and a wooden
+    // rod it hangs from breaks the canopy-to-cloth slab line.
     const backGeo = new THREE.PlaneGeometry(3.6, 1.9, 12, 6);
     {
       const pos = backGeo.attributes.position;
+      const topDip = (u) => 0.05 + 0.09 * Math.abs(Math.sin(u * 9.4 + hue * 2.1))
+        + 0.06 * Math.abs(Math.sin(u * 4.2 + 1.3));
       for (let i = 0; i < pos.count; i++) {
         const u = pos.getX(i) / 3.6 + 0.5, v = pos.getY(i) / 1.9 + 0.5;
         // main backward bulge (tacked at the top corners, loose at the bottom)
@@ -329,6 +437,9 @@ export class StreetMarket {
           -Math.sin(Math.PI * u) * (0.10 + 0.14 * hang)
           + Math.sin(u * 9.2 + 1.7) * 0.035 * hang
           + Math.sin(v * 6.5 + u * 3.0) * 0.028);
+        if (pos.getY(i) > 0.85) pos.setY(i, pos.getY(i) - topDip(u) * (pos.getY(i) - 0.85) / 0.10);
+        // bottom hem lifts unevenly too
+        if (pos.getY(i) < -0.8) pos.setY(i, pos.getY(i) + 0.05 * Math.abs(Math.sin(u * 7.7 + hue)));
       }
       backGeo.computeVertexNormals();
     }
@@ -340,21 +451,33 @@ export class StreetMarket {
       this._backMats.set(backKey, new THREE.MeshLambertMaterial({ map: makeTarpTexture(backKey), side: THREE.DoubleSide }));
     }
     add(this._backMats.get(backKey), backGeo, 0, 1.09, -1.155, 0, 1, 1, 1); // proud of the stripe panel
+    // Rod the cloth hangs from (also carries the hanging goods)
+    add(wood, new THREE.CylinderGeometry(0.028, 0.028, 3.3, 6), 0, 2.02, -1.13, 0, 1, 1, 1);
     // Hanging odds-and-ends on the road side (jackets / cloth bundles) —
-    // real bazaar backs are never bare.
+    // real bazaar backs are never bare. s32 pass 2: the flat saturated
+    // rectangles with die-cut wavy tops read as STICKERS on the tarp. Now
+    // wrinkled-cloth textured, desaturated, hung in loose pairs with gaps.
     if (!this._hangMats) this._hangMats = new Map();
+    const HANG_COLS = ['#6b5044', '#46505c', '#7d6f4c', '#4f5847', '#5c4751'];
     for (let hi = 0; hi < 2; hi++) {
-      const hc = ['#6e3a34', '#3d4a63', '#8a7240', '#4e5a44'][(hue + hi * 2 + 1) % 4];
-      if (!this._hangMats.has(hc)) this._hangMats.set(hc, new THREE.MeshLambertMaterial({ color: hc, side: THREE.DoubleSide }));
-      const hw = 0.3 + ((hue + hi) % 2) * 0.14;
-      const hg = new THREE.PlaneGeometry(hw, 0.44 + ((hi + hue) % 2) * 0.16, 3, 2);
+      const hc = HANG_COLS[(hue + hi * 2 + 1) % HANG_COLS.length];
+      if (!this._hangMats.has(hc)) this._hangMats.set(hc, new THREE.MeshLambertMaterial({
+        color: hc, map: makeHangTexture(), side: THREE.DoubleSide,
+      }));
+      const hw = 0.34 + ((hue + hi) % 2) * 0.13;
+      const hg = new THREE.PlaneGeometry(hw, 0.5 + ((hi + hue) % 2) * 0.18, 4, 3);
       {
         const p = hg.attributes.position;
-        for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 6) * 0.02 * (1 - p.getY(i) / 0.5));
+        // vertical wrinkle ripples (z) + a slightly narrower bottom hem
+        for (let i = 0; i < p.count; i++) {
+          const w = 1 - 0.16 * Math.max(0, -p.getY(i) / 0.4);
+          p.setX(i, p.getX(i) * w);
+          p.setZ(i, Math.sin(p.getX(i) * 14 + hi * 2) * 0.025 + Math.sin(p.getY(i) * 9) * 0.018);
+        }
         hg.computeVertexNormals();
       }
-      hg.translate((hi === 0 ? -1 : 1) * (0.7 + (hue % 3) * 0.35), 0, 0);
-      add(this._hangMats.get(hc), hg, 0, 1.62 - hi * 0.28, -1.24, 0, 1, 1, 1);
+      hg.translate(hi === 0 ? -1.05 : 1.15, 0, 0);
+      add(this._hangMats.get(hc), hg, 0, 1.72 - hi * 0.3, -1.22, 0, 1, 1, 1);
     }
     for (const [px, pz] of [[-1.8, -1.0], [1.8, -1.0], [-1.8, 1.05], [1.8, 1.05]]) {
       add(wood, new THREE.CylinderGeometry(0.05, 0.06, 2.5, 6), px, 1.25, pz);
@@ -369,6 +492,7 @@ export class StreetMarket {
     for (const item of picks) {
       if (item.kind === 'pile') {
         const gm = this._goodsMat(item.color);
+        const gmDark = this._goodsMatShade(item.color);
         add(this.platterMat, new THREE.CylinderGeometry(0.42, 0.38, 0.03, 12), gx, 0.9, 0);
         // Heap of many small squashed fruits (rows 4-3-2-1 with jitter and
         // per-item scale variance). The old 3-2-1 pyramid of 0.15-0.18
@@ -381,7 +505,7 @@ export class StreetMarket {
         for (let n = 0; n < rows.length; n++) {
           const [ox, oz] = rows[n];
           const s = r * (0.85 + Math.random() * 0.3);
-          add(gm, new THREE.SphereGeometry(s, 8, 6).scale(1, 0.85, 1),
+          add(Math.random() < 0.3 ? gmDark : gm, new THREE.SphereGeometry(s, 8, 6).scale(1, 0.85, 1),
             gx + ox + (Math.random() - 0.5) * 0.05,
             0.92 + s * 0.75 + (n >= 4 ? s * 0.85 : 0) + (n >= 7 ? s * 0.85 : 0) + (n >= 9 ? s * 0.8 : 0),
             oz + (Math.random() - 0.5) * 0.05);
@@ -414,7 +538,9 @@ export class StreetMarket {
     // Price board leaning on the table front — baked into a shared
     // city-wide merged mesh (one draw for all boards, one shared material).
     if (!this._priceMat) {
-      this._priceMat = new THREE.MeshBasicMaterial({ map: this._priceTexture() });
+      // Lambert, not Basic — paper boards glowing unlit at night read as
+      // floating white slivers (s32 night market shot)
+      this._priceMat = new THREE.MeshLambertMaterial({ map: this._priceTexture() });
       this._priceGeos = [];
     }
     const pg = new THREE.PlaneGeometry(0.42, 0.3);

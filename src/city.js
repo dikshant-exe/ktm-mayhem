@@ -525,7 +525,11 @@ function makeZebraTexture() {
   c.width = 64; c.height = 256;
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, 64, 256);
-  ctx.fillStyle = 'rgba(255,255,255,1)';
+  // s32: pure white at 0.76 instance tone blew past the bloom threshold at
+  // noon — the crossings read as glowing planks (4 shots in the s32 batch).
+  // Aged Kathmandu crossing paint is dusty gray-white; base fill dropped to
+  // warm bone and wear covers the WHOLE bar, not just the ends.
+  ctx.fillStyle = 'rgb(228,224,213)';
   const pad = 6;
   ctx.fillRect(pad, 4, 64 - pad * 2, 248);
   const hole = (x, y, r, a) => {
@@ -544,8 +548,9 @@ function makeZebraTexture() {
       hole(6 + Math.random() * 52, y0 + (Math.random() - 0.5) * 26, 4 + Math.random() * 8, 0.45 + Math.random() * 0.35);
     }
   }
-  // Sparse mid-bar wear + thin scrub scratches
-  for (let i = 0; i < 6; i++) hole(8 + Math.random() * 48, 40 + Math.random() * 176, 2.5 + Math.random() * 4, 0.4 + Math.random() * 0.3);
+  // All-over wear: the old 6 sparse holes left a 2m pristine white slab —
+  // the toy tell at street level. Tyre polish runs the bar's full length.
+  for (let i = 0; i < 16; i++) hole(8 + Math.random() * 48, 12 + Math.random() * 232, 3 + Math.random() * 6, 0.4 + Math.random() * 0.3);
   for (let i = 0; i < 5; i++) {
     const y = Math.random() * 256;
     ctx.globalCompositeOperation = 'destination-out';
@@ -1636,7 +1641,9 @@ const neonMatCache = new Map();
 // garlands and the street-span banners; all flag quads merge per color.
 // A grayscale weave/wear map multiplies the color — flat untextured quads
 // read as pasted confetti.
-const GARLAND_FLAG_COLORS = [0x35608f, 0xd9d5cb, 0xb93a3a, 0x3f8552, 0xc99e32];
+// s32: pure-saturated bunting read as flat plastic chips on the wires in
+// every street shot — Kathmandu bunting is sun- and dust-faded cloth.
+const GARLAND_FLAG_COLORS = [0x4a6a8f, 0xd5d0c4, 0xa85650, 0x557a58, 0xbfa050];
 let flagClothTex = null;
 function getFlagClothTex() {
   if (flagClothTex) return flagClothTex;
@@ -2381,7 +2388,9 @@ export function buildCity(scene) {
             m4.compose(new THREE.Vector3(x, 0.034, z), qZV, new THREE.Vector3(sc, sc, 1));
             zebras.setMatrixAt(zi, m4);
             const wear = Math.random();
-            zColor.setRGB(0.76 - wear * 0.10, 0.74 - wear * 0.10, 0.66 - wear * 0.10);
+            // s32: 0.76 tone + noon sun crossed the bloom threshold — glowing
+            // planks. Dusty worn paint sits at 0.60 with deeper wear range.
+            zColor.setRGB(0.62 - wear * 0.14, 0.60 - wear * 0.14, 0.53 - wear * 0.13);
             zebras.setColorAt(zi, zColor);
             zi++;
           }
@@ -2393,7 +2402,9 @@ export function buildCity(scene) {
             m4.compose(new THREE.Vector3(x, 0.034, z), qZH, new THREE.Vector3(sc, sc, 1));
             zebras.setMatrixAt(zi, m4);
             const wear = Math.random();
-            zColor.setRGB(0.76 - wear * 0.10, 0.74 - wear * 0.10, 0.66 - wear * 0.10);
+            // s32: 0.76 tone + noon sun crossed the bloom threshold — glowing
+            // planks. Dusty worn paint sits at 0.60 with deeper wear range.
+            zColor.setRGB(0.62 - wear * 0.14, 0.60 - wear * 0.14, 0.53 - wear * 0.13);
             zebras.setColorAt(zi, zColor);
             zi++;
           }
