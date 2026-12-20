@@ -1360,3 +1360,47 @@ gas physically held (pointerdown on btnGas, not a synthetic click).
   DOM. Fixed to key off `label`; probe proves pill hides during dialog and
   returns after. LESSON: when a guard variable and the write variable can
   drift apart, the probe must exercise the interaction, not each state alone.
+
+## Session 28 (Dec 2026) — the sound layer, judged for the first time
+Phase 4 "Feel (sound)" was marked DONE in the original plan but no session ever
+probed it — 27 sessions of visual polish, zero audio verification. First live
+probe (tools/s28audio.mjs) of the WebAudio graph found FOUR real defects:
+
+- [x] ENGINE DRONED ON FOOT (probe: gain 0.03 at 55Hz while walking): setEngine
+      keyed "moving" only, so on foot the scooter's idle loop played anyway.
+      New signature setEngine(speed01, on, moving) — silent unless driving.
+- [x] SIREN WAS TIMER-DRIVEN AND FROZE: the hi-lo alternation ran on
+      setInterval(380ms) — measured here at 15 SECONDS per tick under main-
+      thread starvation, and browsers throttle background-tab timers the same
+      way, so the wail would freeze on one tone in real play. Rebuilt
+      timer-free: a square LFO (1.1Hz, +-120Hz depth) modulates the tone on
+      the AUDIO CLOCK; zero JS scheduling. Verified audible: forcing
+      sirenGain 0.25 lifts master-bus rms 0.0038 -> 0.0398 and back
+      (tools/s28s12.mjs).
+- [x] SIREN WAS FULL-VOLUME CITY-WIDE: now police passes closest-cruiser
+      distance + side-of-street each update; updateSirenMix(dist, pan)
+      attenuates (gone by 320m) and pans on a StereoPannerNode.
+- [x] EVERY FENDER-BENDER PLAYED A CAR-BOMB: crash() literally called
+      explosion(). Now a 0.32s bandpassed metallic clack + 95Hz thump;
+      explosion() itself takes a distance param (was 0.5 gain city-wide from
+      vehicles.onDestroy / fireworks.onExplode).
+- [x] Engine mix was near-inaudible (idle 0.03 x master 0.25 = 1.3% amplitude):
+      idle 0.05, throttle 0.09 + speed*0.12.
+
+HARNESS TRAPS (audio edition): (1) AudioParam.value reads in this headless
+shell DO NOT reflect automation/LFO state on police-path-created nodes — a
+forced-value write with an analyser on the master bus (rms probe) is the only
+trustworthy liveness check; the whole "inert nodes" bisect (s28s2-s28s11) was
+the getter lying, same class as the engulfed-camera traps. (2) setInterval
+fires 40x slow here — never judge timer-scheduled behaviour by wall-clock
+waits. (3) analyser nodes must sit on a destination path to process.
+- audio now exposed on window.__game for probes.
+
+Gates: build passes; bughunt 40s clean (bad:[], no errors, 75 vehicles);
+story campaign end-to-end 7/7 chapters, Rs 3350, no errors; perf phone 7226
+calls / 14.14M tris (in band vs HEAD re-measures 9032-9574 / ~15M — no
+regression); s28_sanity.png render healthy. No visual delta (audio-only
+change) — screenshot gate is the sanity render.
+- Carried forward: audible/real-device verification impossible in this env
+  (no audio output, no device) — the rms probe is the proxy; real-device GPU
+  profiling still pending; cruiser taillight pads / lamp cubes (mild).

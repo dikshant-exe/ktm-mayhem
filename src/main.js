@@ -395,7 +395,7 @@ let boomCd = 0;
 vehicles.onDestroy = (v) => {
   story.notify('wreck', v.kind);
   explosions.explode(v.pos, v.kind === 'micro' ? 1.4 : 1);
-  audio.explosion();
+  audio.explosion(focus().pos.distanceTo(v.pos));
   shake = Math.max(shake, 0.6);
   peds.scare(v.pos, 22);
   for (const c of cows.cows) if (c.pos.distanceTo(v.pos) < 18) c.startle();
@@ -652,7 +652,7 @@ const fireworks = new Fireworks(scene);
 let chaosCooldown = 0;
 fireworks.onExplode = (pos, isChaos) => {
   shake = Math.max(shake, 0.25);
-  audio.explosion();
+  audio.explosion(focus().pos.distanceTo(pos));
   if (isChaos) {
     addScore(30);
     if (Math.random() < 0.3) toast('🎆 CHAOS! +30', 700);
@@ -1171,6 +1171,7 @@ function step(dt) {
     if (actions.radio) flipRadio();
     audio.setEngine(
       state.driving ? Math.min(1, state.vehicle.speed / state.vehicle.spec.maxSpeed) : 0,
+      state.driving,
       state.driving && input.throttle > 0
     );
     audio.setRain(monsoon.rain);
@@ -1260,7 +1261,7 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, explosions, fireworks, scene, camera, renderer, dayNight, post, assets: Assets, THREE, sky };
+window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, explosions, fireworks, scene, camera, renderer, dayNight, post, assets: Assets, audio, THREE, sky };
 window.THREE = THREE; // probe hook for tools/*.mjs raycasts
 window.__setPaused = (v) => { paused = v; }; // probe hook: freeze the world
 

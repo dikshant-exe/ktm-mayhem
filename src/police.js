@@ -339,6 +339,20 @@ export class PoliceSystem {
       if (d < closest) { closest = d; closestCruiser = c; }
     }
 
+    // Siren loudness/pan follow the closest cruiser (timer-free LFO handles
+    // the wail; JS timers are throttled in background tabs / busy frames).
+    if (this.sirenOn && closestCruiser && this.audio.updateSirenMix) {
+      let pan = 0;
+      const heading = playerVehicle ? playerVehicle.mesh.rotation.y : null;
+      if (heading !== null && closest > 1) {
+        const dx = closestCruiser.pos.x - playerPos.x;
+        const dz = closestCruiser.pos.z - playerPos.z;
+        // right-vector = (cos h, -sin h) for forward (sin h, cos h)
+        pan = Math.max(-1, Math.min(1, (dx * Math.cos(heading) - dz * Math.sin(heading)) / closest));
+      }
+      this.audio.updateSirenMix(closest, pan);
+    }
+
     // Busted: on foot, wanted, and a cruiser has you cornered
     if (!playerVehicle && this.stars > 0) {
       const cornered = closest < 4.5 && (closestCruiser ? closestCruiser.speed < 4 : false);

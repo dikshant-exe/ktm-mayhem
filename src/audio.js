@@ -83,12 +83,15 @@ export class GameAudio {
     if (this._sirenWanted) this.setSiren(true);
   }
 
-  setEngine(speed01, moving) {
+  // speed01 0..1, on = in a vehicle, moving = throttle held.
+  // s28 fix: used to drone at 0.03 gain even ON FOOT (scooter idle while
+  // walking). Now silent unless actually driving.
+  setEngine(speed01, on, moving) {
     if (!this.enabled) return;
     const t = this.ctx.currentTime;
     this.engineOsc.frequency.setTargetAtTime(55 + speed01 * 130, t, 0.08);
     this.engineSub.frequency.setTargetAtTime(27 + speed01 * 60, t, 0.08);
-    this.engineGain.gain.setTargetAtTime(moving ? 0.05 + speed01 * 0.06 : 0.03, t, 0.1);
+    this.engineGain.gain.setTargetAtTime(on ? (moving ? 0.09 + speed01 * 0.12 : 0.05) : 0, t, 0.1);
   }
 
   // ---- Pause support: freeze the whole audio graph ----
@@ -180,7 +183,8 @@ export class GameAudio {
     setTimeout(() => this._blip(2100, 0.5, 'triangle', 0.1, -500), 90);
   }
 
-  explosion() {
+  // dist = metres from the player (s28: was full volume city-wide).
+  explosion(dist = 0) {
     if (!this.enabled || this.paused) return;
     const ctx = this.ctx;
     const dur = 0.7;
@@ -196,7 +200,7 @@ export class GameAudio {
     f.frequency.setValueAtTime(900, ctx.currentTime);
     f.frequency.exponentialRampToValueAtTime(90, ctx.currentTime + dur);
     const g = ctx.createGain();
-    g.gain.value = 0.5;
+    g.gain.value = 0.5 * Math.max(0.04, 1 - dist / 150);
     src.connect(f).connect(g).connect(this.master);
     src.start();
   }
@@ -211,9 +215,28 @@ export class GameAudio {
     notes.forEach((n, i) => setTimeout(() => this._blip(n, 0.22, 'triangle', 0.14), i * 110));
   }
 
+  // Vehicle impact: metallic noise clack + low thump. s28 fix: this used to
+  // call explosion() — every fender-bender sounded like a car bomb.
   crash() {
-    this._blip(120, 0.3, 'sawtooth', 0.2, -80);
-    this.explosion();
+    if (!this.enabled || this.paused) return;
+    const ctx = this.ctx;
+    const dur = 0.32;
+    const buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 1.5);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 520;
+    f.Q.value = 0.8;
+    const g = ctx.createGain();
+    g.gain.value = 0.3;
+    src.connect(f).connect(g).connect(this.master);
+    src.start();
+    this._blip(95, 0.22, 'sine', 0.22, -45);
   }
 
   moo() {
@@ -239,7 +262,12 @@ export class GameAudio {
     notes.forEach((n, i) => setTimeout(() => this._blip(n, 0.15, 'square', 0.12), i * 90));
   }
 
-  // Police siren: two alternating tones while active.
+  // Police siren: two alternating tones while active. s28 rebuild: the old
+  // version drove the hi-lo alternation from setInterval, which browsers
+  // throttle hard in background tabs / under frame starvation (measured 15s
+  // per 380ms tick headless) — the siren froze on one tone or stayed silent.
+  // Now a square LFO modulates the tone frequency ON THE AUDIO CLOCK, so it
+  // never needs a JS timer. Distance + pan come from updateSirenMix().
   setSiren(on) {
     if (!this.enabled) { this._sirenWanted = on; return; }
     if (on === this._sirenOn) return;
@@ -247,25 +275,45 @@ export class GameAudio {
     if (on) {
       const ctx = this.ctx;
       this.sirenOsc = ctx.createOscillator();
-      this.sirenGain = ctx.createGain();
       this.sirenOsc.type = 'square';
+      this.sirenOsc.frequency.value = 660;
+      this.sirenLfo = ctx.createOscillator();
+      this.sirenLfo.type = 'square';
+      this.sirenLfo.frequency.value = 1.1;               // hi-lo alternation rate
+      this.sirenLfoDepth = ctx.createGain();
+      this.sirenLfoDepth.gain.value = 120;               // 540..780 Hz
+      this.sirenLfo.connect(this.sirenLfoDepth).connect(this.sirenOsc.frequency);
+      const soften = ctx.createBiquadFilter();
+      soften.type = 'lowpass';
+      soften.frequency.value = 1500;
+      this.sirenGain = ctx.createGain();
       this.sirenGain.gain.value = 0.0;
-      this.sirenOsc.connect(this.sirenGain).connect(this.master);
+      this.sirenPanner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      if (this.sirenPanner) {
+        this.sirenOsc.connect(soften).connect(this.sirenGain).connect(this.sirenPanner).connect(this.master);
+      } else {
+        this.sirenOsc.connect(soften).connect(this.sirenGain).connect(this.master);
+      }
       this.sirenOsc.start();
-      this._sirenTimer = setInterval(() => {
-        if (!this.sirenOsc) return;
-        const hi = this.sirenOsc.frequency.value < 700;
-        this.sirenOsc.frequency.setTargetAtTime(hi ? 880 : 620, ctx.currentTime, 0.05);
-        this.sirenGain.gain.setTargetAtTime(0.045, ctx.currentTime, 0.1);
-      }, 380);
+      this.sirenLfo.start();
+      this._sirenDist = Infinity;
     } else {
-      clearInterval(this._sirenTimer);
       if (this.sirenOsc) {
         this.sirenGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
-        const osc = this.sirenOsc;
-        setTimeout(() => osc.stop(), 300);
+        const osc = this.sirenOsc, lfo = this.sirenLfo;
+        setTimeout(() => { osc.stop(); lfo.stop(); }, 300);
         this.sirenOsc = null;
+        this.sirenLfo = null;
       }
     }
+  }
+
+  // Per-frame mix from police: dist = closest cruiser metres, pan -1..1.
+  updateSirenMix(dist, pan = 0) {
+    if (!this.enabled || !this.sirenOn || !this.sirenGain) return;
+    const t = this.ctx.currentTime;
+    const att = Math.pow(Math.max(0, 1 - dist / 320), 1.1);
+    this.sirenGain.gain.setTargetAtTime(0.055 * att, t, 0.15);
+    if (this.sirenPanner) this.sirenPanner.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)) * 0.8, t, 0.15);
   }
 }
