@@ -427,19 +427,27 @@ export class Sky {
       limb.addColorStop(1, 'rgba(168,176,200,0.5)');
       ctx.fillStyle = limb;
       ctx.fillRect(0, 0, 256, 256);
-      // maria — irregular dark patches (drawn as blob clusters)
-      const maria = (mx, my, mr, seed) => {
-        ctx.fillStyle = `rgba(142,150,176,${0.32 + seed * 0.1})`;
-        for (const [ox, oy, or] of [[0, 0, 1], [0.7, 0.3, 0.6], [-0.6, 0.4, 0.55], [0.2, -0.7, 0.5], [-0.4, -0.5, 0.45]]) {
-          ctx.beginPath();
-          ctx.arc(mx + ox * mr, my + oy * mr, or * mr, 0, Math.PI * 2);
-          ctx.fill();
+      // maria — irregular dark patches. s34 crop verdict: alpha 0.32-0.42 over
+      // a white base read as faint smudges — the disc still read as a white
+      // plate. Real maria are DARK grey-blue against bone-white highlands and
+      // dominate the upper-left face. Two passes: a soft under-glow of each
+      // sea, then a darker core, so the edges stay irregular without banding.
+      const mariaBlob = (mx, my, mr, k) => {
+        for (const [alpha, shade] of [[0.35, 152], [0.55, 120]]) {
+          ctx.fillStyle = `rgba(${shade},${shade + 8},${shade + 28},${alpha * k})`;
+          for (const [ox, oy, or] of [[0, 0, 1], [0.7, 0.3, 0.62], [-0.6, 0.4, 0.56], [0.2, -0.7, 0.5], [-0.4, -0.5, 0.46], [0.55, -0.35, 0.42], [-0.25, 0.75, 0.4]]) {
+            ctx.beginPath();
+            ctx.arc(mx + ox * mr, my + oy * mr, or * mr, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       };
-      maria(CX - 34, CY - 26, 26, 0.3);
-      maria(CX + 26, CY - 10, 20, 0.8);
-      maria(CX - 6, CY + 30, 24, 0.5);
-      maria(CX + 44, CY + 34, 13, 0.6);
+      // upper-left massif (Imbrium+Serenitatis read), centre-right sea, south basin
+      mariaBlob(CX - 36, CY - 24, 30, 1.0);
+      mariaBlob(CX - 8, CY - 44, 20, 0.85);
+      mariaBlob(CX + 30, CY - 6, 22, 0.9);
+      mariaBlob(CX - 2, CY + 28, 22, 0.8);
+      mariaBlob(CX + 46, CY + 36, 12, 0.7);
       // small craters: dark floor + bright rim arc
       for (const [mx, my, mr] of [[70, 74, 7], [160, 60, 5], [188, 108, 8], [96, 150, 6], [148, 172, 7], [64, 118, 5]]) {
         ctx.fillStyle = 'rgba(158,164,188,0.4)';
@@ -453,7 +461,11 @@ export class Sky {
         ctx.stroke();
       }
       ctx.restore();
-      return new THREE.CanvasTexture(c);
+      // s34: without the sRGB tag the sampler treats the canvas as linear and
+      // the output encode re-brightens it — the maria washed to faint smudges.
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
     })();
     this.moonDisc = new THREE.Sprite(new THREE.SpriteMaterial({
       map: moonTex, transparent: true, depthWrite: false, fog: false,

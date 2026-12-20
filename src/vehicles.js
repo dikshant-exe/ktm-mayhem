@@ -374,6 +374,19 @@ function mergeVehicleBody(g) {
   const gInv = g.matrixWorld.clone().invert();
   const buckets = new Map();
   const doomed = [];
+  // s34: every resprayed car read as window-less clay. Root cause found by
+  // A/B (s34_ab_car): Kenney's glass panes are degenerate UV LINES whose
+  // fixed-u column sits on BODY-coloured swatches (sedan windshield -> cells
+  // 13,5/13,6), while the atlas "pale cells" glass classification points at
+  // unrelated swatches (hub caps, props). The respray then paints the panes
+  // body colour with them. Fix: assets tags large world-space pane faces
+  // with a 'glass' vertex attribute BEFORE the UV sanitizer (afterwards
+  // pinned body faces are lines too — the first attempt split on uvArea and
+  // turned rear decks into black patchwork). Here we split the tagged faces
+  // into a smoked-glass bucket that never sees the atlas again. Per-vehicle
+  // material so applyDamageLook can soot it like the rest.
+  let glassMat = null;
+  const glassGeos = [];
   g.traverse((o) => {
     if (!o.isMesh || o.isSkinnedMesh || o.userData.keep) return;
     for (let p = o; p !== g; p = p.parent) {
@@ -385,7 +398,53 @@ function mergeVehicleBody(g) {
     geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(gInv, o.matrixWorld));
     if (geo.index) geo = geo.toNonIndexed();
     for (const attr of Object.keys(geo.attributes)) {
-      if (attr !== 'position' && attr !== 'normal' && attr !== 'uv') geo.deleteAttribute(attr);
+      if (attr !== 'position' && attr !== 'normal' && attr !== 'uv' && attr !== 'glass') geo.deleteAttribute(attr);
+    }
+    const uv = geo.attributes.uv;
+    const glassA = geo.attributes.glass;
+    if (uv && uv.count % 3 === 0 && glassA) {
+      geo.deleteAttribute('glass'); // body buckets must share one attr set
+      const bodyIdx = [];
+      const glassTris = [];
+      for (let f = 0; f < uv.count / 3; f++) {
+        const a = f * 3, b = a + 1, c = a + 2;
+        const gAvg = (glassA.getX(a) + glassA.getX(b) + glassA.getX(c)) / 3;
+        if (gAvg >= 0.5) glassTris.push(a, b, c);
+        else bodyIdx.push(a, b, c);
+      }
+      if (glassTris.length) {
+        const gg = new THREE.BufferGeometry();
+        for (const attr of ['position', 'normal', 'uv']) {
+          const srcA = geo.attributes[attr];
+          if (!srcA) continue;
+          const arr = new Float32Array(glassTris.length * srcA.itemSize);
+          for (let i = 0; i < glassTris.length; i++) {
+            for (let s = 0; s < srcA.itemSize; s++) {
+              arr[i * srcA.itemSize + s] = srcA.array[glassTris[i] * srcA.itemSize + s];
+            }
+          }
+          gg.setAttribute(attr, new THREE.BufferAttribute(arr, srcA.itemSize));
+        }
+        glassGeos.push(gg);
+      }
+      if (glassTris.length && bodyIdx.length) {
+        const bg = new THREE.BufferGeometry();
+        for (const attr of ['position', 'normal', 'uv']) {
+          const srcA = geo.attributes[attr];
+          if (!srcA) continue;
+          const arr = new Float32Array(bodyIdx.length * srcA.itemSize);
+          for (let i = 0; i < bodyIdx.length; i++) {
+            for (let s = 0; s < srcA.itemSize; s++) {
+              arr[i * srcA.itemSize + s] = srcA.array[bodyIdx[i] * srcA.itemSize + s];
+            }
+          }
+          bg.setAttribute(attr, new THREE.BufferAttribute(arr, srcA.itemSize));
+        }
+        geo = bg;
+      } else if (glassTris.length && !bodyIdx.length) {
+        doomed.push(o);
+        return; // whole mesh is glass — nothing for the body buckets
+      }
     }
     const key = mats[0].uuid;
     if (!buckets.has(key)) buckets.set(key, { geos: [], mat: mats[0] });
@@ -435,6 +494,23 @@ function mergeVehicleBody(g) {
     mesh.name = 'merged-body';
     mesh.castShadow = true;
     g.add(mesh);
+  }
+  // s34: smoked glass — dark, slightly glossy, never resprayed. Per-vehicle
+  // material so the damage-soot pass can age it like the rest of the body.
+  if (glassGeos.length) {
+    try {
+      glassMat = new THREE.MeshStandardMaterial({
+        color: 0x2a3440, roughness: 0.18, metalness: 0.55,
+      });
+      glassMat.name = 'smoked-glass';
+      const gm = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(glassGeos, false), glassMat);
+      gm.name = 'merged-glass';
+      gm.castShadow = true;
+      g.add(gm);
+    } catch (e) {
+      // attribute mismatch across source meshes — skip the glass bucket,
+      // the body buckets above are already correct
+    }
   }
 }
 

@@ -553,6 +553,63 @@ export const Assets = {
       }
       this.carSkins[name] = { paint, glass };
 
+      // s34 GLASS TAGGING — must run BEFORE the sanitizer pins everything.
+      // Kenney's glass panes are degenerate UV LINES (du ~ 0). Geometry alone
+      // can't separate them from body panels (hood/doors are ALSO row-spanning
+      // gradient lines) — but the TEXTURE can: a pane line samples PALE
+      // swatch texels along its fixed-u column (that is WHY the raw GLB
+      // renders pale glass), while body lines run down saturated paint
+      // columns. Sample the atlas along each candidate line and tag the
+      // large ones whose samples are mostly pale. mergeVehicleBody splits
+      // these verts into a smoked-glass bucket.
+      const paleTest = (u, v) => {
+        const pxData = this._carMap.px.data;
+        const x = Math.min(cv.width - 1, Math.max(0, Math.floor(u * cv.width)));
+        const y = Math.min(cv.height - 1, Math.max(0, Math.floor(v * cv.height)));
+        const i = (y * cv.width + x) * 4;
+        const r = pxData[i], g = pxData[i + 1], b = pxData[i + 2];
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        const sat = mx === 0 ? 0 : (mx - mn) / mx;
+        return lum > 0.55 && sat < 0.4;
+      };
+      t.updateMatrixWorld(true);
+      t.traverse((o) => {
+        if (!o.isMesh || !o.geometry.attributes.uv || !o.geometry.attributes.position) return;
+        if (o.name && o.name.startsWith('wheel-')) return;
+        const uvA = o.geometry.attributes.uv, posA = o.geometry.attributes.position;
+        const idx = o.geometry.index;
+        const tris = idx ? idx.count / 3 : uvA.count / 3;
+        const tag = new Float32Array(uvA.count);
+        let tagged = 0;
+        for (let f = 0; f < tris; f++) {
+          const a = idx ? idx.getX(f * 3) : f * 3, b = idx ? idx.getX(f * 3 + 1) : f * 3 + 1, c = idx ? idx.getX(f * 3 + 2) : f * 3 + 2;
+          const us = [uvA.getX(a), uvA.getX(b), uvA.getX(c)];
+          const vs = [uvA.getY(a), uvA.getY(b), uvA.getY(c)];
+          const du = Math.max(...us) - Math.min(...us);
+          if (du > 0.03) continue;
+          // world-space area via the mesh matrix (templates are static)
+          const p = [a, b, c].map(i => new THREE.Vector3().fromBufferAttribute(posA, i).applyMatrix4(o.matrixWorld));
+          const e1 = new THREE.Vector3().subVectors(p[1], p[0]);
+          const e2 = new THREE.Vector3().subVectors(p[2], p[0]);
+          const area = e1.cross(e2).length() * 0.5;
+          if (area < 0.045) continue;
+          // sample the atlas down the line's fixed-u column
+          const uMid = us.reduce((x, y) => x + y, 0) / 3;
+          const v0 = Math.min(...vs), v1 = Math.max(...vs);
+          let pale = 0;
+          const N = 10;
+          for (let s = 0; s < N; s++) {
+            if (paleTest(uMid, v0 + ((v1 - v0) * s) / (N - 1))) pale++;
+          }
+          if (pale >= N * 0.6) {
+            for (const i of [a, b, c]) tag[i] = 1;
+            tagged++;
+          }
+        }
+        if (tagged) o.geometry.setAttribute('glass', new THREE.BufferAttribute(tag, 1));
+      });
+
       // Degenerate-UV sanitizer. The s19 span probe showed EVERY runaway tri
       // is a u-DEGENERATE LINE (du = 0.00 — windshield panes, bumper detail
       // strips, s18's pane finding): their fixed-u column can sit on a swatch
