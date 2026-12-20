@@ -1454,3 +1454,56 @@ Two real bugs found and fixed, each verified:
   countdown entry sets it; grey slab box at a corner (unreproduced, s25);
   cruiser taillight pads (mild, close-range only); lamp cubes (mild);
   real-device GPU profiling still pending.
+
+## Session 30 (Dec 2026) — the carried vehicle-lamp defect, judged close-up
+## and fixed for real; street lamps grew arms
+Fresh evidence batch (tools/s30evidence.mjs) over scenes never judged as
+themselves: the tempo parade mid-flight, animals at NIGHT, lamp posts,
+taillight pads, plus a grey-slab hunt. The carried "taillight pads (mild)"
+turned out to be the worst close-range toy tell left:
+- [x] VEHICLE LAMPS WERE GIANT FLAT RED BOXES half hanging off the tail (s30
+      tail_pads: two saturated slabs floating PAST the tapered body corner on
+      nothing). Two stacked causes, both fixed in addVehicleLights:
+      (1) placement used the model BBOX, so on any body narrower at the rear
+      face the lamp stood in air beside it — lamps now RAYCAST the body
+      surface at lamp height and mount ON it (wheel hits skipped; steps
+      inward up to 6x when the x lands past a tapered tail); (2) the pads
+      were bare boxes — now smaller (0.085/0.075 of the bbox vs 0.12/0.10)
+      with a shared 64px bezel+glass lens texture (dark ring, maroon glass,
+      soft top highlight). GOTCHA: mergeVehicleBody's s19 atlas-face guard
+      pinned their 0..1 face UVs to one centroid texel = texture invisible
+      (the "flat salmon square" verdict came from THIS, not the canvas) —
+      materials flagged userData.fullTex are now exempted. First texture
+      draft was too subtle; second draft (wider ring, darker glass) verified
+      reading as a real lens at 4m and 7m (s30_lens_rear_*, gsweep5 micro).
+      Police cruisers inherit the fix (addVehicleLights).
+- [x] STREET LAMP HEADS were a bare glowing cube floating beside a naked
+      pole — no arm, no shade (carried twice as "lamp cubes"). Rebuilt
+      instanced: pole+arm merged into one dark geometry, 4-sided tin shade
+      + cap, glowing lens slab under the shade (all-round box, not a
+      down-plane — a down-plane vanishes at eye level). Day: dark fixture;
+      night: warm lens + existing pool. +2 draw calls, phone census in band.
+- VERDICTS, not bugs: tempo parade mid-flight reads as a working convoy
+  (s11's traffic behaviour + s10's tempo both hold at speed); tempo rear-3/4
+  at 8m reads as a tempo — side windows ARE present (the parade's 11m side
+  view read loaf-ish purely from sun-washed distance); cow at night reads as
+  a silhouette against lit windows, no defect; traffic-light heads fine.
+- GREY SLAB (s25, unreproduced): 8 clear-line corner sweeps (tools/
+  s30sweep2.mjs) found nothing; with s25's material census also clean,
+  RETIRED as "market stall at glancing angle unless it reappears".
+- HARNESS: the engulfed-camera trap ate 4 shots before the fix — new
+  clear-line camera picker (tools/s30verify2.mjs clearSnap): orbit candidate
+  poses around the target, raycast from/to on a flat mesh list (plain
+  intersectObject(scene,true) CRASHES on some scene child — null
+  matrixWorld inside a child raycast — use intersectObjects(meshes,false)
+  in try/catch), first unobstructed pose wins. Also: parked-vehicle close
+  shots can still put the camera UNDER the car when the pose is derived
+  from heading alone — clearSnap handles that too.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 74 vehicles);
+  story end-to-end 7/7 chapters, Rs 3350; perf phone 1606-1609 calls /
+  2.89-2.95M tris (in band; +2 draws from lamp shade+lens), desktop
+  3731-3847 / 5.9-6.1M (variance across re-runs; phone is the gate).
+- Carried forward: real-device GPU profiling (no device in this env);
+  micro/van rear pentagon plate (Kenney quirk); scooter GLB ~230 draws
+  (12 primitives -> 2 meshes, remainder is per-instance props); lamp lens
+  day tint could run 5% warmer (nit).
