@@ -685,6 +685,23 @@ export function buildPoliceModel() {
     band.userData.keep = true;
     plate.userData.keep = true;
   }
+  // Rear trunk plate: from directly behind, the cruiser still read as an
+  // anonymous sedan — the door plates are invisible head-on (s31
+  // chase_rear34). Taillights live on the min.z face, so mount there.
+  // rotation.y = PI keeps the legend readable (a 180° spin about the
+  // vertical preserves text orientation for the new viewer).
+  const rearPlateY = min.y + size.y * 0.52;
+  const rearPlateZ = surfaceZ(g, 0, rearPlateY, min.z - 1.5, 1);
+  if (rearPlateZ !== null) {
+    const rearPlate = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.9, 0.22),
+      new THREE.MeshStandardMaterial({ map: policePlateTex(), roughness: 0.55, transparent: true })
+    );
+    rearPlate.rotation.y = Math.PI;
+    rearPlate.position.set(0, rearPlateY, rearPlateZ - 0.012);
+    rearPlate.userData.keep = true;
+    g.add(rearPlate);
+  }
   const driver = addDriver(g);
   driver.traverse((o) => { o.userData.keep = true; });
   housing.userData.keep = true;

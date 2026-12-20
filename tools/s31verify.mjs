@@ -129,8 +129,9 @@ await load('?time=0.5');
       v.mesh.rotation.set(0, v.heading, 0);
       v.mesh.updateMatrixWorld(true);
     });
-    await snap('chase_rear34', [2.6 - Math.sin(0.4) * -7 + 2.2, 1.9, 80 - Math.cos(0.4) * -7 + 1.4], [2.6, 0.9, 80]);
-    await snap('chase_front34', [2.6 + Math.sin(0.4) * 6.5 + 1.6, 2.3, 80 + Math.cos(0.4) * 6.5 + 1.2], [2.6, 1.2, 80]);
+    // behind = -forward; forward = (sin h, cos h), rear face is min.z
+    await snap('chase_rear34', [2.6 - Math.sin(0.4) * 7 + 2.0, 1.9, 80 - Math.cos(0.4) * 7 + 1.2], [2.6, 0.9, 80]);
+    await snap('chase_front34', [2.6 + Math.sin(0.4) * 6.5 + 1.6, 2.3, 80 + Math.cos(0.4) * 6.5 + 1.0], [2.6, 1.2, 80]);
     await thaw();
   }
 }

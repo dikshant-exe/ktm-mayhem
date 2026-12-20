@@ -1571,3 +1571,8 @@ run) shot every action visual for the first time. Verdicts and fixes:
       inside the temple-square radius (32m) is pushed past the plaza edge
       along its road, on the player's side (verified: center 0,25 -> 0,55;
       horizontal 25,46 -> 55,46; far approach untouched).
+- Session 31 addendum 2: rear POLICE trunk plate added (chase_rear34 was an
+      anonymous sedan from behind — door plates are invisible head-on). A/B
+      also caught the harness shooting the FRONT from a sign-error vantage;
+      rear face is min.z (where addVehicleLights puts taillights). Verified:
+      legend + taillights + lightbar read clean from behind.
