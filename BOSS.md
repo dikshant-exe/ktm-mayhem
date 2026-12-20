@@ -1353,3 +1353,10 @@ gas physically held (pointerdown on btnGas, not a synthetic click).
 - Carried forward: grey slab box at a corner (unreproduced, s25); cruiser
   taillight pads mild at honest distance; lamp cubes flat up close (mild);
   real-device GPU profiling still pending.
+- Post-gate addendum: a dialog-interplay probe (tools/s27dialog.mjs) caught the
+  pill stacking INSIDE the story dialog bar — same bottom-centre strip. Root
+  cause was mine: updateEnterHint computed `label` (null while the dialog is
+  up) but wrote visibility from `near`, so the dialog check never reached the
+  DOM. Fixed to key off `label`; probe proves pill hides during dialog and
+  returns after. LESSON: when a guard variable and the write variable can
+  drift apart, the probe must exercise the interaction, not each state alone.
