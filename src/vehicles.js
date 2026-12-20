@@ -649,7 +649,11 @@ export function steerVehicle(v, dt, aimX, aimZ, opts = {}) {
     ? (dist < 16 ? Math.min(opts.wantSpeed, 6) : opts.wantSpeed)
     : (dist < 16 ? 6 : v.spec.maxSpeed);
   const sharpTurn = Math.abs(diff) > 1.5;
-  const steer = THREE.MathUtils.clamp(diff * 2.2, -1, 1);
+  // s29: steer sign was INVERTED — updatePlayer applies heading -= steer*rate,
+  // so positive steer turns heading DOWN (right). +diff steered AWAY from the
+  // target: race rivals braked, orbited and wandered off-road; the race was
+  // effectively unwinnable-by-rivals since creation.
+  const steer = THREE.MathUtils.clamp(-diff * 2.2, -1, 1);
   const throttle = dist > (opts.stopAt || 4) && v.speed < wantSpeed ? 1 : 0;
   const brake = v.speed > wantSpeed + 2 || (sharpTurn && v.speed > 8) ? 1 : 0;
   v.updatePlayer(dt, { steer, throttle, brake, drift: sharpTurn && v.speed > 11, sprint: false }, null);

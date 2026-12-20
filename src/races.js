@@ -224,9 +224,14 @@ export class Races {
   }
 
   _spawnRivals() {
+    // s29: rivals used to spawn PAST the gate (north side) facing +Z — the
+    // opposite end from CP1 straight down the x=0 road — and across the
+    // (0,-46) junction-mouth zebra. The green light launched them into a
+    // brake-and-U-turn through the crossing. Now they grid up BEHIND the
+    // gate in two lanes, already facing the first checkpoint.
     for (let i = 0; i < 2; i++) {
       const v = new Vehicle('car', 'parked');
-      v.parkAt(new THREE.Vector3(START.x - 3 + i * 3, 0, START.z - 5 - i * 2), 0);
+      v.parkAt(new THREE.Vector3(START.x - 1.5 + i * 3, 0, START.z + 3.5 + i * 3), Math.PI);
       v.cpIdx = 0;
       v.cpDist = 999;
       this.scene.add(v.mesh);
