@@ -1200,6 +1200,9 @@ export class SmokePool {
     this.cursor = 0;
     const material = new THREE.MeshBasicMaterial({
       map: smokeTex, transparent: true, depthWrite: false, color: 0xdddddd,
+      // billboard orientation lags the camera by a frame — don't cull the
+      // back face (s31 finding on explosion smoke)
+      side: THREE.DoubleSide,
     });
     const geo = new THREE.PlaneGeometry(1, 1);
     for (let i = 0; i < n; i++) {
@@ -1209,18 +1212,19 @@ export class SmokePool {
       this.parts.push({ mesh: m, life: 0, maxLife: 0 });
     }
   }
-  emit(pos, vel = null) {
+  emit(pos, vel = null, opts = {}) {
     const p = this.parts[this.cursor];
     this.cursor = (this.cursor + 1) % this.parts.length;
     p.mesh.visible = true;
     p.mesh.position.copy(pos);
     p.mesh.position.y += 0.15;
     p.mesh.rotation.z = Math.random() * Math.PI;
-    p.mesh.scale.setScalar(0.5);
+    p.mesh.scale.setScalar(opts.scale ?? 0.5);
+    if (opts.color !== undefined) p.mesh.material.color.setHex(opts.color);
     p.mesh.material.opacity = 0.8;
     p.life = 0;
-    p.maxLife = 0.5 + Math.random() * 0.4;
-    p.drift = vel ? vel.clone().multiplyScalar(0.2) : new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.8, (Math.random() - 0.5) * 0.6);
+    p.maxLife = opts.life ?? 0.5 + Math.random() * 0.4;
+    p.drift = vel ? vel.clone().multiplyScalar(0.2) : new THREE.Vector3((Math.random() - 0.5) * 0.6, opts.rise ?? 0.8, (Math.random() - 0.5) * 0.6);
   }
   update(dt) {
     for (const p of this.parts) {

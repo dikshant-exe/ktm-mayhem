@@ -21,7 +21,7 @@ const COLORS = [0xff5252, 0xffd740, 0x69f0ae, 0x40c4ff, 0xe040fb, 0xff9e80];
 
 class Burst {
   constructor(scene, pos, color) {
-    const n = 60;
+    const n = 110;
     this.pos = pos.clone();
     this.n = n;
     this.vels = [];
@@ -31,7 +31,7 @@ class Burst {
     for (let i = 0; i < n; i++) {
       const dir = new THREE.Vector3(
         Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5
-      ).normalize().multiplyScalar(4 + Math.random() * 6);
+      ).normalize().multiplyScalar(6 + Math.random() * 8);
       // Round-ish shell bias
       dir.y += 2;
       this.vels.push(dir);
@@ -45,11 +45,24 @@ class Burst {
     this.geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     this.geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     this.mat = new THREE.PointsMaterial({
-      size: 1.4, vertexColors: true, transparent: true, opacity: 1,
+      size: 1.9, vertexColors: true, transparent: true, opacity: 1,
       map: dotTex, depthWrite: false, sizeAttenuation: true,
     });
     this.points = new THREE.Points(this.geo, this.mat);
+    this.points.frustumCulled = false;
     scene.add(this.points);
+    // Center flash: one big additive sprite at the burst point, gone in
+    // 0.3s — the "POP" that sells the shell breaking (s31: without it the
+    // first visible moment was already-spread particles, weak at range).
+    this.flashMat = new THREE.PointsMaterial({
+      size: 5.5, map: dotTex, color, transparent: true, opacity: 1,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+    });
+    this.flashGeo = new THREE.BufferGeometry();
+    this.flashGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([pos.x, pos.y, pos.z]), 3));
+    this.flash = new THREE.Points(this.flashGeo, this.flashMat);
+    this.flash.frustumCulled = false;
+    scene.add(this.flash);
     // Streak trails: one line segment per particle, prev frame pos -> current
     // pos, additive over the night sky. Soft orbs alone read as floating
     // dots up close (s11 carry-forward); the motion streak sells "firework".
@@ -65,14 +78,14 @@ class Burst {
     this.trailGeo.setAttribute('position', new THREE.BufferAttribute(segs, 3));
     this.trailGeo.setAttribute('color', new THREE.BufferAttribute(segCols, 3));
     this.trailMat = new THREE.LineBasicMaterial({
-      vertexColors: true, transparent: true, opacity: 0.55,
+      vertexColors: true, transparent: true, opacity: 0.85,
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
     this.trail = new THREE.LineSegments(this.trailGeo, this.trailMat);
     this.trail.frustumCulled = false;
     scene.add(this.trail);
     this.life = 0;
-    this.maxLife = 2.1;
+    this.maxLife = 2.4;
   }
 
   update(dt) {
@@ -102,16 +115,25 @@ class Burst {
       this.prev[i * 3 + 2] = p[i * 3 + 2];
     }
     this.trailGeo.attributes.position.needsUpdate = true;
-    this.trailMat.opacity = 0.55 * this.mat.opacity;
+    this.trailMat.opacity = 0.85 * this.mat.opacity;
+    // flash dies fast — growing it while it fades read as a cotton cloud
+    // (s31 fw_pop: the flash puffed bigger than the shell it announced)
+    this.flashMat.opacity = Math.max(0, 1 - this.life / 0.22);
+    this.flashMat.size = 5.5 * (1 + this.life * 1.2);
+    // shell particles shrink as they age: fat fuzzy dots at bloom age read
+    // as bokeh blobs, not embers
+    this.mat.size = 1.9 * (1 - 0.45 * Math.min(1, this.life / this.maxLife));
     return this.life < this.maxLife;
   }
 
   dispose(scene) {
-    scene.remove(this.points, this.trail);
+    scene.remove(this.points, this.trail, this.flash);
     this.geo.dispose();
     this.mat.dispose();
     this.trailGeo.dispose();
     this.trailMat.dispose();
+    this.flashGeo.dispose();
+    this.flashMat.dispose();
   }
 }
 
@@ -181,9 +203,17 @@ export class Fireworks {
 
   get chaosActive() { return this.chaosTimer > 0; }
 
-  // One celebratory burst near pos (used by missions/deliveries too)
+  // A celebratory VOLLEY near pos (used by missions/deliveries too). One
+  // rocket reads as a lone pop (s31 evidence — the single-burst shot was
+  // invisible at 2.6s); three staggered fuses give the classic ba-dum-boom.
   celebrate(pos) {
-    this._launchAt(pos.clone().add(new THREE.Vector3(0, 1, 0)));
+    const base = pos.clone().add(new THREE.Vector3(0, 1, 0));
+    for (let i = 0; i < 3; i++) {
+      const off = new THREE.Vector3(
+        (Math.random() - 0.5) * 9, 0, (Math.random() - 0.5) * 9
+      );
+      this._launchAt(base.clone().add(off));
+    }
   }
 
   startChaos(duration = 12) {

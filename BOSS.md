@@ -1507,3 +1507,63 @@ turned out to be the worst close-range toy tell left:
   micro/van rear pentagon plate (Kenney quirk); scooter GLB ~230 draws
   (12 primitives -> 2 meshes, remainder is per-instance props); lamp lens
   day tint could run 5% warmer (nit).
+
+## Session 31 (Dec 2026) — phase-5 ACTION visuals judged as themselves;
+## explosion + fireworks rebuilt; wet asphalt; billboard back-face culling bug
+Fresh evidence batch (tools/s31evidence.mjs, committed last session but never
+run) shot every action visual for the first time. Verdicts and fixes:
+- [x] EXPLOSION WAS A TOY: a small orange halo glued to the car's tail; the
+      "smoke" age identical to the young age. Rebuilt src/explosions.js as
+      layers: 14 OPAQUE vertex-colored core puffs (normal blending — additive
+      dies at noon; white-hot -> orange via per-frame color lerp), 24-sprite
+      additive fringe, 26 gravity sparks with streak trails, 8 tumbling
+      DEBRIS chunks that now persist ~3.2s and settle on the road (they used
+      to die WITH the fireball — surgically clean streets 1s after a bomb),
+      flat RingGeometry shock wave (torus scaled into a glowing donut), and
+      a pooled PointLight flash (260 intensity, 0.45s). Irregular 3-lobe
+      128px fire texture — the old perfect circle read as a sticker halo.
+- [x] FIREWORKS WERE INVISIBLE — but NOT for the obvious reason. Three
+      harness runs "proved" nothing rendered; root cause (s31probe2) is that
+      headless SwiftShader runs the loop at ~0.3fps (15 frames in 50s), so
+      the ~1s rocket fuse is ~20s of wall time. The GAME was fine at real
+      frame rates; every wall-clock wait in every harness was lying.
+      Harness fix: drive the sim deterministically (step fireworks.update /
+      explosions.update with 1/30 inside the page, spawn+teleport cruisers,
+      call _spawnRoadblock directly). GAME upgrades while in there:
+      celebrate() is now a 3-rocket volley (one rocket = a lone pop),
+      bursts 60->110 particles at 1.9 size with a center flash sprite,
+      brighter trails, particles SHRINK over life (fat dots at bloom age
+      read as bokeh blobs), flash no longer grows while fading (cotton
+      cloud).
+- [x] BILLBOARD BACK-FACE CULLING BUG (real game bug, found by the smoke
+      being unjudgeable): billboarded quads track the camera only during
+      update; a camera that swings between frames (or any fresh-vantage
+      shot) sees the quad's back face and FrontSide culls the ENTIRE puff.
+      Explosion smoke + skid smoke are now DoubleSide.
+- [x] WET ASPHALT: monsoon left roads matte-dry (rain_road A/B). Roads now
+      lerp color 0xd9d2c4 -> 0x575349 and roughness 1.0 -> 0.38 with
+      monsoon.rain — the polished wheel-track lanes stay the smoothest
+      cells in the roughness map, so they gloss first. Verified dry vs wet
+      A/B + a night rain street shot (lamp pools reflecting on wet bricks).
+- [x] WRECK SMOLDER: wrecks now leak dark puffs from the skid-smoke pool
+      (opts color/scale/life/rise added to emit) for ~18s — a wreck used to
+      go clean 2s after the blast.
+- VERDICTS, not bugs: blast young/mid/late all read (fireball -> debris +
+      smoke -> husk + litter); fireworks pop + bloom read; chase cruiser
+      lightbar/push-bar read rear and front; nakabandi roadblock reads
+      (spike strip, TRAFFIC board, constables) once spawned on a clean
+      street — in the market, stalls occlude it entirely (cosmetic spawn
+      placement, note for later); micro rear reads incl. the carried
+      pentagon plate (visible, unobtrusive — retired as nit).
+- HARNESS: the s30 clear-line picker has a blind spot — a candidate pose
+      INSIDE a building passes (backfaces don't raycast), so it kept
+      "finding" engulfed poses around the plaza. Fixed scenes use
+      deterministic placement instead (teleport subject onto the empty
+      straight road x=0, shoot from fixed open-air vantages).
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 74 vehicles);
+      story end-to-end 7/7 chapters, Rs 3350; perf phone 9291 calls /
+      15.35M tris (in band vs HEAD 9032-9574 / ~15M).
+- Carried forward: roadblocks can spawn into the market square (occluded —
+      pick a spawn point with clear sight lines); cruiser has no POLICE
+      livery text from the rear; scooter GLB draws; real-device GPU
+      profiling (no device in env).

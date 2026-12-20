@@ -392,12 +392,17 @@ const elRace = document.getElementById('raceLine');
 
 // ---------- Destruction ----------
 let boomCd = 0;
+// Wreck smolder: a fresh wreck keeps leaking dark puffs for ~18s (s31: the
+// street went surgically clean 2s after a blast — only scattered debris
+// told the story). Uses the skid-smoke pool with long-lived dark puffs.
+const smolders = [];
 vehicles.onDestroy = (v) => {
   story.notify('wreck', v.kind);
   explosions.explode(v.pos, v.kind === 'micro' ? 1.4 : 1);
   audio.explosion(focus().pos.distanceTo(v.pos));
   shake = Math.max(shake, 0.6);
   peds.scare(v.pos, 22);
+  smolders.push({ pos: v.pos.clone(), t: 18, cd: 0 });
   for (const c of cows.cows) if (c.pos.distanceTo(v.pos) < 18) c.startle();
   // Splash damage: chain reactions!
   for (const o of vehicles.vehicles) {
@@ -843,6 +848,8 @@ const clock = new THREE.Clock();
 const _tmp = new THREE.Vector3();
 const _tmpColor = new THREE.Color();
 const _rainSky = new THREE.Color(0x5d6e80);
+const _roadDryColor = new THREE.Color(0xd9d2c4);
+const _roadWetColor = new THREE.Color(0x575349);
 
 let minimapTick = 0;
 let loopErrLogged = 0;
@@ -1023,6 +1030,18 @@ function step(dt) {
     monsoon.update(dt, f.pos, dayNight.nightFactor);
     if (state.driving) state.vehicle.grip = monsoon.gripFactor;
     dayNight.rainDim = monsoon.rain;
+    // Wet asphalt: rain darkens the surface and drops roughness so the
+    // wheel-track lanes (already the smoothest cells in the roughness map)
+    // catch specular from headlights and lamps — the #1 "wet street" read.
+    // s31 evidence: the monsoon previously left the road matte-dry.
+    {
+      const k = monsoon.rain;
+      const dry = _roadDryColor, wet = _roadWetColor;
+      for (const m of city.roadMats) {
+        m.color.copy(dry).lerp(wet, k * 0.72);
+        m.roughness = 1.0 - k * 0.62;
+      }
+    }
     dayNight.update(dt);
     weatherFX.update(dt, f.pos, monsoon.rain, dayNight.sunHeight);
     {
@@ -1115,6 +1134,19 @@ function step(dt) {
       }
     }
     explosions.update(dt, camera.quaternion);
+
+    // Wreck smolder
+    for (let i = smolders.length - 1; i >= 0; i--) {
+      const s = smolders[i];
+      s.t -= dt;
+      s.cd -= dt;
+      if (s.cd <= 0) {
+        s.cd = s.t > 6 ? 0.3 : 0.6;
+        _tmp.set(s.pos.x + (Math.random() - 0.5) * 1.2, 1.0, s.pos.z + (Math.random() - 0.5) * 1.2);
+        smoke.emit(_tmp, null, { color: 0x7a736c, scale: 0.7, life: 1.6 + Math.random(), rise: 1.4 });
+      }
+      if (s.t <= 0) smolders.splice(i, 1);
+    }
 
     // Shadow camera + sky follow the focus
     sun.position.set(f.pos.x + dayNight.sunOffset.x, dayNight.sunOffset.y, f.pos.z + dayNight.sunOffset.z);
