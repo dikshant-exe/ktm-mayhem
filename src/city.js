@@ -1523,10 +1523,10 @@ const SHOP_NAMES = [
   ['ANJU KIRANA PASAL', '#457b9d'],
   ['YETI TAILORS', '#b56576'],
   ['NERPA CYBER CAFE', '#588157'],
-  ['SINGHA BARBERS', '#9d4edd'],
+  ['SINGHA BARBERS', '#8d55b0'],
   ['LAKPA TREKKING GEAR', '#0f4c81'],
   ['RATNA KHAJA GHAR', '#e76f51'],
-  ['GORKHA BATTERY', '#8338ec'],
+  ['GORKHA BATTERY', '#77528f'],
   ['MANDALA ART & CRAFT', '#cb997e'],
   ['BHIM AUTO WORKS', '#6d597a'],
 ];

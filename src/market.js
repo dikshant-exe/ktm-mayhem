@@ -12,15 +12,56 @@ import { Assets } from './assets.js';
 // zigzag from 10m — a row of picnic blankets. Stripe colour stays muted;
 // the ground colour now carries the hue so bands separate at distance.
 const STALL_HUES = [
-  ['#a63530', '#e3d7bd'], // faded red / cream
-  ['#33578a', '#d9cf9f'], // bazaar blue / muted yellow
-  ['#b56f1f', '#e0d5b8'], // mustard ochre / cream
-  ['#2f7a6e', '#d9a05e'], // dusty teal / ochre
-  ['#6a4ba0', '#ddd3bd'], // weathered purple / cream
-  ['#54713a', '#ddd3b5'], // moss green / cream
-  ['#964f2e', '#e0d5b8'], // terracotta / cream
-  ['#e8dfc8', '#41616b'], // inverted: cream / slate (solid-ish look)
+  ['#9c4a3e', '#d9cdaf'], // faded red / cream
+  ['#3d5f80', '#cfc79b'], // bazaar blue / muted yellow
+  ['#a97438', '#d6cbae'], // mustard ochre / cream
+  ['#3d6e62', '#d3c9ae'], // dusty teal / ochre
+  ['#77688f', '#d3c9ae'], // weathered purple / cream
+  ['#5c6e44', '#d3c9a7'], // moss green / cream
+  ['#964f2e', '#d6cbae'], // terracotta / cream
+  ['#dcd4b9', '#41616b'], // inverted: cream / slate (solid-ish look)
 ];
+
+// Back cloth: the road side of a stall is its BACK — a dark, worn tarp with
+// patch rectangles and hanging odds-and-ends. The old back shared the pale
+// striped canopy material and read as a blank white hoarding board propped
+// on poles (s32 evidence, 3 shots).
+const BACK_CLOTHS = ['#4a4438', '#3f4450', '#4e4d3c', '#54443c'];
+
+function makeTarpTexture(base) {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 64, 64);
+  // Sewn patch rectangles — the strongest "old tarp" cue at distance
+  for (let i = 0; i < 5; i++) {
+    const px = Math.random() * 52, py = Math.random() * 52;
+    const pw = 8 + Math.random() * 12, ph = 6 + Math.random() * 10;
+    ctx.fillStyle = Math.random() < 0.5
+      ? `rgba(255,240,215,${0.05 + Math.random() * 0.07})`
+      : `rgba(20,16,12,${0.08 + Math.random() * 0.09})`;
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = 'rgba(15,12,10,0.22)';
+    ctx.strokeRect(px + 0.5, py + 0.5, pw, ph);
+  }
+  // Horizontal seam lines (sewn panels)
+  ctx.fillStyle = 'rgba(12,10,8,0.28)';
+  ctx.fillRect(0, 21, 64, 1.5);
+  ctx.fillRect(0, 43, 64, 1.5);
+  // Grime + bleach streaks
+  for (let i = 0; i < 90; i++) {
+    ctx.fillStyle = `rgba(20,16,10,${0.04 + Math.random() * 0.09})`;
+    ctx.beginPath();
+    ctx.ellipse(Math.random() * 64, Math.random() * 64, 2 + Math.random() * 6, 1.5 + Math.random() * 4, Math.random() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 7; i++) {
+    ctx.fillStyle = `rgba(225,215,190,${0.05 + Math.random() * 0.05})`;
+    ctx.fillRect(Math.random() * 60, 0, 1.5 + Math.random() * 2.5, 64);
+  }
+  return new THREE.CanvasTexture(c);
+}
 
 const GOODS = [
   { color: 0xf4a261, kind: 'pile', r: 0.085 },  // suntala (oranges)
@@ -291,7 +332,30 @@ export class StreetMarket {
       }
       backGeo.computeVertexNormals();
     }
-    add(canopyMat, backGeo, 0, 1.1, -1.15, 0, 1, 1, 1);
+    // s32: the back cloth is a dark worn tarp, NOT the pale striped canopy
+    // cloth — from the road a pale panel reads as a blank hoarding board.
+    if (!this._backMats) this._backMats = new Map();
+    const backKey = BACK_CLOTHS[(hue * 3 + 1) % BACK_CLOTHS.length];
+    if (!this._backMats.has(backKey)) {
+      this._backMats.set(backKey, new THREE.MeshLambertMaterial({ map: makeTarpTexture(backKey), side: THREE.DoubleSide }));
+    }
+    add(this._backMats.get(backKey), backGeo, 0, 1.09, -1.155, 0, 1, 1, 1); // proud of the stripe panel
+    // Hanging odds-and-ends on the road side (jackets / cloth bundles) —
+    // real bazaar backs are never bare.
+    if (!this._hangMats) this._hangMats = new Map();
+    for (let hi = 0; hi < 2; hi++) {
+      const hc = ['#6e3a34', '#3d4a63', '#8a7240', '#4e5a44'][(hue + hi * 2 + 1) % 4];
+      if (!this._hangMats.has(hc)) this._hangMats.set(hc, new THREE.MeshLambertMaterial({ color: hc, side: THREE.DoubleSide }));
+      const hw = 0.3 + ((hue + hi) % 2) * 0.14;
+      const hg = new THREE.PlaneGeometry(hw, 0.44 + ((hi + hue) % 2) * 0.16, 3, 2);
+      {
+        const p = hg.attributes.position;
+        for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 6) * 0.02 * (1 - p.getY(i) / 0.5));
+        hg.computeVertexNormals();
+      }
+      hg.translate((hi === 0 ? -1 : 1) * (0.7 + (hue % 3) * 0.35), 0, 0);
+      add(this._hangMats.get(hc), hg, 0, 1.62 - hi * 0.28, -1.24, 0, 1, 1, 1);
+    }
     for (const [px, pz] of [[-1.8, -1.0], [1.8, -1.0], [-1.8, 1.05], [1.8, 1.05]]) {
       add(wood, new THREE.CylinderGeometry(0.05, 0.06, 2.5, 6), px, 1.25, pz);
     }
@@ -334,13 +398,18 @@ export class StreetMarket {
       gx += 1.0;
     }
 
-    // Gunny sacks slumped at the table base
+    // Gunny sacks slumped at the table base; one always slumps OUTSIDE the
+    // back cloth on the road side (s32: all-inside sacks were invisible from
+    // the street, and a bare tarp base read as a hoarding wall)
     const nsack = 1 + Math.floor(Math.random() * 2);
     for (let s = 0; s < nsack; s++) {
       add(this.sackMat, new THREE.SphereGeometry(0.32, 8, 6),
         -1.2 + s * 2.2 + (Math.random() - 0.5) * 0.4, 0.22, -0.95 - Math.random() * 0.25,
         Math.random() * 3, 0.65, 1, 1);
     }
+    add(this.sackMat, new THREE.SphereGeometry(0.3, 8, 6),
+      (Math.random() - 0.5) * 2.6, 0.2, -1.5 - Math.random() * 0.2,
+      Math.random() * 3, 0.6, 1.1, 1);
 
     // Price board leaning on the table front — baked into a shared
     // city-wide merged mesh (one draw for all boards, one shared material).
