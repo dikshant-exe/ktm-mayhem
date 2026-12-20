@@ -1259,3 +1259,49 @@ a live mission in progress, the wire canopy from below, and full-city aerials.
 - Gates: build passes; bughunt 40s clean (bad:[], no errors); story
   end-to-end 7/7, Rs 3350; perf phone 1597 calls / 2.96M tris vs baseline
   HEAD re-measured same session 1789 / 3.02M — no regression.
+
+## Session 26 (Dec 2026) — the UI layer, judged for the first time
+Fresh-eyes batch (s26*) over the one surface never harshly judged in 25
+sessions: the DOM UI. Title, full HUD day/night, mission normal/urgent, story
+dialog + objective panel, wanted/busted toasts, speedo, pause, minimap.
+- VERDICT, no bug: title screen, story DIALOG bar (bottom), speedo, minimap
+  content and the night HUD read fine; wanted stars light red correctly;
+  urgent mission timer flips to blinking red as designed.
+- [x] BUSTED + WANTED TOASTS WERE UNJUDGEABLE, THEN PROVEN FINE — and the
+      story objective panel was the real bug. HARNESS LESSON first: toasts
+      expire in <=2.2s but each screenshot takes ~39s to composite on this
+      runner (software GL), so transient UI can NEVER be pixel-captured
+      directly; the s26 batch's "missing" toasts were capture lag, not a
+      game bug. Verified instead by (a) DOM geometry probes and (b) a toast
+      pinned shown for photography.
+- [x] STORY PANEL COLLIDED WITH THE STATS AND THE WEATHER PILL: #story had no
+      position rule of its own, so as the first in-flow child of #hud it
+      landed on top of #stats (cash/score fully hidden) and at 52vw wide it
+      reached the centred weather pill (the "dark blob" in s26 shots was its
+      sliver). FIX: #stats/#story/#mission now live in one #leftCol flex
+      column (gap 8px, max-width 44vw) — they can never overlap again, on
+      any combination of panels or any text length. Toast moved 26%->32%
+      top to clear the taller column.
+- [x] MOBILE HAD ITS OWN LATENT COLLISIONS (found by the same probes at
+      390x844): the centred weather/stars/race column hit the wider left
+      column. That stack now moves to a right-aligned column under the
+      minimap on <=640px, pause button below it. ALSO: the mobile
+      #btnPause override had been silently DEAD — the button's inline
+      top:150px beat the media query; positioning moved into CSS so
+      overrides work.
+- [x] PAUSE-SETTINGS TOGGLES WERE RAW WHITE USER-AGENT BUTTONS (worst
+      visual nit): they sit in .pauseBox, not .menuPanel/.menuBtns, so the
+      .ghost styling never reached them. Now styled as navy glass pills
+      with bold white text; volume slider gets accent-color orange.
+- PAUSE ITSELF verified working end-to-end (overlay flex on open, none on
+  resume). HARNESS LESSON: btnPause listens on pointerdown — .click() in
+  tools silently does nothing (the old s26 pause shots were of an unpaused
+  game); dispatch a real PointerEvent.
+- Gates: build passes; DOM overlap probes clean on desktop AND mobile
+  (tools/s26verify.mjs, exits nonzero on any overlap); bughunt 40s clean
+  (bad:[], no errors); story end-to-end 7/7, Rs 3350; pause verified via
+  overlay computed style. Perf census not re-run: the change is DOM-only
+  (one wrapper div, CSS) — zero draw calls added.
+- Carried forward: grey slab box at a corner (unreproduced, s25); cruiser
+  taillight pads mild at honest distance; lamp cubes flat up close (mild);
+  real-device GPU profiling still pending.

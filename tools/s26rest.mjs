@@ -44,7 +44,7 @@ await page.waitForTimeout(1500);
     return { p: g.missions.pickupPos.toArray() };
   });
   await page.waitForTimeout(600);
-  await page.screenshot({ path: 'shots/s26_disc_context.png' });
+  await page.screenshot({ timeout: 180000, path: 'shots/s26_disc_context.png' });
   const pv = await page.evaluate(() => {
     const G = window.__game;
     const f = G.focus();
@@ -53,20 +53,20 @@ await page.waitForTimeout(1500);
   console.log('pickup', JSON.stringify(mk), 'focus', JSON.stringify(pv));
 }
 await page.waitForTimeout(200);
-await page.screenshot({ path: 'shots/s26_hud2_day.png' });
+await page.screenshot({ timeout: 180000, path: 'shots/s26_hud2_day.png' });
 
 // ---------- minimap close ----------
 {
   const box = await (await page.$('#minimapWrap')).boundingBox();
-  await page.screenshot({ path: 'shots/s26_minimap.png', clip: box });
+  await page.screenshot({ timeout: 180000, path: 'shots/s26_minimap.png', clip: box });
 }
 // ---------- pause + settings ----------
 await page.evaluate(() => document.getElementById('btnPause').click());
 await page.waitForTimeout(400);
-await page.screenshot({ path: 'shots/s26_pause.png' });
+await page.screenshot({ timeout: 180000, path: 'shots/s26_pause.png' });
 await page.evaluate(() => document.getElementById('pauseSettingsBtn').click());
 await page.waitForTimeout(300);
-await page.screenshot({ path: 'shots/s26_pause_settings.png' });
+await page.screenshot({ timeout: 180000, path: 'shots/s26_pause_settings.png' });
 await page.evaluate(() => { document.getElementById('resumeBtn').click(); });
 
 // ---------- night HUD ----------
@@ -74,7 +74,7 @@ await page.goto('http://localhost:4263/?time=0.97', { waitUntil: 'load' });
 await page.waitForFunction(() => !!window.__game);
 await page.evaluate(() => document.querySelector('#startBtn')?.click());
 await page.waitForTimeout(1500);
-await page.screenshot({ path: 'shots/s26_hud_night.png' });
+await page.screenshot({ timeout: 180000, path: 'shots/s26_hud_night.png' });
 
 console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
 await browser.close(); server.kill(); process.exit(0);

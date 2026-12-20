@@ -19,7 +19,7 @@ async function load(q) {
 }
 async function shot(name) {
   await page.waitForTimeout(150);
-  await page.screenshot({ path: `shots/s26_${name}.png` });
+  await page.screenshot({ timeout: 180000, path: `shots/s26_${name}.png` });
   console.log('shot', name);
 }
 
@@ -81,7 +81,7 @@ await shot('busted_toast');
 // ---------- 7. MINIMAP close-up ----------
 {
   const box = await (await page.$('#minimapWrap')).boundingBox();
-  await page.screenshot({ path: 'shots/s26_minimap.png', clip: box });
+  await page.screenshot({ timeout: 180000, path: 'shots/s26_minimap.png', clip: box });
   console.log('shot minimap');
 }
 

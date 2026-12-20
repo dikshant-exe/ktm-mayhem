@@ -19,5 +19,5 @@ const st = await page.evaluate(() => {
            color: cs.color, fontSize: cs.fontSize };
 });
 console.log(JSON.stringify(st, null, 1));
-await page.screenshot({ path: 'shots/s26t_toast.png' });
+await page.screenshot({ timeout: 180000, path: 'shots/s26t_toast.png' });
 await browser.close(); server.kill(); process.exit(0);
