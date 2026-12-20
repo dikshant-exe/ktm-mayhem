@@ -1404,3 +1404,53 @@ change) — screenshot gate is the sanity render.
 - Carried forward: audible/real-device verification impossible in this env
   (no audio output, no device) — the rms probe is the proxy; real-device GPU
   profiling still pending; cruiser taillight pads / lamp cubes (mild).
+
+## Session 29 (Dec 2026) — the race rivals, judged for the first time: the
+## race has been rival-less since creation
+Phase 5 marked the race done years of sessions ago, but no one ever judged a
+race MID-FLIGHT. Fresh evidence batch (tools/s29evidence.mjs): countdown grid,
+rivals in motion, checkpoint, stunt jump airborne, night police close-pass.
+Two real bugs found and fixed, each verified:
+
+- [x] STEERVEHICLE STEERED AWAY FROM ITS TARGET (the big one). updatePlayer
+      applies heading -= steer*rate (input: Left arrow -> steer -1 -> heading
+      increases -> turns left; verified against forward = (sin h, cos h) and
+      the chase-cam screen convention). steerVehicle computed
+      steer = clamp(+diff * 2.2) with diff = desired - heading — the sign is
+      INVERTED: a target requiring a left turn steered right. Result: rivals
+      built speed away from the checkpoint, sharpTurn-braked, orbited, and
+      wandered off-road into building lines (traced: CP1 60m north of a
+      south-pointing start, stalled against the west block face, vel 0.2).
+      Fix: steer = clamp(-diff * 2.2). Trace after: rival holds the x=0
+      centreline at 20 m/s, corners (92,-92) cleanly, runs the whole circuit
+      (tools/s29race2.mjs). Police do NOT use steerVehicle (own waypoint
+      logic) — unaffected.
+- [x] RIVAL SPAWN: parked PAST the gate (north side, z -35/-37) facing +Z —
+      the opposite end from CP1 straight down the same road — and across the
+      (0,-46) junction-mouth zebra bars. The green light launched a
+      brake-and-U-turn through the crossing. Now gridded BEHIND the gate in
+      two lanes (x -1.5/+1.5, z -26.5/-23.5) already facing the first leg
+      (races.js _spawnRivals).
+- VERDICTS, not bugs: mid-flight pack now reads correctly (two rivals
+  bumper-close at speed over a junction apron, s29_race_pack/rival2);
+  countdown grid reads as a start line under the banner (s29_race_grid);
+  stunt jump AIRBORNE pose judged — solid timber ramp + floating scooter with
+  rider and a real contact shadow (s29_jump_*); night police rear close-up
+  re-confirms the carried taillight-pad item is CLOSE-RANGE-only (flat salmon
+  squares at ~4m, proportionate at tailing distance).
+- HARNESS LESSONS: (1) __game.focus is a GETTER FUNCTION — call it
+  (g.focus().pos) or races.update receives undefined .x (NaN poisoning, no
+  throw). (2) rAF advances so little between evaluate calls that waiting
+  never moves rivals — step races.update(0.05) manually for deterministic
+  mid-race states. (3) The enter pill showed "visible while driving" in jump
+  shots: NO loop tick runs between __giveCar and the frozen render at ~2fps —
+  probe with real waits (tools/s29pill.mjs) proves it hides. The HUD freezes
+  at its last pre-freeze state, same trap class as the s26 toast lag.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 75 vehicles);
+  story campaign end-to-end 7/7 chapters, Rs 3350, no errors; perf phone
+  7900 calls / 14.59M tris (in band vs HEAD 9032-9574 / ~15M — no regression).
+- Carried forward: cpMarker is never positioned when a race is forced past
+  countdown (probe saw it at origin) — only affects forced-state probes, real
+  countdown entry sets it; grey slab box at a corner (unreproduced, s25);
+  cruiser taillight pads (mild, close-range only); lamp cubes (mild);
+  real-device GPU profiling still pending.
