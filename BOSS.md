@@ -1630,3 +1630,63 @@ no log entry). Ran it, judged harshly, fixed, verified in Playwright shots:
       on the near ring at glancing street angles read slightly paint-like (mild);
       the tan foreground slab in plaza-edge shots is the stupa plinth base (correct,
       not a bug).
+
+## Session 33 (Dec 2026) — fresh-eyes batch over never-judged scenes: the
+## invisible moon, the factory-fresh beaten car
+Fresh evidence batch (tools/s33evidence.mjs) over scenes never judged as
+themselves: the night sky's moon + starfield, utility poles + sagging wires
+close-up, the damaged-vehicle state, and the s32 carried-forward snow streaks.
+- [x] THE MOON HAS NEVER BEEN VISIBLE (worst offender — a bug since creation):
+      main.js placed it opposite the CLAMPED sunOffset, and daynight.js
+      clamps sunHeight to 0.05 for the light rig — the "sun" never sank, so
+      the moon sat ~70deg BELOW the horizon every night of this game's life
+      (harness measured world y = -372 while nightFactor said full night).
+      Fix (main.js): mirror the TRUE solar elevation — the unclamped
+      sunHeight puts the moon high overhead at midnight and on the horizon
+      at sunset, exactly like the real anti-solar moon. Verified: night
+      world y=+366, opacity 1, visible in-frame from street level.
+- [x] THE MOON ITSELF READ AS A STYROFOAM BALL once visible: 128px texture,
+      white blob + four faint dots, and the radial feather spanned half the
+      disc radius (bloom did the rest). Rebuilt (sky.js): 256px, defined
+      limb + limb darkening, irregular dark maria clusters (what makes a
+      moon read as a moon at a glance), six small rayed craters, halo
+      feather cut to the outer 12%.
+- [x] A BEATEN VEHICLE READ FACTORY-FRESH: the s33 damage-state probe showed
+      a hp-5 sedan pristine and bone-dry — the only damage feedback was the
+      PLAYER's smoke emitter (main.js watched state.vehicle only), and no
+      body visual ever changed short of the exploding husk. Fixes:
+      (1) vehicles.js applyDamageLook() — progressive per-material soot
+      (materials are per-vehicle deepClone clones; the SHARED scooter-rest
+      body and skinned riders are skipped), patchy via per-material jitter,
+      plus a roughness lift for the chalky dust-blasted look; restore on
+      repair-shop heal and re-anchored on respray (the paint material's
+      original IS the new colour).
+      (2) damaged TRAFFIC now leaks smoke too (one puff per 0.15s tick,
+      nearest vehicle under 45hp within 140m).
+      Judged twice: the first envelope (k*0.38+jit, cap 0.62) left white
+      paint at ~0xb5 grey at hp 20 — near-fresh under the noon sun (probe
+      measured the material writes; pixels alone were ambiguous). Widened to
+      k*(0.55+jit*0.5), cap 0.72: the hp-75 van now clearly reads dust-grey
+      against saturated traffic (s33v_damage_light_close).
+- Verdicts, not bugs: utility poles + sagging wires PASS at street level
+  (hairlines read plausibly, day and night); 520-star field + night street
+  PASS (stars small, no bokeh blobs); near-ring snow streaks at glancing
+  street angles PASS — no paint-like streaks found, the s32 carried-forward
+  mild verdict is retired as not reproducible.
+- Harness notes: setNight must run the SIM, not wait for rAF — the
+  moon/sky placement lives in the loop, and a timed-out frame wait leaves
+  stale positions; tools/s33verify.mjs now calls window.__stepOnce.
+  Seeded smoke puffs read as flat ellipses in still shots — billboard
+  quads orient to the GAME camera during update, not the shot camera;
+  harness limitation, not a game bug. The s33 vantage picker remains
+  deterministic (road x=0) after a stall-canopy engulfed two shots.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 80 vehicles);
+  story end-to-end 7/7 chapters, Rs 3350, no errors; perf phone 10085
+  calls / 15.0M tris (vs s31 band 9032-9574 / ~15M — this load had 80
+  vehicles vs the usual 74-77; the added systems draw nothing new: one
+  sprite, zero extra meshes).
+- Carried forward: real-device GPU profiling (no device in this env); the
+  soot is per-material so a single merged body is uniformly dusty — a
+  vertex-localised scorch (hood/door patches) would be the real look but
+  needs vertex-colour surgery on the merged body; dusk moonrise shot from
+  an open vantage (the canyon blocks the horizon) was never composed.

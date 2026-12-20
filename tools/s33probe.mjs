@@ -1,0 +1,22 @@
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+const server = spawn('npx', ['vite', 'preview', '--port', '4249', '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => setTimeout(r, 2500));
+const browser = await chromium.launch();
+const page = await browser.newPage();
+await page.goto('http://localhost:4249/?time=0.5', { waitUntil: 'load' });
+await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+await page.evaluate(() => document.querySelector('#startBtn')?.click());
+await page.waitForTimeout(800);
+const out = await page.evaluate(() => {
+  const g = window.__game;
+  const v = g.vehicles.vehicles.find(v => v.kind === 'car' && !v.wrecked);
+  const before = [];
+  v.mesh.traverse(o => { if (o.isMesh && o.material && o.material.color) before.push(o.material.color.getHexString()); });
+  v.takeDamage(80);
+  const after = [];
+  v.mesh.traverse(o => { if (o.isMesh && o.material && o.material.color) after.push(o.material.color.getHexString()); });
+  return { hp: v.health, before: before.slice(0, 8), after: after.slice(0, 8), cacheLen: v._sootCache && v._sootCache.length };
+});
+console.log(JSON.stringify(out, null, 1));
+await browser.close(); server.kill(); process.exit(0);

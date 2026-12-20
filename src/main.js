@@ -572,6 +572,12 @@ shops.onAction = (def, vehicle, ctx) => {
     addCash(-def.price);
     const hue = Math.random();
     vehicle.mesh.userData.paint.color.setHSL(hue, 0.75, 0.55);
+    // keep the damage-soot base honest: the paint material's original IS the new colour
+    if (vehicle._sootCache) {
+      const e = vehicle._sootCache.find(([m]) => m === vehicle.mesh.userData.paint);
+      if (e) e[1].copy(vehicle.mesh.userData.paint.color);
+      vehicle.applyDamageLook();
+    }
     police.wanted = 0;
     police.onWantedChange(0);
     toast(`🎨 Resprayed! The police lost you.`, 1600);
@@ -583,6 +589,7 @@ shops.onAction = (def, vehicle, ctx) => {
     addCash(-cost);
     vehicle.health = 100;
     vehicle.puncture = 0;
+    vehicle.applyDamageLook();
     toast(`🔧 Repaired! -₨${cost}`, 1500);
     audio.pickupDing();
   } else if (def.kind === 'garage') {
@@ -854,6 +861,7 @@ const _roadWetColor = new THREE.Color(0x575349);
 let minimapTick = 0;
 let loopErrLogged = 0;
 let smokeCd = 0;
+let aiSmokeCd = 0;
 // Adaptive resolution: ease pixel ratio down when frames run long (weak phones),
 // back up when there's headroom.
 let frameAvg = 16;
@@ -1134,6 +1142,19 @@ function step(dt) {
         smoke.emit(_tmp.set(state.vehicle.pos.x, state.vehicle.pos.y + 0.8, state.vehicle.pos.z), null);
       }
     }
+    // s33: rammed TRAFFIC smoked nothing (the emitter above only watched the
+    // player's vehicle) — a beaten sedan sat factory-pristine and bone-dry.
+    // Heavily damaged AI vehicles within 140m now leak smoke too.
+    aiSmokeCd -= dt;
+    if (aiSmokeCd <= 0) {
+      aiSmokeCd = 0.15;
+      for (const v of vehicles.vehicles) {
+        if (v.wrecked || v.health >= 45 || v === state.vehicle) continue;
+        if (v.pos.distanceTo(f.pos) > 140) continue;
+        smoke.emit(_tmp.set(v.pos.x, v.pos.y + 0.8, v.pos.z), null);
+        break; // one puff per tick
+      }
+    }
     explosions.update(dt, camera.quaternion);
 
     // Wreck smolder
@@ -1160,8 +1181,14 @@ function step(dt) {
     sky.setSunTint(_tmpColor.setRGB(1, 1 - sunWarm * 0.25, 1 - sunWarm * 0.45), dayNight.sunHeight > 0 ? 1 : 0);
     sky.sunDisc.position.copy(camera.position).addScaledVector(sunDirN, 395);
     sky.sunDisc.material.opacity = THREE.MathUtils.clamp(dayNight.sunHeight * 4 + 0.15, 0, 1) * (1 - monsoon.rain * 0.9);
-    // Moon rides opposite the sun, fading in as night falls
-    sky.moonDisc.position.copy(camera.position).addScaledVector(dayNight.sunOffset.clone().normalize(), -395);
+    // Moon rides opposite the sun, fading in as night falls. s33: the old
+    // code mirrored the CLAMPED sunOffset — daynight clamps sunHeight to
+    // 0.05 for the light rig, so the "sun" never sank and the moon NEVER
+    // rose (it sat ~70deg below the horizon, invisible since creation).
+    // Mirror the TRUE solar elevation instead: at midnight sunHeight=-0.98
+    // puts the moon high overhead; at sunset it sits on the horizon.
+    _tmp.set(dayNight.sunOffset.x, dayNight.sunHeight * 70 + 8, 24).normalize();
+    sky.moonDisc.position.copy(camera.position).addScaledVector(_tmp, -395);
     sky.moonDisc.material.opacity = dayNight.nightFactor * (1 - monsoon.rain * 0.9);
 
     chaosCooldown = Math.max(0, chaosCooldown - dt);

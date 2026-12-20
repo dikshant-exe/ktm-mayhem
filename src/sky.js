@@ -396,23 +396,63 @@ export class Sky {
     this.stars = new THREE.Points(starGeo, starMat);
     dome.add(this.stars);
 
-    // Moon: soft cratered disc opposite the sun
+    // Moon: cratered disc opposite the sun. s33: the old 128px texture was a
+    // white blob with four faint dots — under bloom it read as a styrofoam
+    // ball. Now: defined limb, limb darkening, big dark maria (the real
+    // moon's "seas" are what makes it read as a moon at a glance), small
+    // rayed craters, and a TIGHT halo (the old 62px feather was half the
+    // disc radius and bloom did the rest).
     const moonTex = (() => {
       const c = document.createElement('canvas');
-      c.width = c.height = 128;
+      c.width = c.height = 256;
       const ctx = c.getContext('2d');
-      const g = ctx.createRadialGradient(64, 64, 10, 64, 64, 62);
-      g.addColorStop(0, 'rgba(240,240,255,1)');
-      g.addColorStop(0.7, 'rgba(220,225,245,0.95)');
-      g.addColorStop(1, 'rgba(200,210,240,0)');
+      const R = 96, CX = 128, CY = 128;
+      // tight halo: feather only the outer 12% of the disc
+      const g = ctx.createRadialGradient(CX, CY, R * 0.82, CX, CY, R);
+      g.addColorStop(0, 'rgba(238,240,248,1)');
+      g.addColorStop(0.85, 'rgba(230,233,244,1)');
+      g.addColorStop(1, 'rgba(214,220,238,0)');
       ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 128, 128);
-      ctx.fillStyle = 'rgba(150,160,190,0.5)';
-      for (const [mx, my, mr] of [[48, 50, 9], [76, 66, 7], [62, 86, 6], [84, 42, 5]]) {
+      ctx.beginPath();
+      ctx.arc(CX, CY, R, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(CX, CY, R * 0.92, 0, Math.PI * 2);
+      ctx.clip();
+      // limb darkening: slightly darker rim
+      const limb = ctx.createRadialGradient(CX - 14, CY - 14, R * 0.3, CX, CY, R);
+      limb.addColorStop(0, 'rgba(255,255,255,0)');
+      limb.addColorStop(0.75, 'rgba(255,255,255,0)');
+      limb.addColorStop(1, 'rgba(168,176,200,0.5)');
+      ctx.fillStyle = limb;
+      ctx.fillRect(0, 0, 256, 256);
+      // maria — irregular dark patches (drawn as blob clusters)
+      const maria = (mx, my, mr, seed) => {
+        ctx.fillStyle = `rgba(142,150,176,${0.32 + seed * 0.1})`;
+        for (const [ox, oy, or] of [[0, 0, 1], [0.7, 0.3, 0.6], [-0.6, 0.4, 0.55], [0.2, -0.7, 0.5], [-0.4, -0.5, 0.45]]) {
+          ctx.beginPath();
+          ctx.arc(mx + ox * mr, my + oy * mr, or * mr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      };
+      maria(CX - 34, CY - 26, 26, 0.3);
+      maria(CX + 26, CY - 10, 20, 0.8);
+      maria(CX - 6, CY + 30, 24, 0.5);
+      maria(CX + 44, CY + 34, 13, 0.6);
+      // small craters: dark floor + bright rim arc
+      for (const [mx, my, mr] of [[70, 74, 7], [160, 60, 5], [188, 108, 8], [96, 150, 6], [148, 172, 7], [64, 118, 5]]) {
+        ctx.fillStyle = 'rgba(158,164,188,0.4)';
         ctx.beginPath();
         ctx.arc(mx, my, mr, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = 'rgba(240,242,250,0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(mx, my, mr, Math.PI * 0.9, Math.PI * 1.9);
+        ctx.stroke();
       }
+      ctx.restore();
       return new THREE.CanvasTexture(c);
     })();
     this.moonDisc = new THREE.Sprite(new THREE.SpriteMaterial({

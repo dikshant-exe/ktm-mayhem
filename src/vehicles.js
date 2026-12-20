@@ -224,6 +224,7 @@ function addDriver(g, side = 0.45, scale = 0.85) {
   return driver;
 }
 const _ray = new THREE.Raycaster();
+const _sootColor = new THREE.Color();
 _ray.far = 30;
 
 // Find wheel nodes (named wheel-*), wrap the front ones in steering pivots.
@@ -1157,9 +1158,53 @@ export class Vehicle {
   }
 
   // ---------- damage ----------
+  // s33: a beaten vehicle read factory-fresh — ram a sedan five times and,
+  // short of the exploding wreck, it looked untouched. Materials are
+  // per-vehicle clones (deepClone), so soot them progressively toward dust
+  // grey as health drops. Skips the scooter's SHARED 'scooter-rest' body
+  // material (tinting it would darken every scooter in the city) and skinned
+  // riders.
+  _sootBase() {
+    if (this._sootCache) return this._sootCache;
+    const base = [];
+    this.mesh.traverse((o) => {
+      if (!o.isMesh || o.isSkinnedMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const mat of mats) {
+        if (!mat || !mat.color) continue;
+        if (mat === Assets.scooterRest || mat.name === 'scooter-rest') continue;
+        base.push([mat, mat.color.clone(), Math.random() * 0.42, mat.roughness]);
+      }
+    });
+    this._sootCache = base;
+    return base;
+  }
+
+  applyDamageLook() {
+    const k = this.wrecked ? 1 : THREE.MathUtils.clamp(1 - this.health / 100, 0, 1);
+    if (k <= 0) {
+      // repaired / fresh: restore every captured original
+      for (const [mat, orig, jit, rough] of this._sootBase()) { mat.color.copy(orig); mat.roughness = rough; }
+      return;
+    }
+    // s33 verdict followup: a flat lerp flattened the whole paint job to one
+    // uniform olive. Real damage is patchy — per-material jitter (captured
+    // once, stable frame to frame) varies the soot strength; the cap keeps
+    // the body colour reading through. A roughness lift adds the chalky
+    // dust-blasted look of a car that has been hammered around a bazaar.
+    _sootColor.setHex(0x37342f);
+    for (const [mat, orig, jit, rough] of this._sootBase()) {
+      // probe-measured: at hp 20 the old envelope left white paint at ~0xb5
+      // grey — nearly fresh under the noon sun. Widen it.
+      mat.color.copy(orig).lerp(_sootColor, Math.min(0.72, k * (0.55 + jit * 0.5)));
+      mat.roughness = Math.min(1, rough + k * 0.3);
+    }
+  }
+
   takeDamage(n) {
     if (this.wrecked) return false;
     this.health = Math.max(0, this.health - n);
+    this.applyDamageLook();
     if (this.health <= 0) {
       this._wreck();
       return true; // destroyed
