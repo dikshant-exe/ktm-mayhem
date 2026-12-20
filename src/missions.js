@@ -143,14 +143,16 @@ export class Missions {
     const arrowMat = new THREE.MeshToonMaterial({ color: 0xffd94d, emissive: 0xffd94d, emissiveIntensity: 0.08 });
     this.arrowMat = arrowMat; // s23 daylight dial in update()
     // Tapering 4-sided shaft: thin at the tail, thick where it meets the head
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.19, 0.95, 4), arrowMat);
+    // s27: the old 0.19-radius shaft read as a fat gold cutout looming over
+    // the scene on phone viewports — slimmed + lowered + scaled down.
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.12, 1.05, 4), arrowMat);
     shaft.rotation.x = Math.PI / 2;
-    shaft.position.z = 0.18;
-    const head = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.55, 4), arrowMat);
+    shaft.position.z = 0.2;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 4), arrowMat);
     head.rotation.x = Math.PI / 2;
-    head.position.z = 0.92;
+    head.position.z = 1.0;
     this.arrow.add(shaft, head);
-    this.arrow.scale.setScalar(0.9);
+    this.arrow.scale.setScalar(0.72);
     this.arrow.visible = false;
     scene.add(this.arrow);
 
@@ -232,7 +234,7 @@ export class Missions {
     // camera swings close to it — near the lens it filled the frame as a
     // giant yellow chevron.
     if (t) {
-      this.arrow.position.set(playerPos.x, 4.6 + Math.sin(time * 4) * 0.15, playerPos.z);
+      this.arrow.position.set(playerPos.x, 3.4 + Math.sin(time * 4) * 0.15, playerPos.z);
       // s23: the arrow's constant 0.4 emissive slipped through the s13
       // daylight-glow sweep — at noon it read as an amber blob glowing over
       // the player/scooter. Same nightFactor dial as the markers.
@@ -241,7 +243,7 @@ export class Missions {
       this.arrow.rotation.y = ang;
       if (this.camera) {
         const d = this.arrow.position.distanceTo(this.camera.position);
-        this.arrow.scale.setScalar(0.9 * THREE.MathUtils.clamp((d - 3) / 5, 0.15, 1));
+        this.arrow.scale.setScalar(0.72 * THREE.MathUtils.clamp((d - 3) / 5, 0.15, 1));
       }
     }
 

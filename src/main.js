@@ -441,6 +441,31 @@ const el = {
   vehicleName: document.getElementById('vehicleName'),
 };
 el.speedo.style.display = 'none';
+
+// s27: the core verb (get in a vehicle) had NO in-world affordance — E was
+// only named on the title CONTROLS panel. Now: desktop gets a bottom-centre
+// pill naming the vehicle beside you; touch lights up the 🚪 button instead
+// (a pill at the bottom is under the thumb cluster there).
+const elEnterHint = document.getElementById('enterHint');
+const elEnterHintText = document.getElementById('enterHintText');
+const elBtnEnter = document.getElementById('btnEnter');
+const elTouch = document.getElementById('touch');
+let lastEnterLabel = null;
+const elDialog = document.getElementById('dialog');
+function updateEnterHint(near) {
+  // the story dialog bar owns the same bottom-centre strip — never stack
+  const dialogUp = elDialog.style.display === 'block';
+  const label = near && !dialogUp ? near.spec.label : null;
+  if (label === lastEnterLabel) return;
+  lastEnterLabel = label;
+  if (IS_TOUCH) {
+    elEnterHint.style.display = 'none';
+    elBtnEnter.classList.toggle('avail', !!near);
+  } else {
+    elEnterHint.style.display = label ? 'flex' : 'none';
+    if (label) elEnterHintText.textContent = `Enter ${label}`;
+  }
+}
 let toastTimer = null;
 function toast(msg, ms = 1200) {
   el.toast.textContent = msg;
@@ -708,7 +733,8 @@ function updateCamera(dt) {
 
 // ---------- Input ----------
 const input = new Input();
-if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+const IS_TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+if (IS_TOUCH) {
   input.bindTouchButtons();
 }
 
@@ -739,10 +765,13 @@ function applySettings() {
 const elRadio = document.getElementById('radioLine');
 function flipRadio() {
   const idx = radio.cycle();
-  elRadio.textContent = idx === 0 ? '📻 Radio off (R)' : radio.name;
+  elRadio.textContent = idx === 0
+    ? (IS_TOUCH ? '📻 Radio off (tap)' : '📻 Radio off (R)')
+    : radio.name;
   toast(elRadio.textContent, 1000);
 }
 elRadio.addEventListener('pointerdown', (e) => { e.preventDefault(); flipRadio(); });
+if (IS_TOUCH) elRadio.textContent = '📻 Radio off (tap)';
 
 // ---------- Story campaign ----------
 const story = new Story(scene);
@@ -872,6 +901,10 @@ function step(dt) {
         else toast('🚶 No vehicle nearby');
       }
     }
+    // s27 affordance: name the vehicle you're standing beside (see
+    // updateEnterHint) + drop driving-only buttons while on foot
+    elTouch.classList.toggle('onFoot', !state.driving);
+    updateEnterHint(state.driving ? null : vehicles.nearest(player.pos, 3.2));
 
     const f = focus();
     if (state.driving) {

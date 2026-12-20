@@ -1305,3 +1305,51 @@ dialog + objective panel, wanted/busted toasts, speedo, pause, minimap.
 - Carried forward: grey slab box at a corner (unreproduced, s25); cruiser
   taillight pads mild at honest distance; lamp cubes flat up close (mild);
   real-device GPU profiling still pending.
+
+## Session 27 (Dec 2026) — onboarding + touch layer, judged for the first time
+Fresh-eyes batch (s27*) over the surfaces no earlier session harshly judged on
+their own: the title CONTROLS/SETTINGS panels, the enter-a-car moment on foot
+(desktop AND mobile), radio UI states, and the live touch-button cluster with
+gas physically held (pointerdown on btnGas, not a synthetic click).
+- VERDICT, no bug: title panels read fine (settings toggles carry the s26 pill
+  styling); radio cycles + labels correctly; busted toast + fine fine.
+- [x] THE CORE VERB HAD NO AFFORDANCE. Standing beside a jackable scooter —
+      desktop and mobile shots — there was ZERO on-screen cue; E existed only
+      on the title CONTROLS panel. A first-time player cannot discover the
+      point of the game. Fix: contextual pill (index.html #enterHint + main.js
+      updateEnterHint, change-keyed so the DOM is touched only on transitions)
+      — desktop shows "E · Enter <Scooter/Hatchback/Microbus/Tempo>" bottom
+      centre; on touch the pill is suppressed (it would sit under the thumb
+      cluster) and the 🚪 button gains a .avail orange glow instead. Probed:
+      pill visible + names the kind near a car, hides when far, hidden while
+      driving; .avail toggles on mobile and clears when driving.
+- [x] TOUCH CLUSTER WAS SHAPELESS CLUTTER: eight identical ghost circles, and
+      the gas button's ⛽ glyph rendered as a red FUEL PUMP — it read as
+      "refuel", not "go". Fixes: gas/brake are plain ▲/▼ glyphs (colour kept,
+      text-shadow added for bright roads); #btnDrift hidden on foot
+      (#touch.onFoot) — handbrake is not a walking verb; the cluster drops
+      from 8 to 7 buttons where it used to be pure noise.
+- [x] MOBILE RADIO HINT SAID "(R)" — there is no R key on a phone. Now
+      "(tap)" on touch devices (IS_TOUCH const shared with the bind check).
+      Also trimmed the desktop CONTROLS line that orphaned "pause" onto its
+      own wrapped line.
+- [x] GUIDE DART RESLIMMED (the fat-gold-cutout tell, again): the s10/s23
+      sizing was still 0.19-radius shaft / 0.24 head at scale 0.9, hover 4.6 —
+      on phone viewports it loomed mid-screen over the stupa's face. Now
+      0.035/0.12 shaft, 0.16 head, scale 0.72, hover 3.4. Judged at honest
+      chase-camera distance with goals at 90° and 45° off-axis (tools/
+      s27dart4.mjs): reads as a quiet direction cue, no longer a cutout.
+      KNOWN GEOMETRY, accepted: with the goal dead-ahead the dart foreshortens
+      to a dot — that is exactly the case the painted ground disc + beam
+      already cover, so the dart only needs to speak when the goal is
+      off-axis. HARNESS LESSON: probes that read chase-camera distance right
+      after a teleport measure a MID-LERP camera (rAF runs ~2fps on this
+      runner; screenshots composite ~39s later and show the settled frame) —
+      wait, or judge the screenshot, never the probe number alone.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors); story end-to-end
+  7/7 chapters, Rs 3350, no errors; s27verify DOM probes all-pass on desktop
+  and the iPhone-13 profile. No perf census re-run: changes are one small DOM
+  pill (display toggled), CSS classes, and a slightly smaller arrow mesh.
+- Carried forward: grey slab box at a corner (unreproduced, s25); cruiser
+  taillight pads mild at honest distance; lamp cubes flat up close (mild);
+  real-device GPU profiling still pending.
