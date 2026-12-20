@@ -3298,10 +3298,28 @@ export function buildCity(scene) {
   // during house creation below; Thamel blocks add their own signs. ---
 
   // --- Street lamps at intersection corners ---
+  // s30 rebuild: the head was a bare glowing cube floating beside a naked
+  // pole (no arm, no shade — a lamp-shaped balloon up close). Now a dark
+  // steel arm sweeps off the pole top to a tin shade with a warm glowing
+  // lens slab under it. Still instanced: pole+arm / shade / lens / pool.
   {
-    const lampPoleGeo = new THREE.CylinderGeometry(0.08, 0.11, 5.4, 6);
-    const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x3a4148 });
-    const lampHeadGeo = new THREE.BoxGeometry(0.7, 0.2, 0.35);
+    const pole = new THREE.CylinderGeometry(0.08, 0.11, 5.4, 6);
+    pole.translate(0, 2.7, 0);
+    const arm = new THREE.CylinderGeometry(0.045, 0.055, 0.85, 6);
+    arm.rotateZ(Math.PI / 2);          // axis along X
+    arm.translate(-0.42, 5.3, 0);      // pole top -> out over the road
+    const lampPoleGeo = BufferGeometryUtils.mergeGeometries([pole, arm], false);
+    lampPoleGeo.deleteAttribute('uv');
+    const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x3a4148, roughness: 0.6 });
+    // tin shade: shallow tapered pyramid (4-sided cylinder reads as sheet metal)
+    const shade = new THREE.CylinderGeometry(0.13, 0.28, 0.14, 4);
+    shade.rotateY(Math.PI / 4);
+    shade.translate(-0.5, 5.2, 0);
+    const cap = new THREE.BoxGeometry(0.56, 0.03, 0.56);
+    cap.translate(-0.5, 5.265, 0);
+    const shadeGeo = BufferGeometryUtils.mergeGeometries([shade, cap], false);
+    shadeGeo.deleteAttribute('uv');
+    const shadeMat = new THREE.MeshStandardMaterial({ color: 0x2e343a, roughness: 0.55 });
     const lampPts = [];
     for (const rx of roads) {
       for (const rz of roads) {
@@ -3309,10 +3327,14 @@ export function buildCity(scene) {
       }
     }
     const lampPoles = new THREE.InstancedMesh(lampPoleGeo, lampPoleMat, lampPts.length);
+    const lampShades = new THREE.InstancedMesh(shadeGeo, shadeMat, lampPts.length);
+    // glowing lens slab under the shade (all-round emissive so it reads from
+    // the side too — a downward-only plane vanishes at eye level)
+    const lampLensGeo = new THREE.BoxGeometry(0.34, 0.045, 0.34);
     const lampHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff2c4 });
     lampHeadMat.userData.base = 0xfff2c4;
     neonMats.push(lampHeadMat);
-    const lampHeads = new THREE.InstancedMesh(lampHeadGeo, lampHeadMat, lampPts.length);
+    const lampLenses = new THREE.InstancedMesh(lampLensGeo, lampHeadMat, lampPts.length);
     // Warm light pool under each lamp — the thing that actually makes night
     // streets read as "lit". One shared additive material, faded in main loop.
     const poolGeo = new THREE.PlaneGeometry(10.5, 10.5);
@@ -3320,16 +3342,18 @@ export function buildCity(scene) {
     const q0 = new THREE.Quaternion();
     const qFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
     lampPts.forEach(([lx, lz], k) => {
-      m4.compose(new THREE.Vector3(lx, 2.7, lz), q0, new THREE.Vector3(1, 1, 1));
+      m4.compose(new THREE.Vector3(lx, 0, lz), q0, new THREE.Vector3(1, 1, 1));
       lampPoles.setMatrixAt(k, m4);
-      m4.compose(new THREE.Vector3(lx - 0.5, 5.3, lz), q0, new THREE.Vector3(1, 1, 1));
-      lampHeads.setMatrixAt(k, m4);
+      m4.compose(new THREE.Vector3(lx, 0, lz), q0, new THREE.Vector3(1, 1, 1));
+      lampShades.setMatrixAt(k, m4);
+      m4.compose(new THREE.Vector3(lx - 0.5, 5.12, lz), q0, new THREE.Vector3(1, 1, 1));
+      lampLenses.setMatrixAt(k, m4);
       m4.compose(new THREE.Vector3(lx - 0.5, 0.07, lz), qFlat, new THREE.Vector3(1, 1, 1));
       lampPools.setMatrixAt(k, m4);
     });
     lampPoles.castShadow = true;
     lampPools.renderOrder = 2;
-    cityGroup.add(lampPoles, lampHeads, lampPools);
+    cityGroup.add(lampPoles, lampShades, lampLenses, lampPools);
   }
 
   // --- Small shrines scattered around the blocks ---

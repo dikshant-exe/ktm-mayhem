@@ -66,7 +66,61 @@ function makeBrandTexture() {
 
 // ---------- shared model helpers ----------
 
-// Rear lights + front lamps placed from the model's bounding box, all sharing
+// Shared lamp-lens textures: dark housing bezel + inner glass with a soft
+// highlight, so a lamp reads as a LENS up close instead of a flat saturated
+// square pasted on the body (s30: the old bare boxes were the worst close-
+// range toy tell left on vehicles). One canvas per colour, shared by every
+// vehicle — the per-frame emissive drive still does all the night glowing.
+let _tailLensTex = null, _headLensTex = null;
+function lensTexture(kind) {
+  const cached = kind === 'tail' ? _tailLensTex : _headLensTex;
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const bezel = kind === 'tail' ? '#161112' : '#1c2024';
+  const ring = kind === 'tail' ? '#4a3a3e' : '#788089';
+  const glass = kind === 'tail' ? '#5e1010' : '#8f7740';
+  const hi = kind === 'tail' ? '#9c3830' : '#d8bc72';
+  x.fillStyle = bezel;
+  x.fillRect(0, 0, 64, 64);
+  // chrome-ish bezel ring, wide enough to read at 15cm
+  x.strokeStyle = ring;
+  x.lineWidth = 6;
+  x.strokeRect(5, 5, 54, 54);
+  // inner glass
+  x.fillStyle = glass;
+  x.fillRect(14, 14, 36, 36);
+  // soft top-left highlight (the sky catch that sells curved glass)
+  x.fillStyle = hi;
+  x.globalAlpha = 0.55;
+  x.fillRect(18, 17, 18, 5);
+  x.globalAlpha = 0.25;
+  x.fillRect(18, 25, 18, 4);
+  x.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c);
+  if (kind === 'tail') _tailLensTex = t; else _headLensTex = t;
+  return t;
+}
+
+// Raycast the body's own surface at the lamp height so lamps mount ON the
+// tail/nose face — the old bbox-fixed placement floated lamps PAST tapered
+// body corners, half hanging in air beside the rear panel (s30 tail_pads).
+function surfaceZ(g, sx, y, zOutside, dirSign) {
+  g.updateMatrixWorld(true);
+  const originW = new THREE.Vector3(sx, y, zOutside).applyMatrix4(g.matrixWorld);
+  const dirW = new THREE.Vector3(0, 0, dirSign).transformDirection(g.matrixWorld);
+  _ray.set(originW, dirW);
+  const hits = _ray.intersectObject(g, true);
+  if (!hits.length) return null;
+  // first hit that isn't a wheel — a lamp must mount on bodywork, not on a
+  // tyre that happens to stand proud at the corner
+  const hit = hits.find(h => !(h.object.name && h.object.name.includes('wheel'))) || hits[0];
+  // world hit point -> group-local z (uniform scale, no yaw at build time)
+  return (hit.point.z - g.position.z) / (g.scale.x || 1);
+}
+
+// Rear lights + front lamps mounted from the model's own surface, all sharing
 // one emissive material per vehicle (driven per-frame in main.js).
 function addVehicleLights(g) {
   // Children are positioned in g's LOCAL space; the world-space bbox must be
@@ -78,23 +132,42 @@ function addVehicleLights(g) {
   const zRear = min.z - 0.06 / s;
   const zFront = min.z + size.z + 0.06 / s;
   const y = min.y + size.y * 0.42;
-  // Lamp slabs: base colour is dark glass — the emissive channel (driven
-  // per-frame from the day/night factor) does all the glowing. Pale lit
-  // slabs read as glowing toys at noon.
-  // They must sit FULLY outside the body: the bbox ends AT the protruding
-  // lamp faces, so a slab straddling that plane intersects the lamp cubes
-  // and the per-pixel depth fights painted RGB confetti over the lamps
-  // (s19: clone with lights = confetti, clone without = clean bumper).
-  const tailMat = mat(0x301416, 0xff2a2a, 0.15);
-  const headMat = mat(0x2e3236, 0xffc94d, 0.2);
-  const w = size.x * 0.12, h = size.y * 0.1;
+  // Lens slabs: textured glass bezel + per-frame emissive. The bbox ends AT
+  // the protruding lamp faces, so the lens must sit proud of the SURFACE the
+  // raycast finds (half-embedded reads as part of the body at a glance, and
+  // the depth fight the s19 note warns about only happened when the slab
+  // straddled the bbox plane AND intersected an existing lamp mesh).
+  const tailMat = new THREE.MeshStandardMaterial({
+    map: lensTexture('tail'), color: 0xffffff, emissive: 0xff2a2a, emissiveIntensity: 0.15, roughness: 0.35, metalness: 0.1,
+  });
+  tailMat.userData.fullTex = true;
+  const headMat = new THREE.MeshStandardMaterial({
+    map: lensTexture('head'), color: 0xffffff, emissive: 0xffc94d, emissiveIntensity: 0.2, roughness: 0.35, metalness: 0.1,
+  });
+  headMat.userData.fullTex = true;
+  const w = size.x * 0.085, h = size.y * 0.075;
   for (const sx of [min.x + size.x * 0.28, min.x + size.x * 0.72]) {
-    const t = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), tailMat);
-    t.position.set(sx, y, zRear);
-    g.add(t);
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), headMat);
-    hl.position.set(sx, y, zFront);
-    g.add(hl);
+    // step inward if this x is past a tapered tail/nose face
+    let lx = sx, tz = surfaceZ(g, lx, y, zRear - 1.5, 1);
+    for (let i = 0; i < 6 && tz === null; i++) {
+      lx += (sx > (min.x + size.x / 2) ? -1 : 1) * 0.09;
+      tz = surfaceZ(g, lx, y, zRear - 1.5, 1);
+    }
+    if (tz !== null) {
+      const t = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), tailMat);
+      t.position.set(lx, y, tz + 0.028);
+      g.add(t);
+    }
+    let hx = sx, hz = surfaceZ(g, hx, y, zFront + 1.5, -1);
+    for (let i = 0; i < 6 && hz === null; i++) {
+      hx += (sx > (min.x + size.x / 2) ? -1 : 1) * 0.09;
+      hz = surfaceZ(g, hx, y, zFront + 1.5, -1);
+    }
+    if (hz !== null) {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), headMat);
+      hl.position.set(hx, y, hz - 0.028);
+      g.add(hl);
+    }
   }
   return { tailMat, headMat };
 }
@@ -334,7 +407,11 @@ function mergeVehicleBody(g) {
   // uvBox [0,1,0,1] on the car behind, seen through the nose notch). After the
   // template sanitizer no legit face spans > 0.3 of the atlas in one axis, so
   // pin any that does to its centroid texel.
-  for (const geo of merged.values()) {
+  for (const [key, geo] of merged) {
+    // fullTex materials (the s30 lamp lenses) own their WHOLE canvas — their
+    // 0..1 face UVs are correct, not atlas spills. The pin below would flatten
+    // them to one solid texel (no bezel, no highlight).
+    if (buckets.get(key).mat.userData.fullTex) continue;
     const uv = geo.attributes.uv;
     if (!uv) continue;
     const tris = uv.count / 3;
