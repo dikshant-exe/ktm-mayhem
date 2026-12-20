@@ -551,7 +551,47 @@ export const Assets = {
           if (sat <= 0.4 && lum > 0.45 && (hue === -1 || hue <= 10 || hue >= 180)) glass.push(k);
         }
       }
-      this.carSkins[name] = { paint, glass };
+      // s35 TWO-TONE census: area-weighted mean world Y per body cell. Paint
+      // cells living in the lowest band of the body (bumpers, rockers, wheel
+      // arches) respray to DARK PLASTIC in _paintedCarTex — the one-colour
+      // respray turned bumper+doors+roof into one seamless moulding, the #1
+      // toy tell in the s35 lineup (9/10 visible vehicles read as
+      // single-colour lumps; a real car has a darker underbody).
+      const cellY = {};
+      let ymin = 1e9, ymax = -1e9;
+      t.updateMatrixWorld(true);
+      t.traverse((o) => {
+        if (!o.isMesh || !o.geometry.attributes.uv || !o.geometry.attributes.position) return;
+        if (o.name && o.name.startsWith('wheel-')) return;
+        const uvA = o.geometry.attributes.uv, posA = o.geometry.attributes.position;
+        const idx = o.geometry.index;
+        const tris = idx ? idx.count / 3 : uvA.count / 3;
+        for (let f = 0; f < tris; f++) {
+          const a = idx ? idx.getX(f * 3) : f * 3, b = idx ? idx.getX(f * 3 + 1) : f * 3 + 1, c = idx ? idx.getX(f * 3 + 2) : f * 3 + 2;
+          const u = (uvA.getX(a) + uvA.getX(b) + uvA.getX(c)) / 3;
+          const v = (uvA.getY(a) + uvA.getY(b) + uvA.getY(c)) / 3;
+          const key = Math.min(15, Math.max(0, Math.floor(u * 16))) + ',' + Math.min(15, Math.max(0, Math.floor(v * 16)));
+          // WORLD-space area, not UV area: the degenerate-UV sanitizer below
+          // (and Kenney's flat-colour mapping itself) collapses panels to
+          // zero-UV-area lines/points — the s35c probe measured 704/704 sedan
+          // tris at UV area 0 post-init, which left the first census empty.
+          const p = [a, b, c].map(i => new THREE.Vector3().fromBufferAttribute(posA, i).applyMatrix4(o.matrixWorld));
+          const area = new THREE.Vector3().subVectors(p[1], p[0]).cross(new THREE.Vector3().subVectors(p[2], p[0])).length() * 0.5;
+          const ys = [p[0].y, p[1].y, p[2].y];
+          const e = cellY[key] || (cellY[key] = { w: 0, y: 0 });
+          e.w += area; e.y += ((ys[0] + ys[1] + ys[2]) / 3) * area;
+          ymin = Math.min(ymin, ...ys); ymax = Math.max(ymax, ...ys);
+        }
+      });
+      const trim = [];
+      const span = ymax - ymin;
+      if (span > 0) {
+        for (const k of paint) {
+          const e = cellY[k];
+          if (e && e.w > 0 && e.y / e.w < ymin + span * 0.3) trim.push(k);
+        }
+      }
+      this.carSkins[name] = { paint, glass, trim };
 
       // s34 GLASS TAGGING — must run BEFORE the sanitizer pins everything.
       // Kenney's glass panes are degenerate UV LINES (du ~ 0). Geometry alone
@@ -726,6 +766,9 @@ export const Assets = {
     const d = data.data;
     const W = src.px.width, cs = W / 16;
     const paintSet = new Set(skin.paint), glassSet = new Set(glass);
+    // s35 two-tone: low-band body cells (bumpers, rockers, arches) go dark
+    // plastic instead of the body colour — keeps the shading gradient + grime.
+    const trimSet = new Set(skin.trim || []);
     // mean luminance of each target cell (for gradient-preserving rescale)
     const cellMeanLum = (cx, cy) => {
       const x0 = Math.floor(cx * cs), y0 = Math.floor(cy * cs);
@@ -739,7 +782,7 @@ export const Assets = {
     const targets = new Map(); // cell -> [r,g,b]
     for (const k of paintSet) {
       const [cx, cy] = k.split(',').map(Number);
-      targets.set(k, [pr, pg, pb]);
+      targets.set(k, trimSet.has(k) ? [0x2b, 0x30, 0x35] : [pr, pg, pb]);
     }
     for (const k of glassSet) targets.set(k, glassColor);
     if (hubCells) for (const k of hubCells) targets.set(k, [0x56, 0x5b, 0x61]);

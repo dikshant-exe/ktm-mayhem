@@ -15,19 +15,27 @@ import { Assets, deepClone } from './assets.js';
 
 export const LANE = 2.6;
 
-// Nepal street fleet: sun-faded, dusty paint. Whites and silvers dominate
-// real traffic; the Kenney catalogue colours (bright green/teal/purple) read
-// as toys under this sun. Weighted by repetition.
+// Nepal street fleet: sun-faded, dusty paint. Whites and silvers still lead
+// real traffic, but the old 5-of-12 neutral weighting plus the forced-white
+// ambulance/police/delivery saturated whole streets into a monochrome toy
+// set (s35 lineup verdict: 9/10 visible vehicles white/grey). Now ~25%
+// neutral, the rest dusty saturated — real KTM streets carry plenty of red
+// Marutis, blue micros, teal delivery vans, taxi-gold sedans.
 const CAR_COLORS = [
-  0xd9d6cd, 0xd9d6cd, 0xd9d6cd, // dusty white
-  0xc3c6ca, 0xc3c6ca,           // silver
-  0x99392e,                     // dusty red
+  0xd9d6cd, 0xd9d6cd,           // dusty white
+  0xc3c6ca,                     // silver
+  0x99392e, 0x99392e,           // dusty red
   0x3c5a74, 0x3c5a74,           // steel blue
   0x31363b,                     // black
   0x8e9399,                     // grey
   0x6e7566,                     // olive
   0xb3a071,                     // faded gold
   0x516b5e,                     // faded green
+  0xb06a3a,                     // dusty orange (jeep/micro)
+  0x2f6f6a,                     // delivery teal
+  0x6e2a3a,                     // maroon
+  0x4a7fa0,                     // sky blue
+  0xc9a227,                     // taxi mustard
 ];
 const TEMPO_COLORS = [0x2e5470, 0x8a6a4e, 0x66703f];
 // Real-world bike paints — saturated toy hues read as plastic under sun
