@@ -49,11 +49,12 @@ function barrierBoardTexture() {
 }
 
 export class PoliceSystem {
-  constructor(scene, vehicleSystem, obstacles, audio) {
+  constructor(scene, vehicleSystem, obstacles, audio, plazaCenter = null) {
     this.scene = scene;
     this.vehicles = vehicleSystem;   // shared population (collisions etc.)
     this.obstacles = obstacles;
     this.audio = audio;
+    this.plazaCenter = plazaCenter;  // roadblocks avoid spawning inside it
     this.cruisers = [];
     this.wanted = 0;                 // fractional; stars = ceil
     this.lastCrime = -999;
@@ -252,8 +253,21 @@ export class PoliceSystem {
       this._constableRigs.push(rig);
     }
 
-    const cx = vertical ? bestX : THREE.MathUtils.clamp(ahead.x, -span, span);
-    const cz = vertical ? THREE.MathUtils.clamp(ahead.z, -span, span) : bestZ;
+    let cx = vertical ? bestX : THREE.MathUtils.clamp(ahead.x, -span, span);
+    let cz = vertical ? THREE.MathUtils.clamp(ahead.z, -span, span) : bestZ;
+    // s31 carry-forward: a block computed near the temple square lands in the
+    // middle of the market stalls — fully occluded from the approach and
+    // unreadable as a roadblock. Push it past the plaza edge along the road,
+    // staying on the side the player is coming from.
+    if (this.plazaCenter) {
+      const pz = this.plazaCenter.z, px = this.plazaCenter.x;
+      const R = 32;
+      if (vertical && Math.abs(cx - px) < R && Math.abs(cz - pz) < R) {
+        cz = pz + (ahead.z >= pz ? R : -R);
+      } else if (!vertical && Math.abs(cz - pz) < R && Math.abs(cx - px) < R) {
+        cx = px + (ahead.x >= px ? R : -R);
+      }
+    }
     g.position.set(cx, 0, cz);
     if (!vertical) g.rotation.y = Math.PI / 2;
     this.scene.add(g);

@@ -818,7 +818,7 @@ story.onEvent = (type, info) => {
 };
 
 // ---------- Police / wanted ----------
-const police = new PoliceSystem(scene, vehicles, city.obstacles, audio);
+const police = new PoliceSystem(scene, vehicles, city.obstacles, audio, city.plazaCenter);
 // Ramp footprints deflect cruisers too (they charge direct inside 25m — a
 // ramp mid-street would otherwise be driven straight through).
 police.obstacles.push(...stunts.obstacles);

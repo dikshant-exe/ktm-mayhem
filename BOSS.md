@@ -1567,3 +1567,7 @@ run) shot every action visual for the first time. Verdicts and fixes:
       pick a spawn point with clear sight lines); cruiser has no POLICE
       livery text from the rear; scooter GLB draws; real-device GPU
       profiling (no device in env).
+- Session 31 addendum: roadblock plaza-avoidance landed — a spawn computed
+      inside the temple-square radius (32m) is pushed past the plaza edge
+      along its road, on the player's side (verified: center 0,25 -> 0,55;
+      horizontal 25,46 -> 55,46; far approach untouched).
