@@ -1690,3 +1690,43 @@ close-up, the damaged-vehicle state, and the s32 carried-forward snow streaks.
   vertex-localised scorch (hood/door patches) would be the real look but
   needs vertex-colour surgery on the merged body; dusk moonrise shot from
   an open vantage (the canyon blocks the horizon) was never composed.
+
+## Session 35 (Dec 2026) — the white toy-lump street, the loaf tempo,
+## neon post-it flags
+Fresh-eyes evidence batch (tools/s35evidence.mjs) over vehicle close-ups,
+scooter-rear (Phase 3 carry-forward), and day/night canyon regression.
+- [x] THE WHITE TOY-LUMP STREET (worst offender): 9/10 visible vehicles in a
+      street frame read as single-colour white/grey lumps — CAR_COLORS was
+      5-of-12 neutral AND ambulance/police/delivery are forced white, and the
+      respray painted every body cell one flat colour (bumper+doors+roof as
+      one seamless moulding). Fixes: (1) two-tone respray — carSkins now carry
+      a WORLD-SPACE-AREA height census per paint cell (UV-area weighting was
+      useless: the degenerate-UV sanitizer + Kenney's flat-colour mapping
+      leave 704/704 sedan tris at zero UV area, s35c/s35d probes); paint
+      cells in the lowest 30% of the body respray to dark plastic. (2)
+      CAR_COLORS rebalanced 5-of-12 neutral -> 4-of-16, adding dusty orange,
+      delivery teal, maroon, sky blue, taxi mustard. Verified: white van now
+      carries a black underbody band, red car has dark bumpers; streets are
+      varied again.
+- [x] THE TEMPO WAS A SEALED LOAF (s35f four-quarter lineup): raw Kenney car
+      wheels (sized for 4.4m cars) dwarfed the 2.9m body, the windshield sat
+      buried inside the nose slope, the spare hung as a giant donut,
+      canopy+shell shared one paint. Rebuilt on the real Bajaj layout: small
+      exposed front wheel (0.62x) under a narrow sloped nose, fork struts,
+      proud framed windshield, canvas doors + window band, white roof crown,
+      correctly-sized flat spare, flush round headlamps (round 2 verdict:
+      cowl-top lamps read as pipes — moved to the nose face). Three shot
+      rounds to converge.
+- [x] PRAYER FLAGS GLOWED IN PITCH DARK: street banners ran constant 0.4
+      emissive — luminous post-its on invisible wires. city.flagMats now
+      dims to ~12% at full night (day look unchanged).
+- Verdicts: night street PASS (lit windows/signs carry the scene); player
+  scooter from behind now PASSES (the extruded body + parcel box read fine —
+  the Phase 3 "blobby" carry-forward is retired); wheels read as black
+  donuts up close (hub 0x565b61 barely lighter than the tyre) but pass at
+  gameplay distance — mild carry-forward: a silver rim ring would help.
+- Gates: build passes; bughunt 40s clean x3; perf phone 1901 calls / 2.9M
+  tris (band unchanged); perf2's Target.disposeBrowserContext on close is a
+  harness teardown quirk, results print fine.
+- Carried forward: wheel rim contrast; vertex-localised scorch (s33);
+  real-device GPU profiling; night moonrise from an open vantage (s33).
