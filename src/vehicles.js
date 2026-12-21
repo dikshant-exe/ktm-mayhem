@@ -640,10 +640,14 @@ function addTaxiSign(g) {
   // px, nx, py, ny, pz, nz). The texture carries its own dark border, so
   // there is no separate bezel to occlude the face at oblique angles — the
   // proud-plane version lost its lettering behind the frame from the high
-  // follow camera.
+  // follow camera. The car's length runs along z, so the ±z faces are the
+  // WIDE 0.62m boards read by the following camera — they take the wide
+  // TAXI canvas; the near-square ±x ends take the stacked TA/XI canvas.
+  // (s40: these two were swapped — "TA" stretched 2.8x across the band on
+  // the money angle, squashed TAXI on the ends.)
   const sign = new THREE.Mesh(
     new THREE.BoxGeometry(w, h, d),
-    [face, face, bezel, bezel, faceEnd, faceEnd]
+    [faceEnd, faceEnd, bezel, bezel, face, face]
   );
   sign.position.set(0, top + h / 2, -0.25);
   sign.castShadow = true;

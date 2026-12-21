@@ -1942,3 +1942,51 @@ defects found and fixed:
   at extreme angles (macro nit); moon "seas" macro shape (mild); ambulance
   window band is bolder than Kenney's small insets (reads as tinted banding,
   PASS-with-nit).
+
+## Session 40 (Dec 2026) — fresh-eyes sweep: the junction that said KAJU three
+## times, and a taxi topper wearing its canvases swapped
+Fresh survey (tools/s40evidence.mjs, 13 shots, no page errors) at four times
+of day plus carry-forward macros. Verdicts: night aerial (city of lit windows
+around the unlit stupa plaza) PASS; night street far (lit stupa, glowing
+signboards, red signals) PASS; plaza brick + wear PASS; street-level Thamel
+facades PASS. Camera spawned inside buildings twice again (the known
+wall-to-wall harness trap; s39vantage-style LOS is the fix, used next time).
+Two real defects found and fixed:
+- [x] SHOP SIGN REPETITION (worst offender): "KAJU ELECTRONICS" appeared THREE
+      times around one junction; NIL CHA GHAR / GORKHA BATTERY doubled up
+      across streets. Root cause: the Thamel sign bag was declared per
+      block-SIDE — 16 sides of the 4 Thamel blocks each reshuffled the same
+      12 names, so every name appeared ~16x city-wide and clustered at
+      junctions. Fix: pool grown 12 -> 36 names (24 new fictional Nepali
+      boards, all in SHOP_NAMES so the per-name material cache and night
+      dial keep working), ONE bag per block (no repeats within a block at
+      all — blocks draw ~13-16 of 36), and the pool rotated by a hash of the
+      block centre before shuffling so neighbours don't lead with the same
+      handful. Generic-block formula left as-is (36 names dilute it 3x).
+      Verified in shots: NAMASTE INTERNET / SINGHA BARBERS street reads
+      varied, no dupes in view (s40s_*).
+- [x] TAXI TOPPER CANVASES SWAPPED (carry-forward macro, confirmed): the
+      near-square ±x ends carried the wide 256x96 TAXI canvas while the
+      WIDE 0.62m ±z boards — the faces the following camera actually sees —
+      carried the square TA/XI canvas, stretching "TA" ~2.8x across the
+      band. One-line material array swap in addTaxiSign. Verified with a
+      sign-anchored macro (tools/s40taxi.mjs): wide face reads TAXI, ends
+      read stacked TA/XI (s40t_*). HARNESS LESSON RE-LEARNED at cost of one
+      round: freeze before manual renders — the live loop overwrote the
+      first batch with follow-camera frames; also aim macros at the sign's
+      real world position, not guessed coordinates, and don't teleport
+      subjects onto the plaza (the stupa lives at 0,0).
+- Verdicts, no change needed: moon "seas" (pale smudges at macro, invisible
+  at gameplay range — retired as mild); dusk/golden-hour absence (day/night
+  cycle has no long golden hour by design; day light is warm); crowd-cross
+  and market close-ups PASS (Kenney pickup reads fine at gameplay range);
+  rear/courtyard facades sparse but plausibly so (PASS-with-nit).
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 80 vehicles,
+  all finite); perf2 desktop 4019-4255 calls / ~6.0M tris, phone 1960-2108
+  calls / ~2.9M tris across two runs (±6% call variance; the s39 band was
+  quoted from a different tally — this session's baseline is perf2 as-is).
+  Delta from the 24 new sign materials is bounded at +24 calls worst case.
+- Carried forward: real-device GPU profiling; night parked-taxi sign emissive
+  shot (macro attempt failed — subject parked inside a stall cluster at
+  x=0,z=24; pick a road-centre spawn); ambulance window band boldness
+  (PASS-with-nit); garbage-truck front arms at-range nit.

@@ -1520,7 +1520,9 @@ function makePotholeTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-// Original shop names for signboards (all fictional).
+// Original shop names for signboards (all fictional). 36 names: the s40
+// verdict found "KAJU ELECTRONICS" three times around ONE junction — a
+// 12-pool reshuffled per block-side repeats every ~3 sides.
 const SHOP_NAMES = [
   ['KAJU ELECTRONICS', '#e63946'],
   ['HIMAL MOMO CORNER', '#2a9d8f'],
@@ -1534,6 +1536,30 @@ const SHOP_NAMES = [
   ['GORKHA BATTERY', '#77528f'],
   ['MANDALA ART & CRAFT', '#cb997e'],
   ['BHIM AUTO WORKS', '#6d597a'],
+  ['EVEREST PHARMACY', '#1d7a8c'],
+  ['RED PANDA CAFE', '#b0413e'],
+  ['KARMA BOOKS & STATIONERY', '#3e5f8a'],
+  ['SITA COSMETICS', '#c26a8d'],
+  ['GANESH FRUIT PASAL', '#d98e32'],
+  ['NAMASTE INTERNET', '#4f7d4f'],
+  ['BUDDHA CYCLE WORKS', '#5a6e9e'],
+  ['KAMALA SARI HOUSE', '#a0437e'],
+  ['SHERPA OUTDOOR DEPOT', '#7a4f35'],
+  ['JANAKI JEWELLERS', '#b8860b'],
+  ['TARA CURIO SHOP', '#6b7d3c'],
+  ['HIMALI COFFEE HOUSE', '#8a5a44'],
+  ['PATUKA HARDWARE', '#4a6670'],
+  ['BLUE BIRD GUEST HOUSE', '#3c6e9f'],
+  ['CHITWAN MEDICALS', '#2e8b57'],
+  ['LANGTANG TREK & TOURS', '#946b9e'],
+  ['MACHHAPUCHHRE PHOTO', '#556b2f'],
+  ['SABHA STATIONERY', '#8f4d4d'],
+  ['PILGRIM GUEST HOUSE', '#7d6a9e'],
+  ['RHODODENDRON BOOKS', '#a0522d'],
+  ['DEULA FURNITURE', '#6e8b3d'],
+  ['MEENA BOUTIQUE', '#c98bb7'],
+  ['THAMEL CHA PASAL', '#996515'],
+  ['SANJEEVANI GROCERY', '#4d8f8b'],
 ];
 
 export function makeSignTexture(name, color) {
@@ -1975,20 +2001,25 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
     { rot: -Math.PI / 2, ax: 'z', latSign: -1 }, // west row, faces -X
     { rot: Math.PI / 2, ax: 'z', latSign: 1 },   // east row, faces +X
   ];
-  for (const side of sides) {
-    // Shop names come out of a shuffled bag so the same board never repeats
-    // on adjacent lots (random picks used to double up side by side).
-    let signBag = [];
-    const nextSign = () => {
-      if (!signBag.length) {
-        signBag = SHOP_NAMES.map((n) => n);
-        for (let k = signBag.length - 1; k > 0; k--) {
-          const j = Math.floor(rng() * (k + 1));
-          [signBag[k], signBag[j]] = [signBag[j], signBag[k]];
-        }
+  // Shop names come out of ONE shuffled bag for the whole block (s40: a
+  // per-side bag let the same board appear on all four sides of one
+  // junction). The pool is rotated by a hash of the block centre first, so
+  // neighbouring blocks don't lead with the same handful of names either.
+  const bagRot = ((Math.round(cx) * 73856093) ^ (Math.round(cz) * 19349663)) >>> 0;
+  const blockPool = SHOP_NAMES.slice(bagRot % SHOP_NAMES.length)
+    .concat(SHOP_NAMES.slice(0, bagRot % SHOP_NAMES.length));
+  let signBag = [];
+  const nextSign = () => {
+    if (!signBag.length) {
+      signBag = blockPool.map((n) => n);
+      for (let k = signBag.length - 1; k > 0; k--) {
+        const j = Math.floor(rng() * (k + 1));
+        [signBag[k], signBag[j]] = [signBag[j], signBag[k]];
       }
-      return signBag.pop();
-    };
+    }
+    return signBag.pop();
+  };
+  for (const side of sides) {
     let i = 0;
     while (i < count) {
       let mods = 3 + Math.floor(rng() * 3); // 6-12m lot
