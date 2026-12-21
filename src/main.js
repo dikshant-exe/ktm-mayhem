@@ -1123,6 +1123,12 @@ function step(dt) {
       for (const m of city.signMatsList) {
         m.color.setHex(m.userData.base).multiplyScalar(0.85 + glow * 0.55);
       }
+      // Prayer-flag cloth: the s35 night pass found banners glowing at full
+      // brightness in pitch dark — luminous post-its on invisible wires.
+      // Cloth is dark cloth at night: keep only ~12% of the day lift.
+      for (const m of city.flagMats) {
+        m.emissiveIntensity = 0.4 * (1 - dayNight.nightFactor * 0.88);
+      }
       // Street-lamp light pools glow with the night, die in power cuts
       // (0.34: at 0.45 the additive quad + bloom blew to a white flood)
       if (city.lampPoolMat) city.lampPoolMat.opacity = glow * 0.34;

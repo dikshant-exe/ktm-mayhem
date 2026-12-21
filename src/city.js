@@ -1682,6 +1682,7 @@ function getFlagClothTex() {
   flagClothTex.colorSpace = THREE.SRGBColorSpace;
   return flagClothTex;
 }
+const flagMats = []; // dimmed with the night by main.js (cloth is dark cloth)
 function flagMatFor(color) {
   let m = neonMatCache.get('flag' + color);
   if (!m) {
@@ -1691,6 +1692,7 @@ function flagMatFor(color) {
     m = new THREE.MeshLambertMaterial({ color, map: getFlagClothTex(), side: THREE.DoubleSide, emissive: color, emissiveMap: getFlagClothTex(), emissiveIntensity: 0.4 });
     neonMatCache.set('flag' + color, m);
     noShadowMats.add(m);
+    flagMats.push(m);
   }
   return m;
 }
@@ -3558,7 +3560,7 @@ export function buildCity(scene) {
   }
 
   buildObstacleGrid(obstacles);
-  return { obstacles, buildingMats, neonMats, neonTrimMats, signMatsList, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza), plazaLight };
+  return { obstacles, buildingMats, neonMats, neonTrimMats, signMatsList, flagMats, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza), plazaLight };
 }
 
 // --- Obstacle spatial hash ---
