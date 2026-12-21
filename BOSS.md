@@ -1730,3 +1730,45 @@ scooter-rear (Phase 3 carry-forward), and day/night canyon regression.
   harness teardown quirk, results print fine.
 - Carried forward: wheel rim contrast; vertex-localised scorch (s33);
   real-device GPU profiling; night moonrise from an open vantage (s33).
+
+## Session 36 (Dec 2026) — the rims were never painted, the husk was clay
+Fresh-eyes evidence batch (tools/s36evidence.mjs): ped close-ups (never
+judged as finished shots before), wheel close-up, wreck scorch, street
+day/night, aerial, plaza.
+- [x] WHEEL RIM CARRY-FORWARD (s35) — root cause found, and it was worse
+      than a colour choice: (1) the s21 hub classifier called
+      _carCellHist(t, true, true), but skipNamedWheel runs BEFORE
+      onlyNamedWheel, so every wheel mesh was dropped and carWheelSkins
+      stayed {} forever — the hub repaint NEVER applied to any car;
+      (2) the fallback `area < 8` gate compared against UV area, and
+      Kenney wheel tris carry exactly ZERO UV area (probe: all 8 cells of
+      every wheel template at area 0); (3) hub cells aren't reliably pale
+      (taxi/wheel-dark hubs lum 0.41-0.53, under the 0.5 pale gate).
+      Rewrite: split wheel-sampled cells by colour alone (dark
+      near-neutral = rubber, everything else = hub, tri-count >= 10),
+      hub target 0x565b61 -> mid-silver 0xa6adb5 (keeps the atlas
+      gradient). Close-up now shows a steel rim in a black tyre.
+- [x] SCORCH CARRY-FORWARD (s33): first probe was harness error —
+      explosions.explode() is VISUAL only; damage flows onDestroy ->
+      takeDamage, so the "clean white car next to a fireball" shot was an
+      undamaged car. Properly wrecked (s36husk), the single shared
+      MeshToonMaterial husk still read as one brown clay lump (glass,
+      wheels, panels one tone). Replaced with per-material husks: glossy
+      black glass, matte rubber, charcoal panels with a small tone jitter
+      that reads as burnt-paint patchiness. Wrecks can't be repaired (the
+      shop only touches health), so permanent material swap is safe.
+      The vertex-localised scorch idea is retired — per-material
+      separation + fire + smoke reads correctly in stills.
+- Harness notes: night shots MUST drive the sim with window.__stepOnce —
+  waiting on rAF (__frameN) times out headless and leaves day rendering
+  (s36 street_night came back as DAY; s36b fixed it). perfphone after 9s:
+  8228 calls / 14.5M tris — inside the s31 band; the s35 "1901 / 2.9M"
+  reading was likely a fully-culled camera, treat s31 band as canon.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 78 vehicles,
+  all finite); perf phone in band.
+- Verdicts: ped close-ups PASS (low-poly but coherent, no toy tells at
+  gameplay range); street day/night, aerial, plaza all PASS — the district
+  holds; wheel_front PASS; husk close-up PASS.
+- Carried forward: real-device GPU profiling; night moonrise from an open
+  vantage; car_quarter shot got photobombed by a spawned car (harness
+  vantage note: pick parked corners away from AI spawn lanes).
