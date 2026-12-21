@@ -1273,9 +1273,29 @@ export class Vehicle {
     this.vel.set(0, 0, 0);
     this.speed = 0;
     this.stopTimer = 3;
-    // Charcoal the husk (materials are per-vehicle instances)
-    const husk = new THREE.MeshToonMaterial({ color: 0x18181c });
-    this.mesh.traverse((o) => { if (o.isMesh) o.material = husk; });
+    // Charcoal the husk (materials are per-vehicle instances).
+    // s36: one shared husk flattened the wreck into a single clay lump —
+    // glass, wheels and panels all one tone (s36b wreck_close verdict).
+    // Per-material husks restore panel separation: glossy black glass,
+    // matte rubber, charcoal panels with a small per-material tone jitter
+    // that reads as burnt-paint patchiness.
+    const husks = new Map();
+    const huskFor = (m) => {
+      if (!husks.has(m)) {
+        husks.set(m, /glass/i.test(m.name || '')
+          ? new THREE.MeshStandardMaterial({ color: 0x0d0f11, roughness: 0.25, metalness: 0.55 })
+          : new THREE.MeshStandardMaterial({
+              color: new THREE.Color(0x201d20).offsetHSL(0, 0, (Math.random() - 0.5) * 0.05),
+              roughness: 0.9 + Math.random() * 0.1, metalness: 0.05,
+            }));
+      }
+      return husks.get(m);
+    };
+    this.mesh.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      if (Array.isArray(o.material)) o.material = o.material.map(huskFor);
+      else o.material = huskFor(o.material);
+    });
     if (wasPlayer && this.onForcedExit) this.onForcedExit(this);
     if (this.onDestroy) this.onDestroy(this);
   }

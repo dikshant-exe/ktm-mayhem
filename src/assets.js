@@ -698,43 +698,42 @@ export const Assets = {
       });
     }
 
-    // Wheels: the Kenney hub cell is pale cream/light grey — bright discs
-    // read as toy hubcaps. Classify pale cells per wheel file and repaint
-    // them dark (s21: the hue 10-60 gate missed NEUTRAL pale hubs — widen
-    // to any pale low-sat cell).
+    // Wheels: split each wheel mesh's atlas cells into TYRE vs HUB by colour.
+    // (s36 rewrite — the old pale-cell gates never fired: wheel tris carry
+    // ZERO UV area under Kenney's flat-colour mapping, so the `area < 8`
+    // gates discarded every cell, and hub cells aren't reliably pale anyway
+    // — taxi/wheel-dark hubs sit at lum 0.41-0.53, under the 0.5 gate.)
+    // Measured cells per template: one dark near-neutral column (tyre,
+    // lum 0.22-0.28) + one lighter blue-grey column (hub, lum 0.41-0.97).
+    // Rule: dark near-neutral = tyre, anything else the wheel samples = hub.
+    const wheelCellSplit = (hist) => {
+      const hub = [];
+      for (const [k, e] of Object.entries(hist)) {
+        if (e.n < 10) continue; // noise tri count, not a real swatch
+        const [cx, cy] = k.split(',').map(Number);
+        const [r, g, b] = cellColor(cx, cy);
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        const sat = mx === 0 ? 0 : (mx - mn) / mx;
+        if (lum < 0.32 && sat < 0.3) continue; // rubber
+        hub.push(k);
+      }
+      return hub;
+    };
     this.wheelSkins = {};
     for (const [name, t] of Object.entries(this.wheels)) {
-      const hist = this._carCellHist(t, false);
-      const cream = [];
-      for (const [k, e] of Object.entries(hist)) {
-        if (e.area < 8) continue;
-        const [cx, cy] = k.split(',').map(Number);
-        const [r, g, b] = cellColor(cx, cy);
-        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-        const sat = mx === 0 ? 0 : (mx - mn) / mx;
-        if (lum > 0.55 && sat < 0.45) cream.push(k);
-      }
-      if (cream.length) this.wheelSkins[name] = cream;
+      const hub = wheelCellSplit(this._carCellHist(t, false));
+      if (hub.length) this.wheelSkins[name] = hub;
     }
     // Built-in wheel meshes (car kit GLBs carry their own wheel-* nodes):
-    // classify pale hub cells per CAR so paintCar can swap them too — the
-    // standalone cloneWheel path missed them and every traffic car drove on
-    // catalogue pale-rim discs (s21 paintprobe).
+    // classify hub cells per CAR so paintCar can swap them too.
+    // s36 fix: this call used to pass skipNamedWheel=true, but the filter
+    // runs BEFORE onlyNamedWheel — `skipNamedWheel && isWheel -> return`
+    // dropped every wheel mesh and carWheelSkins stayed {} forever.
     this.carWheelSkins = {};
     for (const [name, t] of Object.entries(this.cars)) {
-      const hist = this._carCellHist(t, true, true);
-      const cream = [];
-      for (const [k, e] of Object.entries(hist)) {
-        if (e.area < 8) continue;
-        const [cx, cy] = k.split(',').map(Number);
-        const [r, g, b] = cellColor(cx, cy);
-        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-        const sat = mx === 0 ? 0 : (mx - mn) / mx;
-        if (lum > 0.5 && sat < 0.45) cream.push(k);
-      }
-      if (cream.length) this.carWheelSkins[name] = cream;
+      const hub = wheelCellSplit(this._carCellHist(t, false, true));
+      if (hub.length) this.carWheelSkins[name] = hub;
     }
   },
 
@@ -785,7 +784,10 @@ export const Assets = {
       targets.set(k, trimSet.has(k) ? [0x2b, 0x30, 0x35] : [pr, pg, pb]);
     }
     for (const k of glassSet) targets.set(k, glassColor);
-    if (hubCells) for (const k of hubCells) targets.set(k, [0x56, 0x5b, 0x61]);
+    // s36: mid-silver, not near-black — at 0x565b61 the hub sat one step off
+    // the tyre's luminance and wheels read as plain black donuts up close.
+    // ~0xa6adb5 keeps well below the catalogue cream that read as toy caps.
+    if (hubCells) for (const k of hubCells) targets.set(k, [0xa6, 0xad, 0xb5]);
     const lumScale = new Map();
     for (const k of targets.keys()) {
       const [cx, cy] = k.split(',').map(Number);
@@ -875,15 +877,16 @@ export const Assets = {
 
   carNames() { return Object.keys(this.cars); },
 
-  // Wheel clone with the pale cream hub repainted dark metal (cached
-  // texture per wheel file — every wheel shares it).
+  // Wheel clone with the pale cream hub repainted mid-silver metal (cached
+  // texture per wheel file — every wheel shares it; s36 lifted 0x565b61,
+  // which read as a black donut, to a visible steel rim).
   cloneWheel(name = 'wheel-default') {
     const t = this.wheels[name];
     if (!t) return null;
     const clone = deepClone(t);
     const cream = this.wheelSkins && this.wheelSkins[name];
     if (cream && cream.length && this._carMap) {
-      const tex = this._paintedCarTex('__wheel_' + name, 0x565b61, cream);
+      const tex = this._paintedCarTex('__wheel_' + name, 0xa6adb5, cream);
       clone.traverse((o) => {
         if (!o.isMesh || !o.material || !o.material.map) return;
         o.material.map = tex;
