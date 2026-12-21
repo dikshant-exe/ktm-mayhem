@@ -1873,3 +1873,72 @@ these seven sight-unseen.
 - Carried forward: real-device GPU profiling; garbage-truck front arms and
   ambulance rear-door tone (both mild, at-range nits); taxi topper text
   (macro nit); moon "seas" macro shape (mild).
+
+## Session 39 — fresh-eyes sweep; the three fleet models that never got a
+## verdict, and a taxonomy lesson about WHERE the black came from
+Ran tools/s39evidence.mjs (carry-forward macros + full world survey, 13 shots,
+no page errors). Judged: stupa_close, aerial, night_crowd, night_signs, drive_day
+PASS — the district holds. plaza_wide/market_close FAILed as SHOTS (camera
+spawned inside Thamel's wall-to-wall blocks; see harness notes). Three real
+defects found and fixed:
+- [x] TAXI TOPPER WAS A CHEESE BLOCK (s38 carry-forward, confirmed by macro):
+      the Kenney taxi bakes its "sign" as a featureless black wedge INSIDE the
+      body mesh (12 verts at the wedge top, 52 at the roof plane — no sign
+      node to reskin). Fix (vehicles.js addTaxiSign): clone the body geometry
+      (SkeletonUtils.clone SHARES geometry — in-place mutation would deform
+      every future taxi), find the roof plane by vert-count clustering
+      (highest y-bucket with >=25 verts), squash the wedge flat, then build a
+      real sign: one box, textured faces on all four sides, dark mounting
+      plinth, canvas TAXI lettering (own square canvas for the near-square
+      ends), emissive driven at night from main.js (parked sits dark, s38
+      rule). Two rejected attempts kept out of the tree: template-level squash
+      (template scale is not world scale after normalize+cloneCar rescale —
+      buckets landed on the wrong plane) and proud face-panels inside a bezel
+      (the bezel occluded the lettering from every oblique angle; the texture
+      now carries its own border).
+- [x] AMBULANCE REAR WAS A BLACK/WHITE HARLEQUIN (s38 judged it PASS-with-nit
+      from range; the macro proved broken). Root cause chain, found by A/B
+      (raw GLB clean -> painted-only already broken -> merge innocent):
+      1. the s34 glass tagging treats du~0 lines sampling PALE atlas strips
+         as glass — true for coloured cars, false for a WHITE vehicle whose
+         own panels sample the same pale column as its windows (12/16 big
+         door tris tagged). Gates added to the tagging: door-* meshes never
+         glass; no horizontal pane exists (kills roof/hatch/bonnet tops —
+         the biggest black areas); tail-face pieces at the body's rear
+         extreme are panel; tall box micros (p98 vertex y > 2.1) get a
+         beltline gate at 0.7*p98y. IMPORTANT: the beltline must use a
+         vertex percentile, NOT Box3 — a stray high child inflates the bbox
+         and silently disables the gate (cost one verify round).
+      2. _paintedCarTex's grid-wide glass darkening paints pale cells DARK in
+         the baked skin; Kenney's row-spanning panels (ambulance box sides
+         cross cells 12,8-12,14) then gradient across darkened glass cells and
+         white paint cells — bands on white boxes. Skipped for the ambulance:
+         every real pane passes the geometry tag (census: cab windows
+         0.056-0.175, box insets 0.067-0.234, windshield 0.27+), so glass
+         lives entirely in the merged smoked-glass bucket.
+      3. the one-hex respray ERASED the orange stripe (stripe cells are
+         "paint"). Rescue liveries ARE the identity — buildMicroModel now
+         gives the ambulance its NATIVE swatches via _paintedCarTex
+         paintCells=false (keeps the s36 silver wheel-hub fix). Verified:
+         orange/white livery, beacons, tinted box windows, clean rear doors
+         (s39v_amb_side_day / s39v_amb_rear_day).
+- [x] GARBAGE-TRUCK LOADER ARMS (s38 nit): judged at range — the arms are the
+      model's real mechanism, PASS no change.
+- Harness lessons (both cost verify rounds): Thamel is wall-to-wall, so
+  ground vantages are inside buildings almost everywhere — tools/s39vantage.mjs
+  finds clear cameras by sampling the cam->target segment against
+  city.obstacles footprints every 0.25m (exclude footprints within 2.2m of the
+  target: they ARE the target; stalls and the stupa are obstacles too). The
+  race marker beam sits at the plaza and defeats naive mesh raycasts — and
+  intersectObjects itself throws on some scene objects, so footprint LOS is
+  the reliable tool. Floating "studio" vantages (y=60, sky backdrop) are the
+  clean way to judge a single vehicle; place subjects at x=0 with cloneCar's
+  centre-reseat, not offset math.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 74 vehicles, all
+  finite); perf phone 9968 calls / 14.9M tris vs the s38 9391-9771 / 14.4-14.7M
+  band — delta is the taxi sign (one multi-material box + plinth per taxi),
+  inside census drift.
+- Carried forward: real-device GPU profiling; taxi end-face lettering squish
+  at extreme angles (macro nit); moon "seas" macro shape (mild); ambulance
+  window band is bolder than Kenney's small insets (reads as tinted banding,
+  PASS-with-nit).

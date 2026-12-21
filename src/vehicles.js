@@ -535,6 +535,11 @@ export function buildCarModel() {
   const paint = name === 'taxi' ? 0xc9a227 : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
   const built = Assets.cloneCar(name, 4.4, paint);
   const g = built.scene;
+  // s39: the GLB's baked roof wedge is squashed flat at template level
+  // (assets.js) — give taxis a real roof sign: dark bezel, cream faces with
+  // TAXI lettering, emissive at night (main.js drives v.signMat).
+  let signMat = null;
+  if (name === 'taxi') signMat = addTaxiSign(g);
   const { wheels, steer } = collectWheels(g);
   const lights = addVehicleLights(g);
   const driver = addDriver(g);
@@ -542,16 +547,127 @@ export function buildCarModel() {
   mergeVehicleBody(g);
   g.userData.carName = name; // probe hook (mergeVehicleBody may rebuild children)
   g.userData.paint = built.body && built.body.material ? built.body.material : mat(0x888888);
-  return { group: g, wheels, steer, driver, tailMat: lights.tailMat, headlight: lights.headMat };
+  return { group: g, wheels, steer, driver, tailMat: lights.tailMat, headlight: lights.headMat, signMat };
+}
+
+// s39 taxi roof sign. Real Kathmandu taxis carry a small box sign fore of the
+// roof centre. Built in world metres AFTER cloneCar's rescale (the s37
+// lightbar lesson: never build in GLB-local units against a scaled group).
+//
+// The Kenney taxi GLB bakes its "sign" as a featureless black wedge into the
+// body mesh (12 verts at the wedge top, 52 at the roof plane). Find the roof
+// plane by vert-count clustering, squash the wedge flat, then build the real
+// sign on top. Geometry is cloned before the squash — SkeletonUtils.clone
+// SHARES geometry with the template, and an in-place squash would deform
+// every taxi spawned afterwards.
+function addTaxiSign(g) {
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 96;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#f2e9d6';
+  ctx.fillRect(0, 0, 256, 96);
+  ctx.strokeStyle = '#232323';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(4, 4, 248, 88);
+  ctx.fillStyle = '#232323';
+  ctx.font = 'bold 62px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('TAXI', 128, 52);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const face = new THREE.MeshStandardMaterial({
+    map: tex, emissive: 0xfff2d0, emissiveMap: tex, emissiveIntensity: 0.05,
+    roughness: 0.5, metalness: 0.1,
+  });
+  // end faces are nearly square — same design on a square canvas so TAXI
+  // isn't horizontally squashed to a blur
+  const cve = document.createElement('canvas');
+  cve.width = 128; cve.height = 128;
+  const ectx = cve.getContext('2d');
+  ectx.fillStyle = '#f2e9d6';
+  ectx.fillRect(0, 0, 128, 128);
+  ectx.strokeStyle = '#232323';
+  ectx.lineWidth = 6;
+  ectx.strokeRect(4, 4, 120, 120);
+  ectx.fillStyle = '#232323';
+  ectx.font = 'bold 44px Arial, sans-serif';
+  ectx.textAlign = 'center';
+  ectx.textBaseline = 'middle';
+  ectx.fillText('TA', 64, 44);
+  ectx.fillText('XI', 64, 86);
+  const texE = new THREE.CanvasTexture(cve);
+  texE.colorSpace = THREE.SRGBColorSpace;
+  texE.anisotropy = 4;
+  const faceEnd = new THREE.MeshStandardMaterial({
+    map: texE, emissive: 0xfff2d0, emissiveMap: texE, emissiveIntensity: 0.05,
+    roughness: 0.5, metalness: 0.1,
+  });
+  const bezel = new THREE.MeshStandardMaterial({ color: 0x1d1d22, roughness: 0.55, metalness: 0.2 });
+
+  // roof plane = highest y-bucket holding >= 25 verts (wedge top has 12)
+  const body = g.getObjectByName('body');
+  let top = null;
+  if (body && body.geometry.attributes.position) {
+    body.geometry = body.geometry.clone(); // shared with the template — clone before mutating
+    const pos = body.geometry.attributes.position;
+    const buckets = new Map();
+    for (let i = 0; i < pos.count; i++) {
+      const k = Math.round(pos.getY(i) / 0.03) * 0.03;
+      buckets.set(k, (buckets.get(k) || 0) + 1);
+    }
+    let roofY = null;
+    for (const [k, n] of [...buckets.entries()].sort((a, b) => b[0] - a[0])) {
+      if (n >= 25) { roofY = k; break; }
+    }
+    if (roofY != null) {
+      let squashed = 0;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) > roofY + 0.02) { pos.setY(i, roofY); squashed++; }
+      }
+      if (squashed) {
+        pos.needsUpdate = true;
+        body.geometry.computeVertexNormals();
+        body.geometry.computeBoundingSphere();
+      }
+      top = roofY;
+    }
+  }
+  if (top == null) top = new THREE.Box3().setFromObject(g).max.y; // fail-safe
+  const w = 0.62, h = 0.22, d = 0.24;
+  // One box, textured faces on all four sides (BoxGeometry material order:
+  // px, nx, py, ny, pz, nz). The texture carries its own dark border, so
+  // there is no separate bezel to occlude the face at oblique angles — the
+  // proud-plane version lost its lettering behind the frame from the high
+  // follow camera.
+  const sign = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    [face, face, bezel, bezel, faceEnd, faceEnd]
+  );
+  sign.position.set(0, top + h / 2, -0.25);
+  sign.castShadow = true;
+  sign.userData.keep = true;
+  g.add(sign);
+  // low dark mounting plinth between roof and sign
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.04, d - 0.08), bezel);
+  plinth.position.set(0, top + 0.02, -0.25);
+  plinth.userData.keep = true;
+  g.add(plinth);
+  return [face, faceEnd]; // night drive drives both (main.js)
 }
 
 export function buildMicroModel() {
   const name = MICRO_MODELS[Math.floor(Math.random() * MICRO_MODELS.length)];
-  // Ambulances stay white, garbage trucks olive; rest joins the dusty fleet.
-  const paint = name === 'ambulance' ? 0xe8e6e0
-    : name === 'garbage-truck' ? 0x516b5e
+  // Ambulances keep their NATIVE swatches — the Kenney white-with-orange-
+  // stripe livery IS the rescue look, and a one-hex respray erased it
+  // (s39: stripe cells are "paint", so they resprayed to flat white). They
+  // still get the baked skin for the wheel-hub fix via paintCells=false.
+  // Garbage trucks stay olive; rest joins the dusty fleet.
+  const paint = name === 'garbage-truck' ? 0x516b5e
     : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
   const built = Assets.cloneCar(name, 5.8, paint);
+  if (name === 'ambulance') Assets.paintCar(built.scene, name, 0xe8e6e0, false);
   const g = built.scene;
   const { wheels, steer } = collectWheels(g);
   const lights = addVehicleLights(g);

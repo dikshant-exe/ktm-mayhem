@@ -539,16 +539,27 @@ export const Assets = {
       // 16x16 grid by colour: pale neutral-cool = smoked glass; saturated
       // pale-cream (hue 10-60) stays trim.
       const glass = [];
-      for (let cy = 0; cy < 16; cy++) {
-        for (let cx = 0; cx < 16; cx++) {
-          const k = cx + ',' + cy;
-          if (paint.includes(k)) continue;
-          const [r, g, b] = cellColor(cx, cy);
-          const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-          const sat = mx === 0 ? 0 : (mx - mn) / mx;
-          const hue = hueOf(r, g, b);
-          if (sat <= 0.4 && lum > 0.45 && (hue === -1 || hue <= 10 || hue >= 180)) glass.push(k);
+      // s39: the grid-wide darkening below paints pale cells DARK in the
+      // baked skin. Fine for coloured bodies, fatal for the rescue-white
+      // ambulance: Kenney's row-spanning panels (its box sides cross cells
+      // 12,8-12,14) then gradient across darkened glass cells AND white
+      // paint cells — black shards on a white box. Every real ambulance
+      // pane passes the geometry glass-tag (census: cab windows 0.056-0.175,
+      // box insets 0.067-0.234, windshield 0.27+ — all >= the 0.045 floor),
+      // so its glass lives entirely in the merged smoked-glass bucket and
+      // the skin keeps its cells untouched.
+      if (name !== 'ambulance') {
+        for (let cy = 0; cy < 16; cy++) {
+          for (let cx = 0; cx < 16; cx++) {
+            const k = cx + ',' + cy;
+            if (paint.includes(k)) continue;
+            const [r, g, b] = cellColor(cx, cy);
+            const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+            const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            const sat = mx === 0 ? 0 : (mx - mn) / mx;
+            const hue = hueOf(r, g, b);
+            if (sat <= 0.4 && lum > 0.45 && (hue === -1 || hue <= 10 || hue >= 180)) glass.push(k);
+          }
         }
       }
       // s35 TWO-TONE census: area-weighted mean world Y per body cell. Paint
@@ -585,7 +596,13 @@ export const Assets = {
       });
       const trim = [];
       const span = ymax - ymin;
-      if (span > 0) {
+      // s39: the two-tone census darkens cells by AREA-WEIGHTED MEAN Y, but
+      // Kenney's atlas reuses one column for many panels (the ambulance's
+      // white rear doors + orange stripe bands share cells 13,5-13,11 with
+      // bumper swatches) — on the rescue-white ambulance that turned its
+      // stripe bands into black plastic shards. Real ambulances are one
+      // white body over a red stripe; skip the two-tone for it.
+      if (span > 0 && name !== 'ambulance') {
         for (const k of paint) {
           const e = cellY[k];
           if (e && e.w > 0 && e.y / e.w < ymin + span * 0.3) trim.push(k);
@@ -614,9 +631,37 @@ export const Assets = {
         return lum > 0.55 && sat < 0.4;
       };
       t.updateMatrixWorld(true);
+      // s39 overtag gates. The pale-line test assumes body lines sample
+      // SATURATED paint columns — true for coloured cars, false for white
+      // rescue vehicles: the ambulance's roof (2.1 m2), roof hatch, box upper
+      // panels and rear-face pieces all came back du~0 pale lines and got
+      // split into the dark smoked-glass bucket (s39_amb_ab black shards).
+      // Every legit pane in the fleet is vertical, inset from the tail, and
+      // (on tall box micros) below the cargo-box beltline — measured on the
+      // ambulance + sedan tag census, so gate all three.
+      // Robust vehicle height: the 98th-percentile VERTEX y, not the bbox —
+      // a stray high child (beacon stem) inflates the bbox and silently
+      // disables the beltline gate (s39: glass=1 survived on tris at y 2.02).
+      const ys = [];
+      t.traverse((o) => {
+        if (!o.isMesh || !o.geometry.attributes.position) return;
+        if (o.name && o.name.startsWith('wheel-')) return;
+        const pa = o.geometry.attributes.position;
+        for (let i = 0; i < pa.count; i++) {
+          ys.push(new THREE.Vector3().fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld).y);
+        }
+      });
+      ys.sort((a, b) => a - b);
+      const topY = ys.length ? ys[Math.floor(ys.length * 0.98)] : 0;
+      const tallBelt = topY > 2.1 ? topY * 0.7 : Infinity;
+      const vBox = new THREE.Box3().setFromObject(t);
+      const tailZ = vBox.min.z + 0.15;
       t.traverse((o) => {
         if (!o.isMesh || !o.geometry.attributes.uv || !o.geometry.attributes.position) return;
         if (o.name && o.name.startsWith('wheel-')) return;
+        // door-* meshes are solid panels, never glass (s39 ambulance rear
+        // doors: 12 of 16 big tris tagged)
+        if (o.name && /^door/i.test(o.name)) return;
         const uvA = o.geometry.attributes.uv, posA = o.geometry.attributes.position;
         const idx = o.geometry.index;
         const tris = idx ? idx.count / 3 : uvA.count / 3;
@@ -632,8 +677,20 @@ export const Assets = {
           const p = [a, b, c].map(i => new THREE.Vector3().fromBufferAttribute(posA, i).applyMatrix4(o.matrixWorld));
           const e1 = new THREE.Vector3().subVectors(p[1], p[0]);
           const e2 = new THREE.Vector3().subVectors(p[2], p[0]);
-          const area = e1.cross(e2).length() * 0.5;
+          const xprod = e1.clone().cross(e2);
+          const area = xprod.length() * 0.5;
           if (area < 0.045) continue;
+          const nrm = xprod.normalize();
+          // no horizontal pane exists — roofs, hatches and bonnet tops are
+          // always body
+          if (Math.abs(nrm.y) > 0.7) continue;
+          const cy = (p[0].y + p[1].y + p[2].y) / 3;
+          const cz = (p[0].z + p[1].z + p[2].z) / 3;
+          // the tail face of a box body is all panel — the sedan's rear
+          // window rides ~1 m forward of it, micro cargo pieces sit ON it
+          if (nrm.z < -0.7 && cz < tailZ) continue;
+          // tall box micros: glass stops at the cargo-box beltline
+          if (cy > tallBelt) continue;
           // sample the atlas down the line's fixed-u column
           const uMid = us.reduce((x, y) => x + y, 0) / 3;
           const v0 = Math.min(...vs), v1 = Math.max(...vs);
@@ -744,8 +801,8 @@ export const Assets = {
   // for the standalone wheel-hub repaint). `hubCells` are repainted to a
   // fixed dark metal (used for cars' BUILT-IN wheel nodes, which share the
   // car atlas — hubs must go dark, not take the body paint).
-  _paintedCarTex(name, hex, forceGlass = null, hubCells = null) {
-    const key = name + ':' + hex.toString(16) + (hubCells ? ':hubs' : '');
+  _paintedCarTex(name, hex, forceGlass = null, hubCells = null, paintCells = true) {
+    const key = name + ':' + hex.toString(16) + (hubCells ? ':hubs' : '') + (paintCells ? '' : ':native');
     if (!this._skinCache) this._skinCache = new Map();
     const hit = this._skinCache.get(key);
     if (hit) return hit;
@@ -764,7 +821,11 @@ export const Assets = {
     const data = new ImageData(new Uint8ClampedArray(src.px.data), src.px.width, src.px.height);
     const d = data.data;
     const W = src.px.width, cs = W / 16;
-    const paintSet = new Set(skin.paint), glassSet = new Set(glass);
+    // paintCells=false: keep the model's NATIVE swatches (stripe, banding) and
+    // only apply the wheel-hub repaint — for rescue vehicles whose one-hex
+    // respray erases their identity stripes (s39 ambulance).
+    const paintSet = paintCells ? new Set(skin.paint) : new Set();
+    const glassSet = paintCells ? new Set(glass) : new Set();
     // s35 two-tone: low-band body cells (bumpers, rockers, arches) go dark
     // plastic instead of the body colour — keeps the shading gradient + grime.
     const trimSet = new Set(skin.trim || []);
@@ -854,9 +915,9 @@ export const Assets = {
 
   // Respray a cloned car scene: swap body materials' colormap for the
   // repainted one. Wheels keep their original texture (tires stay rubber).
-  paintCar(scene, name, hex) {
+  paintCar(scene, name, hex, paintCells = true) {
     if (!this._carMap || !this.carSkins) return;
-    const tex = this._paintedCarTex(name, hex);
+    const tex = this._paintedCarTex(name, hex, null, null, paintCells);
     // built-in wheel nodes get their own skin: pale hub cells forced to
     // dark metal, so traffic doesn't ride on catalogue rim discs
     const cream = this.carWheelSkins && this.carWheelSkins[name];

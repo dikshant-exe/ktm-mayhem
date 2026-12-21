@@ -1105,6 +1105,9 @@ function step(dt) {
         if (v.tailMat) v.tailMat.emissiveIntensity = v.wrecked ? 0 : (v.braking ? 2.4 : (parked ? 0.05 : 0.2 + night * 1.3));
         // Lamps sit dark in daylight — glowing yellow cubes at noon read toy
         if (v.headlight) v.headlight.emissiveIntensity = v.wrecked ? 0 : (parked ? 0.04 : 0.04 + night * 2.1);
+        // s39 taxi roof sign: dim cream board in daylight, lit taxi sign at
+        // night (real Kathmandu taxis run them all night)
+        if (v.signMat) for (const sm of v.signMat) sm.emissiveIntensity = v.wrecked ? 0 : (parked ? 0.03 : 0.05 + night * 2.2);
       }
     }
     // Neon fades in at night; loadshedding browns it out. Past 1.0 the color
