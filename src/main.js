@@ -1099,9 +1099,12 @@ function step(dt) {
     {
       const night = dayNight.nightFactor;
       for (const v of vehicles.vehicles) {
-        if (v.tailMat) v.tailMat.emissiveIntensity = v.wrecked ? 0 : (v.braking ? 2.4 : 0.2 + night * 1.3);
+        // Parked vehicles sit dark — a kerb row of running lamps read as
+        // glowing toys at night (s38). Lamps light up on entry (mode change).
+        const parked = v.mode === 'parked';
+        if (v.tailMat) v.tailMat.emissiveIntensity = v.wrecked ? 0 : (v.braking ? 2.4 : (parked ? 0.05 : 0.2 + night * 1.3));
         // Lamps sit dark in daylight — glowing yellow cubes at noon read toy
-        if (v.headlight) v.headlight.emissiveIntensity = v.wrecked ? 0 : 0.04 + night * 2.1;
+        if (v.headlight) v.headlight.emissiveIntensity = v.wrecked ? 0 : (parked ? 0.04 : 0.04 + night * 2.1);
       }
     }
     // Neon fades in at night; loadshedding browns it out. Past 1.0 the color

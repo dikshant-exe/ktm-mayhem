@@ -26,7 +26,9 @@ const CAR_COLORS = [
   0xc3c6ca,                     // silver
   0x99392e, 0x99392e,           // dusty red
   0x3c5a74, 0x3c5a74,           // steel blue
-  0x31363b,                     // black
+  0x454b52,                     // black (lifted off true black: body vs trim
+                                // 0x2b3035 must stay distinguishable or the
+                                // car reads as one silhouette lump, s38)
   0x8e9399,                     // grey
   0x6e7566,                     // olive
   0xb3a071,                     // faded gold
@@ -366,7 +368,7 @@ function addRider(group) {
   return { rider, rig };
 }
 
-const CAR_MODELS = ['sedan', 'sedan-sports', 'hatchback-sports', 'suv', 'suv-luxury'];
+const CAR_MODELS = ['sedan', 'sedan-sports', 'hatchback-sports', 'suv', 'suv-luxury', 'taxi'];
 const MICRO_MODELS = ['van', 'delivery', 'truck', 'garbage-truck', 'ambulance'];
 
 // ---------- vehicle draw-call merge ----------
@@ -528,7 +530,9 @@ const DRIVER_FADE = 55 * 55;
 
 export function buildCarModel() {
   const name = CAR_MODELS[Math.floor(Math.random() * CAR_MODELS.length)];
-  const paint = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+  // Taxis stay taxi-mustard — the GLB's roof sign on a random paint would
+  // put a taxi topper on a maroon van (s38: the taxi model joined the fleet).
+  const paint = name === 'taxi' ? 0xc9a227 : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
   const built = Assets.cloneCar(name, 4.4, paint);
   const g = built.scene;
   const { wheels, steer } = collectWheels(g);

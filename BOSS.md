@@ -1820,3 +1820,56 @@ carry-forward, street + scooter regressions.
       the nearest cruiser (tools/s37chase.mjs). Frame shows the cruiser
       closing at 2m with the RESCALED bar reading correctly at gameplay
       range — the lightbar fix double-verifies in action. PASS.
+
+## Session 38 — the seven fleet models that were never judged, and the
+## taxi GLB that cost payload for a year without ever spawning
+Fresh-eyes close-up batch (tools/s38evidence.mjs) over the Kenney models no
+session had ever judged as themselves: sedan-sports, hatchback-sports, suv,
+suv-luxury, delivery, garbage-truck, ambulance (s35 only did sedan/taxi/
+van/police/truck — and "taxi" matched nothing, see below). s34's colormap,
+s35's two-tone respray, s30's raycast lamps and s33's soot all landed on
+these seven sight-unseen.
+- [x] THE TAXI NEVER SPAWNED (payload paid, feature missing): 'taxi' is in
+      CAR_FILES (downloaded, in the bundle) but was absent from CAR_MODELS
+      AND MICRO_MODELS — a year of traffic without one. Test render read
+      well (roof topper, black bumpers/grille). Wired into CAR_MODELS with
+      FORCED taxi-mustard paint — a random paint would put a taxi topper on
+      a maroon van. Verified in-fleet: fq/side/sign shots read as a real
+      taxi (s38v_fleet_taxi_*). Macro nit: the topper is a featureless black
+      slab up close; fine at gameplay range.
+- [x] PARKED CARS RAN THEIR HEADLAMPS ALL NIGHT (new toy tell, found by the
+      night regression shot): the per-vehicle lamp loop set headlight
+      0.04+night*2.1 and tail 0.2+night*1.3 for EVERY vehicle, including
+      kerb-parked ones — streets glowed with driverless running lights.
+      Parked vehicles now sit dark (0.05/0.04); lamps light on entry since
+      mode flips to 'player'. A/B verified: AI car lit, parked van dark
+      (s38v_night_parked_ab). Safe only since s9 made lamp materials
+      per-vehicle.
+- [x] TRUE-BLACK PAINT SWALLOWED THE TWO-TONE: CAR_COLORS carried 0x31363b;
+      trim is 0x2b3035, so black cars rendered as ONE silhouette lump (the
+      s38 hatchback-sports shot — monochrome shadow car). Lifted to
+      0x454b52 dark slate; A/B (tools/s38verify.mjs, cloneCar old vs new)
+      shows the old car as a lump, the new one with a readable bumper band.
+      Contrast is subtle by design — black is 1/16 of the fleet.
+- Verdicts, no change needed: suv (blue/white) PASS fq/rq/nose — tall nose,
+  arches, band; suv-luxury PASS (orange, clean band front and rear); delivery
+  PASS (maroon box truck, shutter-door rear reads); garbage-truck PASS with
+  nit (the loader arms stick out like antennae head-on and the crossbar
+  floats before the windshield — it IS the model's mechanism, reads fine at
+  range; rear hopper PASS); ambulance PASS with nit (rear doors map to a
+  near-black wall, white pentagon plates blend into the white bumper —
+  plausible tinted-door van at range); sedan-sports PASS (spoiler rear,
+  band subtle but present; the batch-1 "no band on white" scare was an
+  ambient lookalike in frame — the white car in s38v_fleet_taxi_fq shows
+  the band correctly).
+- Harness: batch-1 shot 1 and rq_sedan-sports were engulfed/ambiguous —
+  ambient fleet vehicles wander onto road x=0. s38verify adds spawnClean:
+  teleport every non-subject vehicle 120m east before shooting. Also the
+  s37 lesson re-learned: BUILD BEFORE the evidence run (first batch ran on
+  a stale dist until rebuilt for verify).
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 76 vehicles,
+  all finite); perf phone 9391 calls / 14.7M tris (vs s37 9771/14.4M — in
+  band; the taxi joins the merged-body pipeline, no draw delta).
+- Carried forward: real-device GPU profiling; garbage-truck front arms and
+  ambulance rear-door tone (both mild, at-range nits); taxi topper text
+  (macro nit); moon "seas" macro shape (mild).
