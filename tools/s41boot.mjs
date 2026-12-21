@@ -1,0 +1,14 @@
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+const PORT = 4295;
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => setTimeout(r, 2500));
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+const errs = [];
+page.on('pageerror', e => errs.push('PAGEERROR: ' + e.message));
+page.on('console', m => { if (m.type() === 'error') errs.push(m.type() + ': ' + m.text()); });
+await page.goto(`http://localhost:${PORT}/?time=0.5`, { waitUntil: 'load' });
+await page.waitForTimeout(15000);
+console.log(errs.join('\n') || 'no errors');
+await browser.close(); server.kill(); process.exit(0);

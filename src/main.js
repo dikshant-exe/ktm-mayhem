@@ -23,7 +23,7 @@ import { Peds } from './peds.js';
 import { ExplosionPool } from './explosions.js';
 import { Story } from './story.js';
 import { Radio } from './radio.js';
-import { Shops } from './shops.js';
+import { Shops, shopSignMats } from './shops.js';
 import { Races } from './races.js';
 import { Stunts } from './stunts.js';
 import { StreetMarket } from './market.js';
@@ -1144,6 +1144,10 @@ function step(dt) {
       // NOT a neon tube — the neon floor rendered them as black voids with
       // the text crushed into it), lamp-lift at night.
       for (const m of city.signMatsList) {
+        m.color.setHex(m.userData.base).multiplyScalar(0.85 + glow * 0.55);
+      }
+      // Workshop fascia signs (shops.js) — same painted-board dial
+      for (const m of shopSignMats) {
         m.color.setHex(m.userData.base).multiplyScalar(0.85 + glow * 0.55);
       }
       // Prayer-flag cloth: the s35 night pass found banners glowing at full

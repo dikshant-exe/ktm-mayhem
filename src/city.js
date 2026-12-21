@@ -935,7 +935,7 @@ const _roofMats = new Map();
 const TIN_ROOF_COLORS = [0x9c5a40, 0xa85148, 0x8fa1ad, 0x7d9080, 0xa9a49b];
 const CONC_ROOF_COLORS = [0x9a958c, 0xa39e94, 0x8e897f];
 let _tinTex = null, _concTex = null;
-function roofMatFor(scope, kind, color) {
+export function roofMatFor(scope, kind, color) {
   const key = scope + kind + color.toString(16);
   let m = _roofMats.get(key);
   if (!m) {

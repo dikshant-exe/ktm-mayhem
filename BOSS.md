@@ -1990,3 +1990,43 @@ Two real defects found and fixed:
   shot (macro attempt failed — subject parked inside a stall cluster at
   x=0,z=24; pick a road-centre spawn); ambulance window band boldness
   (PASS-with-nit); garbage-truck front arms at-range nit.
+
+## Session 41 (Dec 2026) — the three drive-in workshops were raw bus shelters
+Fresh-eyes batch (tools/s41evidence.mjs) over scenes never judged as THEMSELVES:
+the three shop workshops (s7 judged only their rings), the s40 busted arrest
+beat (never photographed), generic-block courtyard interiors, the
+Thamel->outskirts transition. Findings:
+- [x] SHOP WORKSHOPS REBUILT (worst offender of the batch, all three): identical
+      grey untextured boxes with a giant saturated sign slab spanning the roof,
+      no interior, no props, no people, dark at night, and the signs ran full-
+      bright MeshBasic at noon (a leftover of the s12 daylight-glow class).
+      Rebuilt (shops.js): 4-post tin-roof shell (roofMatFor, now exported from
+      city.js), plaster back wall + knee side walls with a shop-colour dado,
+      dark wood fascia carrying a NORMAL-SIZE dialled sign (shopSignMats list,
+      dialled in main.js with the same 0.85-day/night curve as city boards),
+      plank workbench, and per-kind dressing — paint: drum pair, 6-tin pyramid
+      with real paint-hue lids, shade-card poster, roller tray; repair: tyre
+      stack, oil drum, jack + handle, tool pegboard canvas; garage: desk, two
+      stock shelves with boxes, chalk price board. Plus a MECHANIC per shop
+      (cloneCharNamed + all-cloth-forced denim, the s24 constable trick, rig
+      ticked in shops.update), trade grime on the bay apron (oil / spilled
+      paint), and a hanging bulb + warm PointLight dialled by nightFactor
+      (probe: 3 workshop lights on at night). Day 3/4 + front + night verified:
+      reads as a manned, stocked, lamp-lit workshop now.
+- VERDICTS, not bugs: the busted arrest beat PASSES day and night (cruiser
+      nose-in at the kerb + navy constable behind the player, correct lightbar
+      scale); Thamel->outskirts transitions hold (dense row, market, stupa,
+      hazy mountains); courtyard interiors are roof-covered from above with a
+      bare-dirt centre strip (invisible from the street — mild, carried);
+      courtyard eye-level shots are camera-inside-a-building harness artifacts
+      (the known wall-to-wall trap).
+- HARNESS: police.cruisers spawn only inside police.update(dt, playerPos) —
+      probes must tick it with all three args before placing cruisers
+      (undefined playerPos crashes _spawnCruiser in distanceTo).
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 75 vehicles, all
+      finite); story campaign end-to-end 7/7 chapters, Rs 3350, no errors;
+      perf phone 9914 calls / 14.77M tris (in the s38-s39 9391-9968 / 14.4-14.9M
+      band — the mechanics + props cost ~75 draws worst case).
+- Carried forward: courtyard dirt strip (mild, street-invisible); real-device
+      GPU profiling; tall blank brick end-gable on the east transition street
+      reads flat (mild — s9 dressing exists, the wall is just huge).
