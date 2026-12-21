@@ -1772,3 +1772,43 @@ day/night, aerial, plaza.
 - Carried forward: real-device GPU profiling; night moonrise from an open
   vantage; car_quarter shot got photobombed by a spawned car (harness
   vantage note: pick parked corners away from AI spawn lanes).
+
+## Session 37 (Dec 2026) — the police lightbar was built at the wrong scale,
+## and the moon finally got its day in court
+Fresh-eyes batch (tools/s37evidence.mjs) over scenes never judged close-up:
+police cruiser, chase-in-action, cow/dog close-ups, the s33 moonrise
+carry-forward, street + scooter regressions.
+- [x] THE LIGHTBAR WAS DUPLO BECAUSE IT WAS 45% TOO BIG (police_front,
+      roof_top): the s20 "slim" bar was measured in world metres
+      (1.24 m housing, 0.44 m lenses) but the meshes were built in
+      GLB-LOCAL units, and cloneCar('police', 4.5) scales the group
+      x1.45 — the bar rendered 1.8 m wide with 0.64 m lenses, cantilevered
+      across the windshield wider than the roof. Every "lightbar reads as
+      toy blocks" verdict since s20 was this scale bug, not the design.
+      Fix: divide every bar dimension AND offset by s (vehicles.js
+      buildPoliceModel). Probe: lens world width 0.64 -> 0.44. Roof-top
+      and rear three-quarter now read as a real roof bar.
+- [x] MOONRISE CARRY-FORWARD (s33) RETIRED: from an open vantage
+      (tools/s37verify.mjs, moonrise2/moon_close) the moon rides high,
+      a cratered disc with grey-blue seas in a starfield — reads as the
+      moon at a glance. Macro nit: the "seas" blobs read slightly
+      paw-print-like up close, fine at gameplay scale. Harness trap worth
+      keeping: the moon rides OPPOSITE the sun vector (addScaledVector
+      -395) — aim with -t, and re-seat moonDisc relative to the custom
+      camera before manual renders.
+- Judged PASS, no change needed: cow + street-dog close-ups (coherent,
+  no toy tells); player on-foot model; tail lenses (the "pale salmon
+  squares" in day shots are braking-glow at emissiveIntensity 2.4 — at
+  rest the lens reads dark red with a bezel, s37l shot); "legs under the
+  cruiser" was background peds seen through the real ground clearance,
+  not a driver clip (controlled test with peds cleared, s37legs.mjs).
+- HARNESS TRAP (cost one verify round): tools run `vite preview`, which
+  serves the last BUILT dist/ — src edits are invisible until
+  `npm run build`. The first verify pass re-measured the OLD lens (0.64)
+  because dist was stale. Always build before evidence tools.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 80 vehicles,
+  all finite); perf phone 9771 calls / 14.4M tris — tri count identical
+  to s36, call delta is the few cruiser bars, in band.
+- Carried forward: real-device GPU profiling; moon "seas" macro shape
+  (mild); day chase-in-action shot never captured with cruisers actually
+  closing (harness parked them first — needs sim time before freeze).
