@@ -695,14 +695,18 @@ export function buildPoliceModel() {
   const s = g.scale.x || 1;
   const min = box.min.clone().divideScalar(s);
   const size = box.getSize(new THREE.Vector3()).divideScalar(s);
-  const barY = min.y + size.y + 0.055;
+  // s37: the bar was measured in world metres but built in GLB-local units,
+  // and the 4.5 m clone scales the group x1.45 — the "slim" 1.24 m housing
+  // rendered 1.8 m wide with 0.64 m lenses straddling the windshield
+  // (s37p_roof_top). Divide every dimension AND offset by s.
+  const barY = min.y + size.y + 0.055 / s;
   const barZ = min.z + size.z * 0.45;
-  const housing = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.07, 0.30), mat(0x23272d));
-  housing.position.set(0, barY + 0.035, barZ);
-  const barR = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.24), mat(0xd8262e, 0xd8262e, 0.55));
-  barR.position.set(-0.33, barY + 0.10, barZ);
-  const barB = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.24), mat(0x2b5fd9, 0x2b5fd9, 0.55));
-  barB.position.set(0.33, barY + 0.10, barZ);
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(1.24 / s, 0.07 / s, 0.30 / s), mat(0x23272d));
+  housing.position.set(0, barY + 0.035 / s, barZ);
+  const barR = new THREE.Mesh(new THREE.BoxGeometry(0.44 / s, 0.10 / s, 0.24 / s), mat(0xd8262e, 0xd8262e, 0.55));
+  barR.position.set(-0.33 / s, barY + 0.10 / s, barZ);
+  const barB = new THREE.Mesh(new THREE.BoxGeometry(0.44 / s, 0.10 / s, 0.24 / s), mat(0x2b5fd9, 0x2b5fd9, 0.55));
+  barB.position.set(0.33 / s, barY + 0.10 / s, barZ);
   g.add(housing, barR, barB);
 
   // Livery: navy side band + POLICE door plates. The old cruiser was an
