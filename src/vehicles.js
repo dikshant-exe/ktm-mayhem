@@ -21,7 +21,7 @@ export const LANE = 2.6;
 // set (s35 lineup verdict: 9/10 visible vehicles white/grey). Now ~25%
 // neutral, the rest dusty saturated — real KTM streets carry plenty of red
 // Marutis, blue micros, teal delivery vans, taxi-gold sedans.
-const CAR_COLORS = [
+export const CAR_COLORS = [
   0xd9d6cd, 0xd9d6cd,           // dusty white
   0xc3c6ca,                     // silver
   0x99392e, 0x99392e,           // dusty red
@@ -39,9 +39,9 @@ const CAR_COLORS = [
   0x4a7fa0,                     // sky blue
   0xc9a227,                     // taxi mustard
 ];
-const TEMPO_COLORS = [0x2e5470, 0x8a6a4e, 0x66703f];
+export const TEMPO_COLORS = [0x2e5470, 0x8a6a4e, 0x66703f];
 // Real-world bike paints — saturated toy hues read as plastic under sun
-const SCOOTER_COLORS = [0xff6b35, 0xb3202a, 0x1d2126, 0xe8e3d5, 0x3d5a77, 0x7d8288];
+export const SCOOTER_COLORS = [0xff6b35, 0xb3202a, 0x1d2126, 0xe8e3d5, 0x3d5a77, 0x7d8288];
 
 function mat(color, emissive = 0, emissiveIntensity = 0) {
   return new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity, roughness: 0.6, metalness: 0.15 });

@@ -26,6 +26,38 @@ function shopSpot(rx, rz, side = 1) {
   return new THREE.Vector3(rx + side * (ROAD_HALF + 3.2), 0, rz);
 }
 
+// s40: the hardcoded spots could land the workshop + its drive-in bay INSIDE
+// a city lot — paint and repair bays overlapped building collision footprints
+// (census: d=0 overlaps), so parking in the bay as instructed shoved the
+// vehicle with "Ouch!" and the shop could never trigger. Search outward from
+// the preferred spot for a footprint the body + bay + a vehicle-radius margin
+// can occupy without touching any obstacle (and not on a junction mouth).
+function clearShopSpot(obstacles, roadX, preferAlong, obstaclesOwn = null) {
+  const bodyHalf = 2.9, bayHalf = 3.0;       // combined footprint half-extents
+  const zLo = -2.0, zHi = 3.5 + 2.2;         // body back .. bay far edge (local z)
+  const margin = 1.3;                        // vehicle radius + wiggle
+  const clear = (x, z) => {
+    for (const r of roads) if (Math.abs(z - r) < ROAD_HALF + 5) return false; // junction mouth
+    for (const o of obstacles) {
+      if (o.x === x && Math.abs(o.z - (z - 1.6)) < 0.01) continue; // own (pushed later)
+      const dx = Math.abs(x - o.x) - (o.hw + bodyHalf + margin);
+      const dzLo = (z + zLo) - (o.z + o.hz);
+      const dzHi = (o.z - o.hz) - (z + zHi);
+      if (dx < 0 && dzLo < 0 && dzHi < 0) return false;
+    }
+    return true;
+  };
+  for (let off = 0; off <= 60; off += 4) {
+    for (const along of (off === 0 ? [preferAlong] : [preferAlong + off, preferAlong - off])) {
+      for (const side of [1, -1]) {
+        const x = roadX + side * (ROAD_HALF + 3.2);
+        if (clear(x, along)) return new THREE.Vector3(x, 0, along);
+      }
+    }
+  }
+  return shopSpot(roadX, preferAlong, 1); // fallback: old behaviour
+}
+
 // Painted work-bay apron: dark tarmac patch, corner brackets + a stop bar
 // in the shop's colour, heavy dust wear so it reads hand-painted and old.
 const apronCache = {};
@@ -88,9 +120,9 @@ export class Shops {
     this._time = 0;
 
     const spots = [
-      shopSpot(roads[2], -SPACING_HALF() + 10, 1),
-      shopSpot(roads[3] - 8, SPACING_HALF() * 2 + 6, -1),
-      shopSpot(roads[4], -SPACING_HALF() * 2 - 6, 1),
+      clearShopSpot(obstacles, roads[2], -SPACING_HALF() + 10),
+      clearShopSpot(obstacles, roads[3] - 8, SPACING_HALF() * 2 + 6),
+      clearShopSpot(obstacles, roads[4], -SPACING_HALF() * 2 - 6),
     ];
 
     SHOP_DEFS.forEach((def, i) => {

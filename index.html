@@ -117,6 +117,27 @@
       opacity: 0; transition: opacity .25s; text-align: center; white-space: nowrap;
     }
     #toast.show { opacity: 1; }
+    /* s40: the arrest is the biggest penalty in the game (half your cash) —
+       it gets a real moment, not a chai-break toast. A full-width band across
+       the centre, police-striped, with the fine underneath. */
+    #busted {
+      position: absolute; left: 0; right: 0; top: 38%; transform: translateY(-50%);
+      display: flex; justify-content: center; pointer-events: none;
+      opacity: 0; transition: opacity .18s;
+    }
+    #busted.show { opacity: 1; }
+    #bustedBand {
+      width: 100%; padding: 18px 0 16px; text-align: center;
+      background: rgba(12, 16, 32, .82);
+      border-top: 4px solid #2f66c4; border-bottom: 4px solid #c43b3b;
+      box-shadow: 0 0 40px rgba(0,0,0,.6);
+    }
+    #bustedText {
+      font-size: 64px; font-weight: 900; letter-spacing: 14px; color: #fff;
+      text-shadow: 0 3px 14px rgba(47, 102, 196, .9), 0 0 3px rgba(0,0,0,.8);
+      font-family: inherit; margin-left: 14px; /* optically recentre tracked text */
+    }
+    #bustedFine { margin-top: 6px; font-size: 18px; font-weight: bold; color: #ffd94d; letter-spacing: 2px; }
     #center {
       position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
       align-items: center; justify-content: center; text-align: center; color: #fff;
@@ -226,6 +247,12 @@
       <div class="tbtn" id="btnEnter" style="left: calc(96px + env(safe-area-inset-left)); bottom: calc(126px + env(safe-area-inset-bottom)); width:56px;height:56px;font-size:24px;">🚪</div>
     </div>
     <div id="toast"></div>
+    <div id="busted" style="display:none;">
+      <div id="bustedBand">
+        <div id="bustedText">BUSTED</div>
+        <div id="bustedFine"></div>
+      </div>
+    </div>
     <div id="enterHint"><span class="key">E</span><span id="enterHintText"></span></div>
   </div>
   <div id="center">

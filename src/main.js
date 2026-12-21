@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { Input } from './input.js';
-import { VehicleSystem, SmokePool, Vehicle, setCameraBillboard } from './vehicles.js';
+import { VehicleSystem, SmokePool, Vehicle, setCameraBillboard, CAR_COLORS, SCOOTER_COLORS, TEMPO_COLORS } from './vehicles.js';
 // (Vehicle re-exported for shop garage spawns)
 import { Player } from './player.js';
 import { buildCity, collideCircle, WORLD_HALF, roads, ROAD_HALF, SPACING, FOOTPATH_W } from './city.js';
@@ -559,6 +559,14 @@ function exitVehicle() {
 function emojiFor(kind) {
   return { scooter: '🛵', car: '🚗', micro: '🚐', tempo: '🛺', police: '🚓' }[kind] || '🚗';
 }
+// Respray palette = the fleet palette. Scooters roll scooter paints, tempos
+// tempo paints, everything else CAR_COLORS (all exported from vehicles.js).
+function vehicleResprayColors() {
+  const v = state.vehicle;
+  if (v.kind === 'scooter') return SCOOTER_COLORS;
+  if (v.kind === 'tempo') return TEMPO_COLORS;
+  return CAR_COLORS;
+}
 
 // ---------- Street markets ----------
 const market = new StreetMarket(scene, city.obstacles);
@@ -570,8 +578,11 @@ shops.onAction = (def, vehicle, ctx) => {
   if (def.kind === 'paint') {
     if (state.cash < def.price) { toast('💸 Need ₨120 for paint!'); return; }
     addCash(-def.price);
-    const hue = Math.random();
-    vehicle.mesh.userData.paint.color.setHSL(hue, 0.75, 0.55);
+    // s40: the respray used to roll a raw setHSL(hue, 0.75, 0.55) — a random
+    // SATURATED toy colour off-palette with the s35 dusty fleet. Roll the
+    // game's own palette instead (black lifted per the s38 note).
+    const palette = vehicleResprayColors();
+    vehicle.mesh.userData.paint.color.setHex(palette[Math.floor(Math.random() * palette.length)]);
     // keep the damage-soot base honest: the paint material's original IS the new colour
     if (vehicle._sootCache) {
       const e = vehicle._sootCache.find(([m]) => m === vehicle.mesh.userData.paint);
@@ -838,7 +849,13 @@ police.onWantedChange = (n) => {
 };
 police.onBusted = (fine) => {
   addCash(-fine);
-  toast(`🚔 BUSTED! Fine ₨${fine}`, 2200);
+  // s40: the arrest gets a real moment — full-width band + the held cruiser
+  // tableau (police.js) — instead of a 2.2s chai-break toast while every
+  // cruiser popped out of existence.
+  const elBusted = document.getElementById('busted');
+  document.getElementById('bustedFine').textContent = `FINE ₨${fine}`;
+  elBusted.classList.add('show');
+  setTimeout(() => elBusted.classList.remove('show'), 2800);
   audio.crash();
   audio.setSiren(false);
 };
@@ -1333,7 +1350,7 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, explosions, fireworks, market, smoke, scene, camera, renderer, dayNight, post, assets: Assets, audio, THREE, sky };
+window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, explosions, fireworks, market, smoke, scene, camera, renderer, dayNight, post, assets: Assets, audio, THREE, sky, trafficLights };
 window.THREE = THREE; // probe hook for tools/*.mjs raycasts
 window.__setPaused = (v) => { paused = v; }; // probe hook: freeze the world
 // Probe hook: run one sim step deterministically (headless rAF fires at

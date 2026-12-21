@@ -48,6 +48,28 @@ function barrierBoardTexture() {
   return t;
 }
 
+// Uniform constable: fixed male char, ALL cloth forced to one navy so any
+// two constables read as matching uniform (s24: a random cloneChar rolled a
+// woman in a purple dress; a lerp left mismatched outfits). Warm skin tones
+// survive; everything else — including dark hair, which reads as a cap —
+// goes navy.
+function navyConstable() {
+  const { scene: model, rig } = Assets.cloneCharNamed('Male_Casual');
+  const navy = new THREE.Color(0x24395e);
+  model.traverse((o) => {
+    if (o.isMesh || o.isSkinnedMesh) {
+      o.castShadow = true;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        const c = m.color;
+        if (c && !(c.r > c.g && c.g > c.b && c.r > 0.35)) c.copy(navy);
+      }
+    }
+  });
+  rig.play('Idle', { fade: 0 });
+  return { model, rig };
+}
+
 export class PoliceSystem {
   constructor(scene, vehicleSystem, obstacles, audio, plazaCenter = null) {
     this.scene = scene;
@@ -65,6 +87,13 @@ export class PoliceSystem {
     this.onRoadblockHit = null;      // () => void — player ran the spikes
     this.roadblock = null;           // { group, cx, cz, vertical, hit, age }
     this.rbCooldown = 12;
+    // s40 busted sequence: the arrest used to be a 2.2s toast while every
+    // cruiser POPPED out of existence — half your cash for a text label.
+    // Now the arresting cruiser stays parked beside you, one constable
+    // steps out, and the beat runs ~3.5s before the street clears.
+    this.bustedSeq = 0;
+    this.bustedCruiser = null;
+    this._bustedRigs = [];
     this._tmpA = new THREE.Vector3();
     this._tmpB = new THREE.Vector3();
   }
@@ -232,24 +261,11 @@ export class PoliceSystem {
     // woman in a purple dress, judged as a bystander). Fixed male char, ALL
     // cloth forced to one navy so both read as matching uniform.
     this._constableRigs = [];
-    const navy = new THREE.Color(0x24395e);
     for (const sx of [-(ROAD_HALF + 0.4), ROAD_HALF + 0.4]) {
-      const { scene: model, rig } = Assets.cloneCharNamed('Male_Casual');
-      model.traverse((o) => {
-        if (o.isMesh || o.isSkinnedMesh) {
-          o.castShadow = true;
-          const mats = Array.isArray(o.material) ? o.material : [o.material];
-          for (const m of mats) {
-            const c = m.color;
-            // warm skin tones (r>g>b, bright) stay; everything else = navy
-            if (c && !(c.r > c.g && c.g > c.b && c.r > 0.35)) c.copy(navy);
-          }
-        }
-      });
+      const { model, rig } = navyConstable();
       model.position.set(sx, 0, -1.6);
       model.rotation.y = Math.PI + (sx < 0 ? -0.35 : 0.35);
       g.add(model);
-      rig.play('Idle', { fade: 0 });
       this._constableRigs.push(rig);
     }
 
@@ -325,13 +341,37 @@ export class PoliceSystem {
       }
     }
 
-    // Manage fleet size
+    // Manage fleet size (the held busted cruiser is exempt from retirement)
     const want = this.stars > 0 ? this.stars * CRUISERS_PER_STAR + 1 : 0;
     while (this.cruisers.length < want) {
       if (!this._spawnCruiser(playerPos)) break;
     }
     while (this.cruisers.length > want) {
-      this._retireCruiser(this.cruisers[this.cruisers.length - 1]);
+      const v = [...this.cruisers].reverse().find((c) => c !== this.bustedCruiser);
+      if (!v) break; // only the held cruiser remains
+      this._retireCruiser(v);
+    }
+
+    // Busted beat: hold the arrest tableau, then clear the street
+    if (this.bustedSeq > 0) {
+      this.bustedSeq -= dt;
+      const c = this.bustedCruiser;
+      if (c) {
+        c.speed = 0;
+        c.vel.set(0, 0, 0);
+        if (c.lightbar) {
+          const on = Math.floor(this._time * 5) % 2 === 0;
+          c.lightbar[0].material.emissiveIntensity = on ? 1.6 : 0.1;
+          c.lightbar[1].material.emissiveIntensity = on ? 0.1 : 1.6;
+        }
+      }
+      for (const { rig } of this._bustedRigs) rig.update(dt);
+      if (this.bustedSeq <= 0) {
+        if (c) this._retireCruiser(c);
+        this.bustedCruiser = null;
+        for (const { model } of this._bustedRigs) this.scene.remove(model);
+        this._bustedRigs = [];
+      }
     }
 
     // Siren
@@ -349,6 +389,7 @@ export class PoliceSystem {
     let closestCruiser = null;
     for (const c of [...this.cruisers]) {
       if (c.wrecked) { this._retireCruiser(c); continue; }
+      if (c === this.bustedCruiser) continue; // held for the busted beat
       const d = this._chase(c, dt, playerPos, playerVehicle);
       if (d < closest) { closest = d; closestCruiser = c; }
     }
@@ -368,7 +409,7 @@ export class PoliceSystem {
     }
 
     // Busted: on foot, wanted, and a cruiser has you cornered
-    if (!playerVehicle && this.stars > 0) {
+    if (!playerVehicle && this.stars > 0 && this.bustedSeq <= 0) {
       const cornered = closest < 4.5 && (closestCruiser ? closestCruiser.speed < 4 : false);
       this.bustedTimer = cornered ? this.bustedTimer + dt : 0;
       if (this.bustedTimer > 1.6) {
@@ -377,7 +418,28 @@ export class PoliceSystem {
         this.wanted = 0;
         if (this.onWantedChange) this.onWantedChange(0);
         if (this.onBusted) this.onBusted(fine);
-        for (const c of [...this.cruisers]) this._retireCruiser(c);
+        // s40: keep the arresting cruiser + a constable on scene for the
+        // beat (the old version popped every cruiser the instant the toast
+        // fired — the arrest read as nothing).
+        for (const c of [...this.cruisers]) {
+          if (c !== closestCruiser) this._retireCruiser(c);
+        }
+        if (closestCruiser) {
+          this.bustedCruiser = closestCruiser;
+          closestCruiser.speed = 0;
+          closestCruiser.vel.set(0, 0, 0);
+          const side = new THREE.Vector3(
+            Math.cos(closestCruiser.heading), 0, -Math.sin(closestCruiser.heading)
+          );
+          const dir = this._tmpA.copy(playerPos).sub(closestCruiser.pos).setY(0).normalize();
+          const spot = closestCruiser.pos.clone().addScaledVector(dir, 2.2).addScaledVector(side, 1.4);
+          const { model: copModel, rig } = navyConstable();
+          copModel.position.copy(spot);
+          copModel.lookAt(playerPos.x, 0, playerPos.z);
+          this.scene.add(copModel);
+          this._bustedRigs.push({ model: copModel, rig });
+          this.bustedSeq = 3.5;
+        }
       }
     } else {
       this.bustedTimer = 0;
