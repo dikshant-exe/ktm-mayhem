@@ -9,6 +9,9 @@ export const GRID_N = 4;         // road lines from -GRID_N..GRID_N
 export const WORLD_HALF = GRID_N * SPACING + 14;
 
 export const roads = [];
+// Blocks holding the west pagoda temple + east eyes stupa (s43: exported so
+// the minimap can mark them instead of rendering a featureless dot field).
+export const LANDMARK_BLOCKS = ['2,2', '5,5'];
 for (let i = -GRID_N; i <= GRID_N; i++) roads.push(i * SPACING);
 
 // Facade variants (all canvas-painted, original art). One tile = 2 stories
@@ -1421,6 +1424,165 @@ function makeTempleBrickTexture() {
   return t;
 }
 
+// s43: gilded torana (tympanum) over the pagoda door. The old one was TWO
+// bare gold boxes — a flat saturated T that stayed dead-flat at night beside
+// glowing lattice windows. A real Newar torana is a repoussé gilt board:
+// wide wings drooping past the door frame, a central peak, a sunk niche with
+// a chaitya motif, flanking naga scrolls, makara heads at the wing tips.
+// Geometry = extruded silhouette; carving lives in the canvas texture; a
+// faint emissive lets the gilt catch lamplight after dark (templeGlowMats).
+function makeToranaTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 384;
+  const ctx = c.getContext('2d');
+  // base gilt: hot gold centre, oxidized toward the rim
+  const g = ctx.createRadialGradient(256, 180, 30, 256, 200, 320);
+  g.addColorStop(0, '#f2d476');
+  g.addColorStop(0.55, '#d3a136');
+  g.addColorStop(1, '#8a661c');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 384);
+  const DARK = '#6b4c12', LITE = 'rgba(255,232,150,0.75)';
+  // bead border chasing the rim (stamped dots)
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 34) {
+    const r = 168 + Math.sin(a * 3) * 6;
+    const x = 256 + Math.cos(a) * r * 1.42, y = 190 + Math.sin(a) * r * 0.92;
+    ctx.fillStyle = DARK;
+    ctx.beginPath(); ctx.arc(x, y, 4.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = LITE;
+    ctx.beginPath(); ctx.arc(x - 1.3, y - 1.3, 1.8, 0, Math.PI * 2); ctx.fill();
+  }
+  // sunk central niche + chaitya (stupa) motif — dome, harmika, 13-step
+  // spire as stacked bars, crescent-moon and sun-drop finial
+  ctx.fillStyle = 'rgba(122,86,22,0.55)';
+  ctx.beginPath(); ctx.arc(256, 205, 92, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = DARK; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.arc(256, 205, 92, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = LITE; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(256, 205, 89, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = DARK;
+  ctx.beginPath(); ctx.arc(256, 252, 46, Math.PI, 0); ctx.fill();      // dome
+  ctx.fillRect(247, 196, 18, 12);                                      // harmika
+  for (let i = 0; i < 13; i++) {                                       // spire steps
+    const w = 15 - i * 0.9;
+    ctx.fillRect(256 - w / 2, 192 - i * 5.5, w, 4.4);
+  }
+  ctx.strokeStyle = LITE; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(256, 252, 44, Math.PI, 0); ctx.stroke();    // dome rim light
+  ctx.beginPath(); ctx.moveTo(256, 118); ctx.lineTo(256, 132); ctx.stroke();
+  // flanking naga scrolls: coiled spirals descending from the niche
+  const scroll = (sx, dir) => {
+    ctx.strokeStyle = DARK; ctx.lineWidth = 7;
+    ctx.beginPath();
+    for (let t = 0; t <= 1; t += 0.02) {
+      const ang = dir * t * 3.4;
+      const rad = 44 * (1 - t * 0.72);
+      const x = sx + dir * Math.sin(ang) * rad;
+      const y = 210 + t * 118 - Math.cos(ang) * rad * 0.28;
+      t === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = LITE; ctx.lineWidth = 2.4;
+    ctx.stroke();
+  };
+  scroll(150, 1);
+  scroll(362, -1);
+  // makara (sea-monster) heads at the wing tips — curled snout + eye
+  const makara = (mx, my, dir) => {
+    ctx.strokeStyle = DARK; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(mx, my, 22, dir > 0 ? -0.6 : Math.PI - 0.6, dir > 0 ? 1.5 : Math.PI + 1.5, dir < 0);
+    ctx.stroke();
+    ctx.fillStyle = DARK;
+    ctx.beginPath(); ctx.arc(mx + dir * 8, my - 7, 4.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = LITE;
+    ctx.beginPath(); ctx.arc(mx + dir * 7, my - 8, 1.6, 0, Math.PI * 2); ctx.fill();
+  };
+  makara(66, 300, 1);
+  makara(446, 300, -1);
+  // wear: dark repoussé grime + a few pale polish patches
+  for (let i = 0; i < 26; i++) {
+    const x = Math.random() * 512, y = Math.random() * 384, r = 14 + Math.random() * 52;
+    const gg = ctx.createRadialGradient(x, y, 0, x, y, r);
+    gg.addColorStop(0, `rgba(60,42,10,${0.06 + Math.random() * 0.1})`);
+    gg.addColorStop(1, 'rgba(60,42,10,0)');
+    ctx.fillStyle = gg;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = 60 + Math.random() * 390, y = Math.random() * 384, r = 10 + Math.random() * 26;
+    const gg = ctx.createRadialGradient(x, y, 0, x, y, r);
+    gg.addColorStop(0, 'rgba(255,238,170,0.14)');
+    gg.addColorStop(1, 'rgba(255,238,170,0)');
+    ctx.fillStyle = gg;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+// s43: dressed double-leaf door for the pagoda cella. The old door was a
+// featureless dark-brown slab. Newar shrine doors are dark timber leaves
+// with iron strap hinges, rows of bronze studs, and ring handles.
+function makeTempleDoorTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 384;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#241a11';
+  ctx.fillRect(0, 0, 256, 384);
+  // vertical planks per leaf (centre seam at 128)
+  for (let x = 0; x < 256; x += 18) {
+    const v = Math.random();
+    ctx.fillStyle = `rgb(${44 + v * 14},${32 + v * 10},${20 + v * 7})`;
+    ctx.fillRect(x + 1.4, 0, 16.6, 384);
+    ctx.fillStyle = 'rgba(10,7,4,0.55)';
+    ctx.fillRect(x, 0, 1.6, 384);
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = `rgba(${Math.random() < 0.5 ? '16,11,7' : '78,58,36'},${0.1 + Math.random() * 0.12})`;
+      ctx.fillRect(x + 2 + Math.random() * 12, Math.random() * 384, 1.4, 26 + Math.random() * 80);
+    }
+  }
+  // centre seam shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(126, 0, 4, 384);
+  // iron strap hinges: two per leaf, wavy ends
+  for (const y of [92, 268]) {
+    for (const x0 of [10, 138]) {
+      ctx.fillStyle = '#191a1e';
+      ctx.fillRect(x0, y, 108, 15);
+      ctx.fillStyle = 'rgba(90,96,110,0.35)';
+      ctx.fillRect(x0, y, 108, 3);
+      for (let b = 0; b < 4; b++) {
+        ctx.fillStyle = '#0c0d10';
+        ctx.beginPath(); ctx.arc(x0 + 12 + b * 28, y + 7.5, 3.4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  // bronze stud rows chasing both leaves + frame shadow at edges
+  ctx.fillStyle = '#8a6a2c';
+  for (let y = 26; y < 380; y += 34) {
+    for (const x of [16, 46, 210, 240]) {
+      ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,222,140,0.5)';
+      ctx.beginPath(); ctx.arc(x - 1.2, y - 1.2, 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8a6a2c';
+    }
+  }
+  // ring handles on the centre seam
+  ctx.strokeStyle = '#a2813a'; ctx.lineWidth = 5;
+  for (const y of [190, 226]) {
+    ctx.beginPath(); ctx.arc(128, y, 10, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,226,150,0.5)'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(128, y, 10, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#a2813a'; ctx.lineWidth = 5;
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 // s42: carved timber lattice window (ainak jhya) for the pagoda cella. The
 // old windows were flat gold rectangles glued to the brick — at 3m they read
 // as yellow stickers. Newar temple windows are dark bronze lattice in a
@@ -2553,7 +2715,7 @@ export function buildCity(scene) {
   let signIdx = 0;
   const isCenter = (i) => i === Math.floor(roads.length / 2);
   // Blocks reserved for landmarks (built below, no generic houses)
-  const landmarkBlocks = new Set(['2,2', '5,5']);
+  const landmarkBlocks = new Set(LANDMARK_BLOCKS);
   // The four blocks around the central plaza are the dense Thamel district
   const thamelBlocks = new Set(['3,4', '4,3', '5,4', '4,5']);
   // Yard slabs for the GENERIC blocks: they had none — every ordinary block
@@ -2682,6 +2844,37 @@ export function buildCity(scene) {
             const ny = h * (0.55 + rng() * 0.3) + 0.1;
             addBox(nm, x, ny, z + d / 2 + 0.06, w * 0.96, 0.22, 0.1);
             addBox(nm, x, ny, z - d / 2 - 0.06, w * 0.96, 0.22, 0.1);
+          }
+          // s43: tall plain facades read as flat cardboard walls (east
+          // transition street, carried since s41). Projecting balconies + AC
+          // boxes break the plane on houses tall enough for a blank mid-band.
+          if (!plain && h > 8.5 && rng() < 0.75) {
+            const slabMat = clutterMatFor(0x9d968a);
+            const railMat = clutterMatFor(0x56514b);
+            const acMat = clutterMatFor(0x7c7f83);
+            const s = towardSign ? 1 : -1;
+            const nB = 1 + (rng() < 0.5 ? 1 : 0);
+            for (let b = 0; b < nB; b++) {
+              const by = 3.4 + b * 2.8 + rng() * 0.6;
+              if (by > h - 1.6) break;
+              const bw = Math.min(w * 0.55, 3.2);
+              const bo = (rng() - 0.5) * (w - bw - 0.4); // along-facade offset
+              if (towardX) {
+                const fz = z + s * (d / 2 + 0.38);
+                addBox(slabMat, x + bo, by, fz, bw, 0.14, 0.85);
+                addBox(railMat, x + bo, by + 0.42, fz + s * 0.3, bw, 0.06, 0.05);
+                addBox(railMat, x + bo - bw / 2, by + 0.3, fz + s * 0.3, 0.05, 0.75, 0.05);
+                addBox(railMat, x + bo + bw / 2, by + 0.3, fz + s * 0.3, 0.05, 0.75, 0.05);
+                if (rng() < 0.5) addBox(acMat, x + bo + bw * 0.75, by - 1.1, z + s * (d / 2 + 0.16), 0.5, 0.6, 0.26);
+              } else {
+                const fx = x + s * (w / 2 + 0.38);
+                addBox(slabMat, fx, by, z + bo, 0.85, 0.14, bw);
+                addBox(railMat, fx + s * 0.3, by + 0.42, z + bo, 0.05, 0.06, bw);
+                addBox(railMat, fx + s * 0.3, by + 0.3, z + bo - bw / 2, 0.05, 0.75, 0.05);
+                addBox(railMat, fx + s * 0.3, by + 0.3, z + bo + bw / 2, 0.05, 0.75, 0.05);
+                if (rng() < 0.5) addBox(acMat, x + s * (w / 2 + 0.16), by - 1.1, z + bo + bw * 0.75, 0.26, 0.6, 0.5);
+              }
+            }
           }
           // Ground-floor shutter band + occasional sign facing the street.
           // (was: offset took the along-row length instead of the depth, so
@@ -3261,8 +3454,40 @@ export function buildCity(scene) {
     // Timber door frame + gilded torana on the south face
     staticAdd(timberMat, new THREE.BoxGeometry(2.0, 3.0, 0.24), tx, plinthTop + 1.5, tz + 3.28);
     staticAdd(new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.85 }), new THREE.BoxGeometry(1.5, 2.5, 0.1), tx, plinthTop + 1.25, tz + 3.34);
-    staticAdd(goldMat, new THREE.BoxGeometry(2.5, 0.42, 0.18), tx, plinthTop + 3.12, tz + 3.36);
-    staticAdd(goldMat, new THREE.BoxGeometry(0.42, 0.42, 0.18), tx, plinthTop + 3.55, tz + 3.36);
+    // s43: the torana was two bare gold boxes — a flat saturated T at every
+    // distance, and a dead dark slab at night beside the glowing windows.
+    // Now: an extruded tympanum silhouette with a repoussé gilt canvas
+    // (chaitya niche, naga scrolls, makara wings), faint night emissive.
+    {
+      const toranaTex = makeToranaTexture();
+      // map the shape's raw-XY UVs onto the canvas
+      toranaTex.repeat.set(1 / 2.76, 1 / 1.5);
+      toranaTex.offset.set(0.5, 0.19);
+      const toranaMat = new THREE.MeshStandardMaterial({
+        map: toranaTex, roughness: 0.5, metalness: 0.2,
+        emissive: 0xffb35c, emissiveMap: toranaTex, emissiveIntensity: 0.12,
+      });
+      templeGlowMats.push(toranaMat);
+      const sh = new THREE.Shape();
+      sh.moveTo(-1.32, -0.02);
+      sh.quadraticCurveTo(-0.92, -0.3, -0.55, -0.2);
+      sh.quadraticCurveTo(0, -0.1, 0.55, -0.2);
+      sh.quadraticCurveTo(0.92, -0.3, 1.32, -0.02);
+      sh.quadraticCurveTo(1.38, 0.42, 0.78, 0.74);
+      sh.quadraticCurveTo(0.34, 0.98, 0, 1.14);
+      sh.quadraticCurveTo(-0.34, 0.98, -0.78, 0.74);
+      sh.quadraticCurveTo(-1.38, 0.42, -1.32, -0.02);
+      const toranaGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 });
+      staticAdd(toranaMat, toranaGeo, tx, plinthTop + 3.0, tz + 3.35);
+      // gilded kalasha finial on the peak + sun disc
+      staticAdd(goldMat, new THREE.ConeGeometry(0.09, 0.26, 8), tx, plinthTop + 4.28, tz + 3.38);
+      staticAdd(goldMat, new THREE.SphereGeometry(0.075, 10, 8), tx, plinthTop + 4.44, tz + 3.38);
+      // dressed double-leaf door in the frame (was a bare dark slab)
+      const doorTex = makeTempleDoorTexture();
+      const doorMat = new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.78, metalness: 0.12 });
+      // proud of the timber frame face (tz+3.40), leaving a carved border
+      staticAdd(doorMat, new THREE.PlaneGeometry(1.72, 2.72), tx, plinthTop + 1.24, tz + 3.415);
+    }
     // Lattice windows flanking the door on the south + one per other face.
     // s42: the insets were flat gold rectangles — sticker windows. Now a
     // carved timber frame (geometry) around an ainak-jhya lattice panel

@@ -854,8 +854,11 @@ police.onBusted = (fine) => {
   // cruiser popped out of existence.
   const elBusted = document.getElementById('busted');
   document.getElementById('bustedFine').textContent = `FINE ₨${fine}`;
+  // s43: the band was NEVER visible — index.html's inline style="display:none"
+  // beat the CSS flex display, so `.show` raised the opacity of a hidden div.
+  elBusted.style.display = 'flex';
   elBusted.classList.add('show');
-  setTimeout(() => elBusted.classList.remove('show'), 2800);
+  setTimeout(() => { elBusted.classList.remove('show'); elBusted.style.display = 'none'; }, 2800);
   audio.crash();
   audio.setSiren(false);
 };
@@ -1281,7 +1284,7 @@ function step(dt) {
     audio.setRain(monsoon.rain);
 
     minimapTick = (minimapTick + 1) % 3;
-    if (minimapTick === 0) minimap.draw(f, vehicles, cows, missions, police, story);
+    if (minimapTick === 0) minimap.draw(f, vehicles, cows, missions, police, story, city);
   }
 }
 // First frame starts after the whole module (menus, settings) is wired up.

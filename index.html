@@ -201,6 +201,10 @@
       #minimap { width: 96px !important; height: 96px !important; }
       #btnPause { top: 240px; }
       #speedo { right: auto; left: 10px; bottom: calc(220px + env(safe-area-inset-bottom)); }
+      /* s43: the story dialog sat at the desktop bottom strip — right on top of
+         the touch button cluster (KAJU's line rendered behind 📢/🎆). Lift it
+         above the cluster like the enter pill. */
+      #dialog { bottom: calc(245px + env(safe-area-inset-bottom)); max-width: 86vw; font-size: 13px; }
     }
   </style>
 </head>
@@ -247,7 +251,7 @@
       <div class="tbtn" id="btnEnter" style="left: calc(96px + env(safe-area-inset-left)); bottom: calc(126px + env(safe-area-inset-bottom)); width:56px;height:56px;font-size:24px;">🚪</div>
     </div>
     <div id="toast"></div>
-    <div id="busted" style="display:none;">
+    <div id="busted" style="display:none;"><!-- display toggled in main.js onBusted (s43: inline none used to defeat the band) -->
       <div id="bustedBand">
         <div id="bustedText">BUSTED</div>
         <div id="bustedFine"></div>
