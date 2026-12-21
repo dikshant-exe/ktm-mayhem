@@ -1812,3 +1812,11 @@ carry-forward, street + scooter regressions.
 - Carried forward: real-device GPU profiling; moon "seas" macro shape
   (mild); day chase-in-action shot never captured with cruisers actually
   closing (harness parked them first — needs sim time before freeze).
+
+## Session 37b — the chase frame, captured live this time
+- [x] DAY CHASE-IN-ACTION RETIRED (s37 carry-forward): the earlier attempt
+      parked the cruiser before shooting, which froze the pursuit. This
+      time: crime, 7s of real sim, freeze mid-pursuit, chase-cam toward
+      the nearest cruiser (tools/s37chase.mjs). Frame shows the cruiser
+      closing at 2m with the RESCALED bar reading correctly at gameplay
+      range — the lightbar fix double-verifies in action. PASS.
