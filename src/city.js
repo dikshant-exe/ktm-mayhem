@@ -1385,7 +1385,10 @@ function makeTempleBrickTexture() {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#7e4636';
   ctx.fillRect(0, 0, 256, 256);
-  const N = 8, S = 256 / N;
+  // s42: 8 courses over a 6.4m wall rendered as ~34cm square tiles — up close
+  // the cella read as red bathroom tile. 14 tight courses at repeat (1.8,2.9)
+  // puts bricks at a realistic ~26x11cm.
+  const N = 14, S = 256 / N;
   for (let y = 0; y < N; y++) {
     const off = (y % 2) * S * 0.5;
     for (let i = -1; i < N + 1; i++) {
@@ -1395,9 +1398,9 @@ function makeTempleBrickTexture() {
       ctx.fillRect(i * S + off + 1.2, y * S + 1.2, S - 2.4, S - 2.4);
     }
   }
-  // grey mortar haze over the joints
-  for (let y = 0; y <= N; y++) ctx.fillStyle = 'rgba(150,142,126,0.55)', ctx.fillRect(0, y * S - 1, 256, 2);
-  for (let i = 0; i <= N; i++) ctx.fillStyle = 'rgba(150,142,126,0.45)', ctx.fillRect(i * S - 1, 0, 2, 256);
+  // grey mortar haze over the joints (thin lines — wide pale grout read as tile)
+  for (let y = 0; y <= N; y++) ctx.fillStyle = 'rgba(140,130,112,0.5)', ctx.fillRect(0, y * S - 0.7, 256, 1.4);
+  for (let i = 0; i <= N; i++) ctx.fillStyle = 'rgba(140,130,112,0.4)', ctx.fillRect(i * S - 0.7, 0, 1.4, 256);
   // dust washes
   for (let i = 0; i < 26; i++) {
     const x = Math.random() * 256, y = Math.random() * 256, r = 20 + Math.random() * 60;
@@ -1413,6 +1416,48 @@ function makeTempleBrickTexture() {
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// s42: carved timber lattice window (ainak jhya) for the pagoda cella. The
+// old windows were flat gold rectangles glued to the brick — at 3m they read
+// as yellow stickers. Newar temple windows are dark bronze lattice in a
+// timber frame; at night an oil lamp inside makes the lattice glow warm.
+function makeTempleWindowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  // near-black interior with a faint warm sheen (lamp light on the glass)
+  ctx.fillStyle = '#17100a';
+  ctx.fillRect(0, 0, 128, 128);
+  const sheen = ctx.createRadialGradient(64, 78, 6, 64, 78, 70);
+  sheen.addColorStop(0, 'rgba(255,170,80,0.28)');
+  sheen.addColorStop(1, 'rgba(255,170,80,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, 128, 128);
+  // diagonal lattice both ways — the classic ainak jhya diamond grid
+  ctx.strokeStyle = '#5a4026';
+  ctx.lineWidth = 4;
+  for (let k = -128; k <= 256; k += 16) {
+    ctx.beginPath(); ctx.moveTo(k, 0); ctx.lineTo(k + 128, 128); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(k + 128, 0); ctx.lineTo(k, 128); ctx.stroke();
+  }
+  // bar highlights (carved timber catches light on one edge)
+  ctx.strokeStyle = 'rgba(190,150,95,0.5)';
+  ctx.lineWidth = 1.4;
+  for (let k = -128; k <= 256; k += 16) {
+    ctx.beginPath(); ctx.moveTo(k + 1.6, 0); ctx.lineTo(k + 129.6, 128); ctx.stroke();
+  }
+  // solid timber frame all round
+  ctx.strokeStyle = '#3a2918';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(0, 0, 128, 128);
+  ctx.strokeStyle = 'rgba(140,104,60,0.7)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(9, 9, 110, 110);
+  const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
@@ -3162,6 +3207,10 @@ export function buildCity(scene) {
   }
 
   // --- Landmarks: pagoda temple (west) + eyes-stupa (east) ---
+  // s42: lattice-window emissive dialled at night (see makeTempleWindowTexture)
+  const templeGlowMats = [];
+  // warm shrine lights over the landmark squares, dialled with plazaLight
+  const landmarkLights = [];
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8f8574 });
   const brickMat = new THREE.MeshStandardMaterial({ color: 0x9b4a2f });
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x5e3a22 });
@@ -3176,13 +3225,13 @@ export function buildCity(scene) {
     // frustums with overhang, exposed strut ends under the eave), a brick
     // attic between tiers, and a gilded gajur finial.
     const brickTex = makeTempleBrickTexture();
-    brickTex.repeat.set(2.5, 1.6);
+    brickTex.repeat.set(1.8, 2.9);
     const templeBrickMat = new THREE.MeshStandardMaterial({ color: 0xa8563e, map: brickTex, roughness: 0.92 });
     const roofTex = makePagodaRoofTexture();
     roofTex.repeat.set(3, 1.4);
     const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, color: 0xb08a6a, roughness: 0.62, metalness: 0.05 });
     const timberMat = new THREE.MeshStandardMaterial({ color: 0x45301e, roughness: 0.8 });
-    const strutMat = new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.85 });
+    const strutMat = new THREE.MeshStandardMaterial({ color: 0x4f3a26, roughness: 0.85 });
     // --- plinth: two brick terraces, each crowned by a projecting stone
     // molding course (the shadow line that makes stepped plinths read) ---
     const plinthW = [16.4, 12.6];
@@ -3214,20 +3263,33 @@ export function buildCity(scene) {
     staticAdd(new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.85 }), new THREE.BoxGeometry(1.5, 2.5, 0.1), tx, plinthTop + 1.25, tz + 3.34);
     staticAdd(goldMat, new THREE.BoxGeometry(2.5, 0.42, 0.18), tx, plinthTop + 3.12, tz + 3.36);
     staticAdd(goldMat, new THREE.BoxGeometry(0.42, 0.42, 0.18), tx, plinthTop + 3.55, tz + 3.36);
-    // Lattice windows flanking the door on the south + one per other face
+    // Lattice windows flanking the door on the south + one per other face.
+    // s42: the insets were flat gold rectangles — sticker windows. Now a
+    // carved timber frame (geometry) around an ainak-jhya lattice panel
+    // (texture) whose emissive glows warm at night, dialled in main.js.
+    const windowTex = makeTempleWindowTexture();
+    const templeWindowMat = new THREE.MeshStandardMaterial({
+      map: windowTex, roughness: 0.75, metalness: 0.1,
+      emissive: 0xffa050, emissiveMap: windowTex, emissiveIntensity: 0.12,
+    });
+    templeGlowMats.push(templeWindowMat);
     for (const [wx, wz, ry] of [[-2.1, 3.3, 0], [2.1, 3.3, 0], [3.3, -1.6, Math.PI / 2], [-3.3, -1.6, Math.PI / 2], [3.3, 1.6, Math.PI / 2], [-3.3, 1.6, Math.PI / 2]]) {
       const g = new THREE.BoxGeometry(0.9, 1.1, 0.12);
       if (ry) g.rotateY(ry);
       g.translate(tx + wx, plinthTop + 2.7, tz + wz);
       staticBucket(timberMat).geos.push(g);
-      const g2 = new THREE.BoxGeometry(0.66, 0.86, 0.06);
+      const g2 = new THREE.BoxGeometry(0.68, 0.88, 0.07);
       if (ry) g2.rotateY(ry);
-      g2.translate(tx + wx, plinthTop + 2.7, tz + wz + (wz > 2.5 ? 0.06 : wz < -2.5 ? -0.06 : 0));
-      staticBucket(goldMat).geos.push(g2);
+      g2.translate(tx + wx, plinthTop + 2.7, tz + wz + (wz > 2.5 ? 0.065 : wz < -2.5 ? -0.065 : 0));
+      staticBucket(templeWindowMat).geos.push(g2);
     }
     // --- tiered roofs: sloped square frustums (real pitch + overhang) ---
-    // struts: small light posts under the eave, the classic ainak jhya band
-    const tier = (y0, hwLo, hwHi, h) => {
+    // s42 strut rebuild: the old struts were VERTICAL posts standing on the
+    // roof edge — from any distance the roofline read as a carnival picket
+    // fence. Real Newar struts (tunala) are diagonal braces under the eave
+    // overhang: they spring from the wall high up and drop outward-down to
+    // carry the eave edge. Dark carved timber, closely spaced.
+    const tier = (y0, hwLo, hwHi, h, wallR) => {
       const geo = new THREE.CylinderGeometry(hwHi * 1.4142, hwLo * 1.4142, h, 4, 1);
       geo.rotateY(Math.PI / 4);
       geo.translate(tx, y0 + h / 2, tz);
@@ -3240,25 +3302,38 @@ export function buildCity(scene) {
         g.translate(tx, y0 + 0.06, tz);
         staticBucket(timberMat).geos.push(g);
       }
-      // strut band along each eave
-      const nS = 10;
+      // diagonal strut band under each eave — a RADIAL FAN, the way real
+      // tunala are built. v1 ran each brace in a constant-depth plane; near
+      // the corners the sloped frustum face recedes inward and the braces
+      // punched through the roof tiles. Radial braces (eave point -> wall,
+      // each in its own vertical plane through the axis) stay under the
+      // hipped skirt at every angle, because the corner direction is where
+      // the roof surface reaches farthest out.
+      const rEave = hwLo - 0.02, rWall = Math.min(wallR, hwLo - 0.9);
+      const yTop = y0 + h * (hwLo - rWall) / (hwLo - hwHi) - 0.12; // under the roof slope at the wall
+      const yBot = y0 - 0.16;                                       // just under the eave edge
+      const nS = 12;
+      const _dir = new THREE.Vector3(), _x = new THREE.Vector3(1, 0, 0);
       for (let f = 0; f < 4; f++) {
         for (let i = 0; i < nS; i++) {
           const t = (i + 0.5) / nS - 0.5;
-          const g = new THREE.BoxGeometry(0.14, 0.62, 0.14);
-          let px, pz, ry;
-          if (f === 0) { px = t * hwLo * 2; pz = hwLo + 0.12; ry = 0; }
-          else if (f === 1) { px = t * hwLo * 2; pz = -hwLo - 0.12; ry = 0; }
-          else if (f === 2) { px = hwLo + 0.12; pz = t * hwLo * 2; ry = Math.PI / 2; }
-          else { px = -hwLo - 0.12; pz = t * hwLo * 2; ry = Math.PI / 2; }
-          g.rotateY(ry);
-          g.translate(tx + px, y0 + 0.18, tz + pz);
+          // eave mount point on this face's edge line
+          const ex = f < 2 ? t * hwLo * 2 : (f === 2 ? rEave : -rEave);
+          const ez = f < 2 ? (f === 0 ? rEave : -rEave) : t * hwLo * 2;
+          // wall mount at the same max-norm radius along the same ray
+          const s = rWall / Math.max(Math.abs(ex), Math.abs(ez));
+          const wx = ex * s, wz = ez * s;
+          const len = Math.hypot(wx - ex, yTop - yBot, wz - ez);
+          _dir.set(wx - ex, yTop - yBot, wz - ez).normalize();
+          const g = new THREE.BoxGeometry(len, 0.13, 0.17);
+          g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(_x, _dir));
+          g.translate(tx + (ex + wx) / 2, (yTop + yBot) / 2, tz + (ez + wz) / 2);
           staticBucket(strutMat).geos.push(g);
         }
       }
     };
     // roof 1 sits on the cella cornice
-    tier(plinthTop + cellaH + 0.12, 5.6, 2.5, 1.7);
+    tier(plinthTop + cellaH + 0.12, 5.6, 2.5, 1.7, 3.45);
     // brick attic storey between the tiers, with its own cornice
     const atticY = plinthTop + cellaH + 1.7;
     staticAdd(templeBrickMat, new THREE.BoxGeometry(4.4, 2.0, 4.4), tx, atticY + 1.0, tz);
@@ -3271,7 +3346,7 @@ export function buildCity(scene) {
       staticAdd(timberMat, new THREE.BoxGeometry(0.14, 0.8, 0.7), tx - 2.24, atticY + 1.05, tz + sx);
     }
     // roof 2 on the attic
-    tier(atticY + 2.1, 3.7, 1.6, 1.35);
+    tier(atticY + 2.1, 3.7, 1.6, 1.35, 2.35);
     // --- gajur: gilded bell finial ---
     const gajurY = atticY + 3.45;
     staticAdd(goldMat, new THREE.CylinderGeometry(0.85, 1.05, 0.28, 14), tx, gajurY, tz);
@@ -3309,6 +3384,23 @@ export function buildCity(scene) {
       staticAdd(stoneMat, new THREE.BoxGeometry(1.5, 0.24, 1.5), sxp, 2.1, szp);
       staticAdd(new THREE.MeshStandardMaterial({ color: 0x1d1512, roughness: 0.9 }), new THREE.BoxGeometry(0.55, 0.85, 0.12), sxp, 1.2, szp + 0.61);
     }
+    // --- s42: the square after dark was a black silhouette against lit
+    // buildings. A shrine square at night is NEVER unlit: warm spill light
+    // over the steps + a row of butter lamps along the plinth edge (the
+    // central plaza stupa has had both since s8; this landmark never did).
+    const templeLight = new THREE.PointLight(0xffbf80, 0, 32, 2);
+    templeLight.position.set(tx, 4.6, tz + 9);
+    cityGroup.add(templeLight);
+    landmarkLights.push(templeLight);
+    const lampFlame = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+    lampFlame.userData.base = 0xffb347;
+    neonMats.push(lampFlame);
+    const cupM = new THREE.MeshStandardMaterial({ color: 0x7a6a4d, roughness: 0.9 });
+    for (let i = 0; i < 7; i++) {
+      const lx = tx - 3.0 + i * 1.0, lz = tz + 11.2;
+      staticAdd(cupM, new THREE.CylinderGeometry(0.07, 0.11, 0.12, 8), lx, 0.1, lz);
+      staticAdd(lampFlame, new THREE.SphereGeometry(0.075, 8, 6), lx, 0.21, lz);
+    }
   }
 
   // --- Landmark: whitewashed eyes-stupa with prayer wheels (east).
@@ -3316,6 +3408,14 @@ export function buildCity(scene) {
   // was a plain untextured hemisphere with loose gold bollards.
   buildEyesStupa((roads[GRID_N + 1] + roads[GRID_N + 2]) / 2,
                  (roads[GRID_N + 1] + roads[GRID_N + 2]) / 2, 1.3);
+  // s42: the east square sat black at night too — same warm shrine light
+  {
+    const ex = (roads[GRID_N + 1] + roads[GRID_N + 2]) / 2;
+    const eastLight = new THREE.PointLight(0xffbf80, 0, 34, 2);
+    eastLight.position.set(ex, 5.4, ex + 10);
+    cityGroup.add(eastLight);
+    landmarkLights.push(eastLight);
+  }
 
   // Both landmark blocks get the same worn-brick square as the hero plaza.
   // They used to sit on bare dirt, and the macro ground overlay multiplied
@@ -3591,7 +3691,7 @@ export function buildCity(scene) {
   }
 
   buildObstacleGrid(obstacles);
-  return { obstacles, buildingMats, neonMats, neonTrimMats, signMatsList, flagMats, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza), plazaLight };
+  return { obstacles, buildingMats, neonMats, neonTrimMats, signMatsList, flagMats, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza), plazaLight, landmarkLights, templeGlowMats };
 }
 
 // --- Obstacle spatial hash ---

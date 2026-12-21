@@ -2030,3 +2030,66 @@ Thamel->outskirts transition. Findings:
 - Carried forward: courtyard dirt strip (mild, street-invisible); real-device
       GPU profiling; tall blank brick end-gable on the east transition street
       reads flat (mild — s9 dressing exists, the wall is just huge).
+
+## Session 42 (Dec 2026) — the west pagoda was never judged, and it wore
+## a picket fence for a crown
+Fresh-eyes batch (tools/s42evidence.mjs) over scenes never judged as
+THEMSELVES: the WEST pagoda temple landmark (the central plaza got s5/s14b,
+the east stupa s6/s16/s22 — the west pagoda only a passing s6 fix), plus
+every carried-forward item from s40/s41. First pagoda batch shot blank
+walls: landmarks sit at block mid (-69,-69)/(69,69), NOT the roads-mid
+formula guess — coordinates probed from city.js block sets ('2,2','5,5').
+Findings and fixes:
+- [x] STRUTS WERE A PICKET FENCE (worst offender): the eave "struts" were
+      vertical pale posts standing ON the roofline — from any distance both
+      roofs read as carnival fencing. v1 fix (diagonal braces in a
+      constant-depth plane) punched THROUGH the sloped frustum near the
+      corners, where the roof face recedes inward — pale sticks lying on
+      the tiles, caught on the very next render. v2 (kept): a RADIAL FAN —
+      each strut drops from the wall to its own eave point in its own
+      vertical plane through the axis, so corner braces angle diagonally
+      and the whole band stays under the hipped skirt (the corner is where
+      the square frustum reaches farthest out). Dark carved timber
+      (0x4f3a26), 12 per face, both tiers. VERIFIED: tiers/34/front all
+      read as a proper brace band under the eave.
+- [x] GOLD STICKER WINDOWS: the cella windows were flat gold rectangles
+      glued to the brick (confirmed at macro — pure sticker). Rebuilt as
+      timber frame geometry + ainak-jhya diagonal-lattice canvas texture
+      (makeTempleWindowTexture), emissive dialled at night
+      (city.templeGlowMats, 0.12 day -> ~1.0 night). Macro now reads as
+      carved bronze lattice.
+- [x] BRICK = BATHROOM TILE: 8 courses over a 6.4m wall at repeat (2.5,1.6)
+      rendered ~34cm square tiles with wide pale grout. Now 14 courses,
+      repeat (1.8,2.9), thin joints — ~26x11cm bricks, macro clean.
+- [x] THE SQUARE SAT BLACK AT NIGHT: the west temple square was a pure
+      silhouette against lit buildings (the hero plaza has had its light +
+      butter lamps since s8; this landmark never did). Added a warm
+      PointLight over the west steps AND one over the east stupa square
+      (city.landmarkLights, same dial as plazaLight incl. loadshedding),
+      plus a row of 7 butter lamps along the plinth edge (neonMats dial).
+      Night 3/4 now reads: glowing lattice windows, lamp row, readable
+      square.
+- [x] PARKED TAXI TOPPER = BLACK SLAB (s40 carry-forward, finally shot at a
+      road centre): the s39 dial dropped PARKED signs to 0.03 — a hole in
+      the roof after dark. The sign box is a light box: parked now keeps
+      0.03 + night*0.55 (near-zero in daylight, faint glow at night).
+      Verified wide night shot: pale lit topper on the kerb taxi.
+- VERDICTS, not bugs (retire the carries): ambulance window band reads
+  correctly at range AND macro (s39 nit retired — the macro stripe IS the
+  band, tinted glass, not a defect); garbage-truck front arms read as a
+  refuse mechanism at range (nit retired); courtyard dirt strip proven
+  street-invisible with an eye-level from-street shot (retired as
+  by-design).
+- HARNESS: landmark coordinates must be derived from the block sets, not
+  the roads-mid formula — block '2,2' centre is (-69,-69), while
+  (roads[GRID_N-2]+roads[GRID_N-1])/2 = -115 lands INSIDE a generic block
+  (two wasted shots, the known wall-to-wall trap in disguise).
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 73 vehicles,
+  all finite); story end-to-end 7/7, Rs 3350, no errors; perf2 desktop
+  4279 calls / 5.97M tris, phone 1888 calls / 2.87M tris (desktop +24
+  calls over the s40 band edge — bounded cost of the strut fan + window
+  geos, merged into existing buckets otherwise).
+- Carried forward: the torana above the cella door is still a flat gold T
+  (nit at gameplay range, visible at macro); east transition street's huge
+  blank brick gable + corner-wrapped sign (mild, s41); real-device GPU
+  profiling (still no device).

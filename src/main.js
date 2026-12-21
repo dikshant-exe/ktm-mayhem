@@ -1123,8 +1123,10 @@ function step(dt) {
         // Lamps sit dark in daylight — glowing yellow cubes at noon read toy
         if (v.headlight) v.headlight.emissiveIntensity = v.wrecked ? 0 : (parked ? 0.04 : 0.04 + night * 2.1);
         // s39 taxi roof sign: dim cream board in daylight, lit taxi sign at
-        // night (real Kathmandu taxis run them all night)
-        if (v.signMat) for (const sm of v.signMat) sm.emissiveIntensity = v.wrecked ? 0 : (parked ? 0.03 : 0.05 + night * 2.2);
+        // night (real Kathmandu taxis run them all night). s42: PARKED taxis
+        // kept a black-slab topper at night — the sign box is a light box,
+        // it keeps a faint glow while parked (near-zero in daylight).
+        if (v.signMat) for (const sm of v.signMat) sm.emissiveIntensity = v.wrecked ? 0 : (parked ? 0.03 + night * 0.55 : 0.05 + night * 2.2);
       }
     }
     // Neon fades in at night; loadshedding browns it out. Past 1.0 the color
@@ -1164,6 +1166,15 @@ function step(dt) {
       // real shrine that doesn't run off the grid.
       if (city.plazaLight) city.plazaLight.intensity =
         dayNight.nightFactor * (dayNight.loadshedding ? 4 : 9);
+      // s42: the west pagoda + east stupa squares sat pitch black at night —
+      // a shrine square is never unlit. Same dial as the hero plaza.
+      for (const l of city.landmarkLights) {
+        l.intensity = dayNight.nightFactor * (dayNight.loadshedding ? 3 : 7);
+      }
+      // Temple lattice windows: oil-lamp glow inside after dark.
+      for (const m of city.templeGlowMats) {
+        m.emissiveIntensity = 0.12 + dayNight.nightFactor * (dayNight.loadshedding ? 0.35 : 0.85);
+      }
     }
 
     // Damaged vehicle smoke trail
