@@ -559,153 +559,121 @@ export function buildMicroModel() {
   return { group: g, wheels, steer, driver, tailMat: lights.tailMat, headlight: lights.headMat };
 }
 
-// Auto-rickshaw: curved cab shell, canopy, three real wheels.
+// Auto-rickshaw (s35 rebuild). The old build was a sealed tan loaf: raw
+// Kenney car wheels (meant for 4.4m cars) dwarfed a 2.9m body, the
+// windshield sat INSIDE the nose slope, the spare hung as a giant donut,
+// and canopy+shell shared one paint — nothing read. This one follows the
+// real Bajaj layout: narrow exposed nose over a single small front wheel,
+// proud wraparound windshield, canvas lower sides + window band, white
+// roof over a paint cab, correctly-sized spare on the rear face.
+const TEMPO_WHEEL_S = 0.62; // raw Kenney wheel R 0.32 -> ~0.20 on a rickshaw
+
 export function buildTempoModel() {
   const g = new THREE.Group();
   const c = TEMPO_COLORS[Math.floor(Math.random() * TEMPO_COLORS.length)];
   const paint = mat(c);
   const dark = mat(0x2a2a35);
-
-  // Side profile of the cab: nose at +Z, cabin behind
-  const profile = new THREE.Shape();
-  profile.moveTo(-1.35, 0.3);
-  profile.quadraticCurveTo(-1.45, 0.9, -1.2, 1.0);   // rear
-  profile.quadraticCurveTo(-0.5, 1.12, 0.3, 1.1);    // roof
-  profile.quadraticCurveTo(0.9, 1.05, 1.15, 0.75);   // windshield slope
-  profile.quadraticCurveTo(1.45, 0.5, 1.5, 0.42);    // nose
-  profile.quadraticCurveTo(1.55, 0.3, 1.4, 0.28);
-  profile.quadraticCurveTo(0.5, 0.2, -0.8, 0.22);    // floor
-  profile.quadraticCurveTo(-1.2, 0.22, -1.35, 0.3);
-  // s23: the shells were rotated +PI/2, which maps the profile's sloped nose
-  // to -Z — the OPPOSITE end from the single front wheel at +Z. The tempo
-  // drove tall-flat-end-first with the spare wheel hanging on the SLOPED
-  // nose, and the windshield/side-window panels (placed near +Z) sat buried
-  // inside the hull: a windowless brown loaf with a half-sunk spare.
-  // -PI/2 puts the nose at +Z over the front wheel; extrude then spans
-  // x in [-depth, 0], so the centring offsets flip sign too.
-  const shell = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, { depth: 1.15, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 3 }), paint);
-  shell.rotation.y = -Math.PI / 2;
-  shell.position.set(0.575, 0.05, 0);
-  g.add(shell);
-
-  // Dark rub strips along the tub sides — with tub + canopy in one paint
-  // colour the mass read monolithic (a brown loaf); the strip line and the
-  // canopy step give the two-body read real tempos have.
-  for (const sx of [-0.66, 0.66]) {
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, 2.5), dark);
-    strip.position.set(sx, 0.62, -0.05);
-    g.add(strip);
-  }
-
-  // CANOPY CABIN: the dominant auto-rickshaw feature — a tall rounded top
-  // hat rising well above the tub (real ones reach driver head height).
-  // The first canopy attempt was a thin lip buried in the shell roof and
-  // the silhouette still read as a bathtub with a driver's head poking
-  // through it.
-  const canopyProfile = new THREE.Shape();
-  canopyProfile.moveTo(-1.48, 0.98);
-  canopyProfile.quadraticCurveTo(-1.56, 1.28, -1.42, 1.46);  // rounded rear
-  canopyProfile.quadraticCurveTo(-0.8, 1.56, 0.3, 1.54);     // crown
-  canopyProfile.quadraticCurveTo(0.95, 1.5, 1.3, 1.38);      // front drop
-  canopyProfile.lineTo(1.42, 1.06);                          // visor tip
-  canopyProfile.quadraticCurveTo(0.9, 1.0, 0.0, 0.98);       // underside fwd
-  canopyProfile.lineTo(-1.3, 0.96);                          // underside rear
-  canopyProfile.quadraticCurveTo(-1.44, 0.96, -1.48, 0.98);
-  const canopy = new THREE.Mesh(new THREE.ExtrudeGeometry(canopyProfile, { depth: 1.3, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.04, bevelSegments: 2 }), paint);
-  canopy.rotation.y = -Math.PI / 2;
-  canopy.position.set(0.65, 0.05, 0);
-  g.add(canopy);
-
-  // Windshield + side windows (dark panels). s23: these were buried INSIDE
-  // the hull (sides at ±0.48 vs a 0.635 half-width hull; windshield inside
-  // the old rear slope) — no glass was ever visible from outside. Side
-  // panels now break the hull skin; the windshield rises proud from the
-  // nose slope like a real rickshaw's front frame.
+  const roofMat = mat(0xe9e4d4); // dusty white — the classic two-tone crown
+  const canvasMat = mat(0x33383f); // rolled-down canvas doors
   const winMat = mat(0x35404f, 0x11161d, 0.1);
-  const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.45, 0.06), winMat);
-  windshield.position.set(0, 0.9, 1.06);
-  windshield.rotation.x = -0.42;
-  g.add(windshield);
-  for (const sx of [-0.645, 0.645]) {
-    const side = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.38, 0.9), winMat);
-    side.position.set(sx, 0.95, 0.15);
-    g.add(side);
-  }
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xb9bfc9, roughness: 0.35, metalness: 0.7 });
 
-  // REAR FACE — this is what the chase cam and every follower sees. Rear
-  // window in a paint frame, plate, and a spare wheel hung flat on the back
-  // (Nepali tempos run these; the bare curved tub read as a toy).
-  const rearWin = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.4, 0.05), winMat);
-  rearWin.position.set(0, 1.2, -1.47);
-  g.add(rearWin);
-  const rearFrame = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.52, 0.04), dark);
-  rearFrame.position.set(0, 1.2, -1.45);
-  g.add(rearFrame);
+  const add = (geo, m, x, y, z, rx = 0, ry = 0) => {
+    const mm = new THREE.Mesh(geo, m);
+    mm.position.set(x, y, z);
+    mm.rotation.set(rx, ry, 0);
+    g.add(mm);
+    return mm;
+  };
+
+  // --- nose (z 0.95..1.58): narrow sloped cowl, front wheel EXPOSED below ---
+  add(new THREE.BoxGeometry(0.78, 0.24, 0.6), paint, 0, 0.54, 1.26);
+  add(new THREE.BoxGeometry(0.82, 0.22, 0.52), paint, 0, 0.74, 1.22, 0.28); // sloped cowl top
+  // fork struts from cowl underside to the front hub
+  for (const sx of [-0.08, 0.08]) {
+    const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 8), chrome);
+    fork.position.set(sx, 0.42, 1.26);
+    fork.rotation.x = 0.24;
+    g.add(fork);
+  }
+  // front mudguard: arch shell over the wheel
+  const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 10, 1, false, 0, Math.PI), paint);
+  guard.rotation.z = Math.PI / 2;
+  guard.rotation.order = 'ZYX';
+  guard.position.set(0, 0.24, 1.22);
+  g.add(guard);
+
+  // --- cabin (z -0.85..0.78): paint sides, canvas lower doors, glass band ---
+  add(new THREE.BoxGeometry(1.24, 0.62, 1.66), paint, 0, 0.72, -0.03);   // tub/seat box
+  for (const sx of [-0.635, 0.635]) {
+    add(new THREE.BoxGeometry(0.045, 0.34, 1.5), canvasMat, sx, 0.68, -0.05); // canvas doors
+    add(new THREE.BoxGeometry(0.04, 0.3, 1.05), winMat, sx, 1.0, 0.02);       // window band
+  }
+  add(new THREE.BoxGeometry(1.28, 0.34, 1.62), paint, 0, 1.26, -0.04);   // shoulder band
+  // roof: white, overhangs all round, front lip drops over the windshield top
+  add(new THREE.BoxGeometry(1.36, 0.1, 1.78), roofMat, 0, 1.47, -0.06);
+  add(new THREE.BoxGeometry(1.3, 0.12, 0.3), roofMat, 0, 1.42, 0.72, -0.5); // front lip
+
+  // --- windshield: proud of the cabin front, in a dark frame ---
+  add(new THREE.BoxGeometry(1.14, 0.46, 0.05), dark, 0, 1.1, 0.88, -0.35);
+  add(new THREE.BoxGeometry(1.04, 0.38, 0.05), winMat, 0, 1.1, 0.92, -0.35);
+
+  // --- rear face: window, spare, plate, taillights ---
+  add(new THREE.BoxGeometry(0.86, 0.44, 0.05), dark, 0, 1.16, -0.9);
+  add(new THREE.BoxGeometry(0.76, 0.34, 0.05), winMat, 0, 1.16, -0.93);
   const spare = kenneyWheel('wheel-dark');
   if (spare) {
-    spare.rotation.y = Math.PI / 2; // axis along Z so the face points back
-    spare.position.set(0, 0.62, -1.53); // proud of the flat rear face (-1.41)
+    spare.scale.setScalar(TEMPO_WHEEL_S);
+    spare.rotation.y = Math.PI / 2;
+    spare.position.set(0, 0.5, -0.98); // flat on the rear face
     g.add(spare);
   }
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.03), mat(0xf2f0e8));
-  plate.position.set(0, 0.28, -1.46);
-  g.add(plate);
+  add(new THREE.BoxGeometry(0.28, 0.13, 0.03), mat(0xf2f0e8), 0, 0.24, -0.9);
+  const tailMat = mat(0x5a1010, 0xff2a2a, 0.15);
+  for (const sx of [-0.44, 0.44]) add(new THREE.BoxGeometry(0.15, 0.1, 0.05), tailMat, sx, 0.84, -0.88);
 
-  // Rear fenders: half-round shells so the rear wheels read as tucked IN
-  // (they used to stick out past the tub sides like glued-on rollers).
-  for (const sx of [-0.68, 0.68]) {
-    const fender = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.42, 0.32, 10, 1, false, 0, Math.PI),
-      paint
-    );
-    // +90° about Z puts the cylinder axis along X (car width) and rotates
-    // the open half downward, so the shell arches OVER the wheel.
-    fender.rotation.z = Math.PI / 2;
-    fender.position.set(sx, 0.34, -0.95);
-    g.add(fender);
+  // --- bumpers, lamps ---
+  add(new THREE.BoxGeometry(0.95, 0.09, 0.2), dark, 0, 0.24, 1.58);
+  add(new THREE.BoxGeometry(1.02, 0.09, 0.2), dark, 0, 0.24, -0.98);
+  const headMat = mat(0x2e3236, 0xffc94d, 0.2);
+  for (const sx of [-0.24, 0.24]) {
+    // flush discs on the nose front face (the cowl-top mount read as pipes)
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.025, 14), headMat);
+    lamp.rotation.x = Math.PI / 2;
+    lamp.position.set(sx, 0.54, 1.57);
+    g.add(lamp);
   }
 
-  // Front bumper
-  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.22), dark);
-  frontBumper.position.set(0, 0.32, 1.58);
-  g.add(frontBumper);
-
-  // Wheels: one front, two rear (Kenney)
+  // --- wheels: ONE small front, two small rear (correctly sized now) ---
   const wheels = [];
   const wheelFront = new THREE.Group();
-  wheelFront.position.set(0, WHEEL_R, 1.52);
+  wheelFront.position.set(0, 0.32 * TEMPO_WHEEL_S, 1.22);
+  wheelFront.scale.setScalar(TEMPO_WHEEL_S);
   const wf = kenneyWheel();
   if (wf) wheelFront.add(wf);
   g.add(wheelFront);
   wheels.push(wheelFront);
-  for (const sx of [-0.72, 0.72]) {
+  for (const sx of [-0.6, 0.6]) {
     const wheelRear = new THREE.Group();
-    wheelRear.position.set(sx, WHEEL_R, -0.95);
+    wheelRear.position.set(sx, 0.32 * TEMPO_WHEEL_S, -0.85);
+    wheelRear.scale.setScalar(TEMPO_WHEEL_S);
     const wr = kenneyWheel('wheel-dark');
     if (wr) wheelRear.add(wr);
     g.add(wheelRear);
     wheels.push(wheelRear);
   }
-
-  const tempoDriver = addDriver(g, 0.35, 0.75);
-  // bbox placement drops him mid-tub (the spare wheel stretches the box);
-  // real drivers sit right behind the windshield, inside the cabin crown.
-  tempoDriver.position.z = 0.5;
-  tempoDriver.traverse((o) => { o.userData.keep = true; });
-  // Two small taillights flanking the spare wheel (a single 0.5m bar used
-  // to cut straight through where the spare now hangs).
-  const tailMat = mat(0x5a1010, 0xff2a2a, 0.15);
-  for (const sx of [-0.44, 0.44]) {
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.05), tailMat);
-    tail.position.set(sx, 0.78, -1.46);
-    g.add(tail);
+  // rear fenders, sized to the small wheels
+  for (const sx of [-0.6, 0.6]) {
+    const fender = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.2, 10, 1, false, 0, Math.PI), paint);
+    fender.rotation.z = Math.PI / 2;
+    fender.position.set(sx, 0.24, -0.85);
+    g.add(fender);
   }
 
-  const headMat = mat(0x2e3236, 0xffc94d, 0.2);
-  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), headMat);
-  headlight.scale.set(1, 1, 0.55);
-  headlight.position.set(0, 0.62, 1.52);
-  g.add(headlight);
+  const tempoDriver = addDriver(g, 0.42, 0.72);
+  // sit him behind the windshield, inside the cabin
+  tempoDriver.position.z = 0.35;
+  tempoDriver.traverse((o) => { o.userData.keep = true; });
 
   mergeVehicleBody(g);
   g.userData.paint = paint;
