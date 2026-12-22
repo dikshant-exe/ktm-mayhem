@@ -103,6 +103,15 @@
     @media (max-width: 640px) {
       #enterHint { bottom: calc(355px + env(safe-area-inset-bottom)); font-size: 13px; }
     }
+    /* s43: story dialog lives in the stylesheet, NOT an inline style — the old
+       inline bottom defeated the touch media query below, so KAJU's line
+       rendered over the phone button cluster; and on desktop the base bottom
+       (120px) shared the strip with the enter pill (110px), the pill stamping
+       itself mid-sentence. Desktop 168px clears the pill (~148px tall). */
+    #dialog { bottom: calc(168px + env(safe-area-inset-bottom)); }
+    @media (max-width: 640px) {
+      #dialog { bottom: calc(245px + env(safe-area-inset-bottom)); max-width: 86vw; font-size: 13px; }
+    }
     .tbtn.avail {
       border-color: rgba(255, 177, 77, .95);
       background: rgba(255, 150, 40, .38);
@@ -201,10 +210,8 @@
       #minimap { width: 96px !important; height: 96px !important; }
       #btnPause { top: 240px; }
       #speedo { right: auto; left: 10px; bottom: calc(220px + env(safe-area-inset-bottom)); }
-      /* s43: the story dialog sat at the desktop bottom strip — right on top of
-         the touch button cluster (KAJU's line rendered behind 📢/🎆). Lift it
-         above the cluster like the enter pill. */
-      #dialog { bottom: calc(245px + env(safe-area-inset-bottom)); max-width: 86vw; font-size: 13px; }
+      /* #dialog lift now lives in the base stylesheet block (the old rule
+         here never fired — an inline bottom on the element beat it). */
     }
   </style>
 </head>
@@ -230,7 +237,7 @@
     <div id="weather" class="panel">☀️ Day</div>
     <div id="stars" class="panel">☆☆☆☆☆</div>
     <div id="raceLine" class="panel">🏁 Race: drive into the ring!</div>
-    <div id="dialog" style="position:absolute; left:50%; bottom:calc(120px + env(safe-area-inset-bottom)); transform:translateX(-50%); max-width:72vw; background:rgba(20,24,44,.85); border-radius:12px; padding:10px 16px; display:none;">
+    <div id="dialog" style="position:absolute; left:50%; transform:translateX(-50%); max-width:72vw; background:rgba(20,24,44,.85); border-radius:12px; padding:10px 16px; display:none;">
       <div id="dialogName" style="color:#ffd94d; font-weight:bold; margin-bottom:4px;"></div>
       <div id="dialogLine" style="font-size:14px; line-height:1.45;"></div>
     </div>

@@ -28,7 +28,9 @@ async function load(q, start = true) {
   }
 }
 const freeze = () => page.evaluate(() => { window.__raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; });
-const thaw = () => page.evaluate(() => { window.requestAnimationFrame = window.__raf; });
+// thaw must also RE-KICK the tick loop — the frozen last tick scheduled
+// through the no-op, so restoring rAF alone leaves the game loop dead
+const thaw = () => page.evaluate(() => { window.requestAnimationFrame = window.__raf; window.__kickLoop && window.__kickLoop(); });
 async function snap(name, from, to, fov = 55) {
   await page.evaluate(([from, to, fov]) => {
     const g = window.__game;
@@ -42,10 +44,12 @@ async function snap(name, from, to, fov = 55) {
   await page.screenshot({ path: `shots/s43_${name}.png` });
   console.log('shot', name);
 }
-// DOM-UI shot: live frame (no manual render needed — the HUD is browser-drawn)
+// DOM-UI shot: freeze RAF first — the live loop keeps headless-shell from
+// ever reaching screenshot stability (30s timeout on chromium-headless 159)
 async function uiShot(name) {
-  await page.waitForTimeout(250);
+  await freeze();
   await page.screenshot({ path: `shots/s43_${name}.png` });
+  await thaw();
   console.log('shot', name);
 }
 
@@ -110,7 +114,9 @@ await page.evaluate(() => { document.getElementById('resumeBtn')?.click(); });
 
 // minimap crop (element screenshots hang on font loading here — clip instead;
 // minimapWrap sits top-right at 10px inset, 128px canvas + 6px pad)
+await freeze();
 await page.screenshot({ path: 'shots/s43_c_minimap.png', clip: { x: 1280 - 160, y: 0, width: 160, height: 170 } });
+await thaw();
 console.log('shot c_minimap');
 
 // speedo in-vehicle + enter hint

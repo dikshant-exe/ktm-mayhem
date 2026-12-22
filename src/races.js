@@ -208,6 +208,16 @@ export class Races {
     return '🏁 Race over';
   }
 
+  // s43: the idle invite ("drive into the ring!") used to be pinned top-centre
+  // city-wide, forever — every screenshot carried a green line that read as a
+  // stuck toast. Advertise the race only near the start gate; once racing (or
+  // cooling down) the label is relevant everywhere.
+  get inviteVisible() {
+    if (this.state !== 'idle' || this.cooldown > 0) return true;
+    const p = this._myPos;
+    return !p || Math.hypot(p.x - START.x, p.z - START.z) < 90;
+  }
+
   _position() {
     // Compare checkpoint progress + distance to next cp against rivals
     const me = { cp: this.cpIdx, d: this._cpDist() };

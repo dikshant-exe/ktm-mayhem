@@ -1268,7 +1268,7 @@ function step(dt) {
 
     if (state.driving) el.speedNum.textContent = String(Math.round(state.vehicle.speed * 3.6));
     elRace.textContent = races.hud;
-    elRace.style.display = (races.state !== 'idle' || races.cooldown <= 0) ? 'block' : 'none';
+    elRace.style.display = races.inviteVisible ? 'block' : 'none';
     if (actions.horn) {
       toast('📢 BEEEP!');
       audio.horn();
@@ -1371,6 +1371,10 @@ startBtn.addEventListener('click', () => {
 window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, explosions, fireworks, market, smoke, scene, camera, renderer, dayNight, post, assets: Assets, audio, THREE, sky, trafficLights };
 window.THREE = THREE; // probe hook for tools/*.mjs raycasts
 window.__setPaused = (v) => { paused = v; }; // probe hook: freeze the world
+// probe hook: harness freeze() swaps requestAnimationFrame for a no-op, which
+// strands the tick loop (the last tick scheduled through the no-op). After
+// thawing, kick the loop so live frames resume without a page reload.
+window.__kickLoop = () => requestAnimationFrame(tick);
 // Probe hook: run one sim step deterministically (headless rAF fires at
 // ~0.3fps or not at all — s31/s32 lesson; lighting changes need real steps)
 window.__stepOnce = (dt = 1 / 30) => { try { step(dt); } catch (e) { console.error(e); } };

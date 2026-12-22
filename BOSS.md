@@ -2093,3 +2093,56 @@ Findings and fixes:
   (nit at gameplay range, visible at macro); east transition street's huge
   blank brick gable + corner-wrapped sign (mild, s41); real-device GPU
   profiling (still no device).
+
+## Session 43 (Dec 2026) — the UI layer was never judged as itself; two of its
+## s43 fixes were dead code, and the harness had a stranded-loop bug
+Fresh-eyes batch (tools/s43evidence.mjs): the torana carry-forward, the east
+gable carry-forward, and the whole UI surface — title, HUD idle/full, busted
+band, pause + settings, minimap, in-vehicle, and a 390x844 touch pass. All 16
+shots judged. Findings and fixes:
+- [x] STORY DIALOG COLLIDED WITH THE ENTER PILL (desktop): dialog bottom 120px
+      vs enter pill bottom 110px — the E pill stamped itself mid-sentence over
+      KAJU's line. And the PHONE lift was DEAD CODE: the s43 media-query rule
+      (#dialog bottom 245px) lost to the element's inline bottom:120px — the
+      dialog rendered behind the touch button cluster on every phone. Fix:
+      bottom moved into the stylesheet (desktop 168px, clears the ~148px pill;
+      touch 245px above the cluster), inline style deleted. Verified day shot
+      + phone shot: no overlap either profile.
+- [x] RACE INVITE WAS PERMANENT CITY-WIDE HUD NOISE: "Race: drive into the
+      ring!" was pinned top-centre in every shot ever taken (idle + no
+      cooldown -> always block). Now Races.inviteVisible: only within 90m of
+      the start gate (or racing/cooling down). Probed both: far (69,69) ->
+      display none, near (0,-20) -> block.
+- VERIFIED, already in code from the interrupted pre-commit session: the
+  torana rebuild (curved gilt fan + stupa medallion + rivets — macro PASS,
+  reads proper at gameplay range, night glow good); the dressed cella door
+  (studs, ring handles, timber frame); east-gable balconies + end-gable
+  window/sill/drainpipe dressing (re-shot FROM THE STREET after the old
+  verify aims [62,3,14]/[58,7,10] turned out to be inside buildings — the
+  wall-to-wall trap again; street level now reads as dressed facades, nit:
+  gable-end windows read slightly pale at range).
+- VERDICTS, no change needed: title screen (gold wordmark, orange PLAY),
+  busted band (full-width, police-striped, fine line — displayed correctly in
+  the evidence run; the verify re-shot missed it only because its 2.8s
+  auto-hide fired before the slow screenshot), pause + settings overlays via
+  POINTERDOWN (btnPause ignores synthetic .click()), minimap crop legible,
+  phone HUD stack. WANTED toast fills match the star count.
+- HARNESS (two real bugs, both fixed):
+  1. UI screenshots hang 30s on chromium-headless 159 — the live RAF loop
+     never reaches screenshot stability. uiShot now freezes first.
+  2. THE STRANDED LOOP: freeze() swaps requestAnimationFrame for a no-op, but
+     the last tick had ALREADY scheduled through it — thaw() restored rAF and
+     nothing ever called tick again, so every probe after the first UI shot
+     ran against a dead game (races._myPos "updating" was just the shared
+     Vector3 reference; the raceLine probe read display:block forever). New
+     window.__kickLoop probe hook; both s43 tools' thaw() kick after restore.
+     Side effect: verify runs take ~2x longer (live loops render between
+     shots) — fine.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 75 vehicles, all
+  finite); story end-to-end 7/7 chapters, Rs 3350, no errors; perf2 desktop
+  4557 calls / 6.09M tris, phone 1866 calls / 2.97M tris (phone in the s38-s42
+  band; desktop +6.5% vs s42 — inside the historical ±6% run variance, and
+  the session added zero geometry: CSS moves + one getter).
+- Carried forward: gable-end window dressing could be bolder at range (mild);
+  torana medallion reads faintly "sticker" at macro only (mild); real-device
+  GPU profiling (still no device).
