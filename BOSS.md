@@ -2199,3 +2199,41 @@ street, temple plaza, street life, UI. FAIL:
   golden_street came back as wall-closeup blur — the wall-to-wall trap).
 - Outer plain reads as an empty tan disc from the air (skyline_west).
 - [x] VERDICT recorded; Phase 3 mountains reopened.
+
+## Session 45 (continued) — mountains REBUILT as an explicit peak field
+- [x] Structural rebuild (src/ridgefield.js): noise octaves retired from form.
+      152 deterministic peak nodes — giants at r 540-880 (sector-weighted so
+      some headings are massifs, others passes), lobed 2-4 horns each,
+      footprints elongated 1.7x along the range front, FLUTED flanks
+      (per-peak radial spur/gully carving, faded at apex and toe), blended
+      by a cubic power-mean smooth-max so overlaps bridge into aretes and
+      gaps drop to a 14 m highland pedestal. Noise octaves survive only as
+      surface grain for the baked normals.
+- [x] Shader: rock darkened, couloir striping up to 0.72, snowline 172 m
+      with 24 m dither; broad patches and gully smudges toned down (they
+      read as camo blobs on smooth flanks).
+- [x] Azimuth-bucketed peak lookup (BUCKETS, 128 cells): heightAt 5.4 us ->
+      1.35 us, bake ~1 s -> ~250 ms.
+- [x] REAL BUG FOUND BY THE BUCKETS: the azimuth wrap formula mapped x=0 to
+      0.5 — INVERTED. Every earlier peak-field version silently rendered
+      each peak half a turn from its node (harmless for a ring, lethal for
+      bucketing). Fixed: ((x + 0.5) % 1 + 1) % 1 - 0.5.
+- [x] Scrub bushes grounded (0.32y lens read as floating cards): 0.55y,
+      sunk 20%.
+- [x] Verified v1-v7 against tools/s44_mtn.mjs: west (was a cropped dark
+      wall in v4) now layered foothills -> snow giants; north has a glacial
+      horn; overstreet shows the massif through the street gap; closeup has
+      crevassed faces; aerial shows the craggy ring behind the haze.
+- [x] HARNESS: wall-to-wall trap aims fixed with road coordinates (roads
+      are multiples of SPACING=46 — -57 was mid-block; -46 works).
+- [x] Gates: build passes; bughunt 40s clean (bad:[], no errors);
+      story end-to-end 7/7, Rs 3350, no errors; perf2 desktop 7853 calls /
+      8.76M tris, phone 2421 calls / 3.85M tris (ridgefield adds ~370k tris
+      in one draw call; desktop number also carries the s44 11x11 growth
+      that had no recorded census). perf2 close() made non-fatal.
+- Carried forward: toe aprons still read smooth on low-sector headings
+  (south); tan ground-disc edge visible in aerial (s45); city-edge boulder
+  instances read as floating polyhedra from range (mild); torana medallion
+  "sticker" at macro (s43, unchanged); real-device GPU profiling (no
+  device). Harness nit: ?time=0.78 is already night-dark — the s45 sweep
+  "golden_street" shot is a dusk-night view, not golden hour.

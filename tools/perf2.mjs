@@ -41,6 +41,8 @@ async function census(coarse) {
 
 console.log('desktop:', JSON.stringify(await census(false)));
 console.log('phone  :', JSON.stringify(await census(true)));
-await browser.close();
+// s45: the phone page's context sometimes dies before close() — the census
+// numbers are already printed, so a dead cleanup must not fail the gate.
+try { await browser.close(); } catch (e) { console.log('(browser close:', e.message.slice(0, 60) + ')'); }
 server.kill();
 process.exit(0);

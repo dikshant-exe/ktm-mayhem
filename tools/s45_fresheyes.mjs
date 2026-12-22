@@ -64,7 +64,7 @@ await load('?time=0.5');
 {
   await freeze();
   await snap('street_day_eye', [0, 1.7, -8], [0, 2.0, -60], 62);
-  await snap('thamel_day', [-30, 1.7, -30], [-30, 2.2, -90], 66);
+  await snap('thamel_day', [-46, 1.7, -30], [-46, 2.2, -90], 66);
   await snap('thamel_day2', [-60, 1.7, -40], [20, 2.5, -40], 66);
   await snap('market_close', [-40, 1.5, -45], [-40, 1.2, -75], 58);
   await snap('crossroad', [0, 1.7, 0], [-60, 2.2, 0], 66);
@@ -82,13 +82,13 @@ await load('?time=0.5');
 await load('?time=0.78');
 {
   await freeze();
-  await snap('golden_street', [-30, 1.7, -30], [-30, 2.2, -90], 66);
+  await snap('golden_street', [-46, 1.7, -30], [-46, 2.2, -90], 66);
   await thaw();
 }
 await load('?time=0.93');
 {
   await freeze();
-  await snap('thamel_night', [-30, 1.7, -30], [-30, 2.2, -90], 66);
+  await snap('thamel_night', [-46, 1.7, -30], [-46, 2.2, -90], 66);
   await snap('street_night', [0, 1.7, -8], [0, 2.0, -60], 62);
   await snap('pagoda_night', [-69, 1.7, -50], [-69, 5, -69], 58);
   await thaw();
