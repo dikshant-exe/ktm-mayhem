@@ -59,6 +59,28 @@ function smooth(a, b, x) {
 }
 function lerp(a, b, t) { return a + (b - a) * t; }
 
+// s44 harsh re-judge: the smoothstep-interpolated value noise bilinearly
+// rounds EVERY feature into a soft dome — the range read as soft-serve
+// dunes from the air (s44 fresh-eyes closeup) and washed into the sky tone
+// from street level. LINEAR interpolation leaves C1 creases at the lattice,
+// so crests come to actual V points and faces carry planar facets — the
+// angular read real rock has at distance.
+function vnL(tu, tv, fu, fv, s) {
+  const x = tu * fu, y = tv * fv;
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const x0 = ((ix % fu) + fu) % fu, x1 = (x0 + 1) % fu;
+  const a = ih(x0, iy, s), b = ih(x1, iy, s), c = ih(x0, iy + 1, s), d = ih(x1, iy + 1, s);
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+// Ridged on the linear lattice: crestlines are the |2v-1| zero crossings,
+// which linear interp makes genuinely sharp instead of rounded.
+function ridgedL(tu, tv, fu, fv, s) {
+  const v = vnL(tu, tv, fu, fv, s) * 2 - 1;
+  const r = 1 - Math.abs(v);
+  return r * r;
+}
+
 const TAU = Math.PI * 2;
 const SEED = 7137;
 
@@ -105,62 +127,67 @@ export function heightAt(az, r) {
 
   // Domain warp: tangential warp grows with radius (the far ranges fold
   // harder than the foothill front), plus a radial shear so crestlines
-  // migrate in/out instead of staying concentric arcs.
-  const warpGrow = lerp(0.25, 1.0, smooth(430, 760, r));
-  const wu = (vn(t, v, 3, 4, SEED + 91) - 0.5) * 0.30 * warpGrow;
-  const wv = (vn(t, v, 3, 4, SEED + 17) - 0.5) * 0.55 * warpGrow;
+  // migrate in/out instead of staying concentric arcs. s44: doubled — the
+  // old 0.30/0.55 kept crestlines sweeping in long smooth arcs; real ranges
+  // fold into jogs and S-bends between massifs.
+  const warpGrow = lerp(0.35, 1.0, smooth(430, 760, r));
+  const wu = (vnL(t, v, 3, 4, SEED + 91) - 0.5) * 0.55 * warpGrow;
+  const wv = (vnL(t, v, 3, 4, SEED + 17) - 0.5) * 0.85 * warpGrow;
   const tu = t + wu, tvv = v + wv;
 
-  // CORRELATED ridged multifractal (s20 fix). The s19 bake summed five
-  // INDEPENDENT octaves with near-flat weights — each octave tiled the whole
-  // ring with same-size ridged cones, so every radius band carried ~90
-  // near-equal spikes (crest-spacing census: median 52 m, p10 19 m) and the
-  // snowline whitewashed them all into a uniform sawtooth wall. Real ranges
-  // chain: fine crag concentrates ON the dominant crests, cols stay smooth.
-  // The gain term (weight scaled by the previous octave's signal) does that.
+  // CORRELATED ridged multifractal (s20 fix) now on the LINEAR lattice.
   // Azimuth frequencies grow x1.7 (rounded, stays integer so the ring
   // closes) while radial cells still double — high octaves become radial
   // spurs/gullies, not another azimuthal stripe grid.
-  let acc = 0, amp = 0.50, fu = 6, fvv = 1, prev = 1.0;
+  let acc = 0, amp = 0.55, fu = 6, fvv = 1, prev = 1.0;
   for (let k = 0; k < 5; k++) {
-    const n = ridged2(tu, tvv, fu, fvv, SEED + 31 + k * 57);
-    acc += amp * n * lerp(0.30, 1.0, prev);
+    const n = ridgedL(tu, tvv, fu, fvv, SEED + 31 + k * 57);
+    acc += amp * n * lerp(0.25, 1.0, prev);
     prev = n;
     // s22: fvv capped at 8 — the 5th octave's 15 m radial cells alias at the
     // 6.25 m mesh step (stripe noise).
-    amp *= 0.72; fvv = Math.min(fvv * 2, 8);
+    amp *= 0.68; fvv = Math.min(fvv * 2, 8);
     fu = Math.round(fu * 1.7);
   }
+  // s44 VALLEY CARVE: acc^1.35 pushes mid-slopes down toward the cols while
+  // crest values barely move — ranges gain ravine relief instead of sitting
+  // on one bumpy slab (the smooth-serve root cause together with the bilinear
+  // rounding).
+  acc = Math.pow(acc, 1.35);
 
-  // Massif envelope: 2D low-freq noise so whole radial sectors rise into
-  // giants while others stay foothill (passes and gaps, like the real valley
-  // rim — never a uniform amphitheatre). CALIBRATED: at these radii the
-  // lattice only spans ~2 rows, so the sampled noise mean is ~0.6, not 0.5 —
-  // the s19 bake assumed 0.5 and the giants came out 40% short (mean 51 m at
-  // r=410, zero snow above 148 m anywhere on the ring). s20: vn^1.25 pushes
-  // the lows lower (deep cols between distinct giants, not one bumpy slab).
-  let massif = lerp(0.30, 1.52, Math.pow(vn(t, v * 0.6, 5, 2, SEED + 201), 1.25));
-  // second envelope octave: whole-ring section heights vary too (s20 — the
-  // 5-lattice alone left the crest TIPS stepping at a near-regular rhythm
-  // along the top edge of the far ring)
-  massif *= lerp(0.72, 1.28, vn(t, v * 0.35, 9, 1, SEED + 401));
+  // Massif envelope (wider range, linear lattice): whole radial sectors rise
+  // into giants while others stay foothill — passes and gaps, never a uniform
+  // amphitheatre.
+  let massif = lerp(0.22, 1.62, Math.pow(vnL(t, v * 0.6, 5, 2, SEED + 201), 1.25));
+  massif *= lerp(0.70, 1.30, vnL(t, v * 0.35, 9, 1, SEED + 401));
 
   // Fine detail: terrain grain so the baked normals carry small-scale rock
-  // relief under the sun. s22: BOTH axes must clear ~4x the mesh step. The
-  // first s22 attempt aliased on the AZIMUTH axis (fu=500 gives ~8.5 m cells
-  // at the ~4.2 m az vertex spacing of the giants band) — per-column spike
-  // rows dydz up to 8.4 (83 deg slopes), the woven-tarp read. Cells now
-  // 10-25 m az x 25-33 m radial (grain elongated along the range front).
-  const det = (vn(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 10.0
-            + (vn(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 4.0;
+  // relief under the sun. Cells 10-25 m az x 25-33 m radial (grain elongated
+  // along the range front); amplitude up 60% — under the sharper crests the
+  // old grain vanished entirely.
+  const det = (vnL(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 14.0
+            + (vnL(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 6.0;
 
-  // s22 RADIAL HEIGHT CAP: massif*acc peak to ~2.2, so rim-band peaks hit
-  // 500 m at r 400-500 (45 deg over the street) — the range read as a wall
-  // filling half the sky. The believable valley read is a LOW BAND: rim
-  // hills ~90 m (13 deg at 400 m), giants ~280 m (19 deg at 850 m). Soft
-  // cap tanh(h/cap)*cap preserves small hills, compresses the giant tails.
-  const hRaw = env * 470.0 * massif * acc + det * smooth(420, 452, r);
-  const cap = 90.0 + 190.0 * smooth(560, 760, r);
+  // s44 RIM CRAG: the 420-700 band still read as one smooth sage dune from
+  // the street — its relief came only from the 240 m radial first octave.
+  // A band-limited mid-freq octave (az cells ~30-46 m, radial ~25-40 m —
+  // 3x the 6.25 m mesh step) articulates the foothill front into actual
+  // crest/valley forms instead of a bermed hump.
+  const rimK = smooth(415, 445, r) * (1.0 - smooth(660, 730, r));
+  // Sampled on the warped domain (tu, tvv): on raw t the fu=68 lattice
+  // marched near-uniform tents across the west headings (s44 v3) — the
+  // massif warp irregularises the spacing.
+  const crag = (vnL(tu, tvv, 68, 6, SEED + 311) - 0.5) * 16.0
+             + (vnL(tu, tvv * 1.7, 110, 6, SEED + 317) - 0.5) * 9.0
+             + (vnL(tu, tvv * 2.6, 170, 5, SEED + 323) - 0.5) * 5.0;
+
+  // RADIAL HEIGHT CAP: rim hills ~90 m, giants ~300 m (~20 deg at 850 m).
+  // The cap sits ABOVE the typical peak now — tanh only rounds the rare
+  // extreme tail, so crests keep their new V points.
+  const hRaw = env * 440.0 * massif * acc
+             + det * smooth(420, 452, r)
+             + crag * rimK;
+  const cap = 130.0 + 240.0 * smooth(560, 760, r);
   return cap * Math.tanh(hRaw / cap) + plainH(t, r);
 }
 
@@ -387,6 +414,9 @@ export function buildRidgeField(scene) {
   // s22: one 3-tap smoothing lap over the normals (azimuth + radius) — the
   // bake is a finite difference of a band-limited grid; smoothing removes
   // the residual per-cell sawtooth that read as woven micro-texture.
+  // s44: centre weight 2 -> 4. With the linear-lattice heightfield the old
+  // 2/6 lap averaged the facet normals back toward the rounded dune read
+  // the geometry just stopped having.
   {
     const S = new Float32Array(AZ * RR * 3);
     for (let j = 0; j < RR; j++) {
@@ -396,7 +426,7 @@ export function buildRidgeField(scene) {
         for (let c = 0; c < 3; c++) {
           S[(jc + i) * 3 + c] = (normals[(jc + a) * 3 + c] + normals[(jc + b) * 3 + c]
             + normals[(jd + i) * 3 + c] + normals[(ju + i) * 3 + c]
-            + normals[(jc + i) * 3 + c] * 2) / 6;
+            + normals[(jc + i) * 3 + c] * 4) / 8;
         }
       }
     }

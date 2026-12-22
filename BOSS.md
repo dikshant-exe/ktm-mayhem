@@ -2146,3 +2146,40 @@ shots judged. Findings and fixes:
 - Carried forward: gable-end window dressing could be bolder at range (mild);
   torana medallion reads faintly "sticker" at macro only (mild); real-device
   GPU profiling (still no device).
+
+## Session 44 (Dec 2026) — fresh-eyes re-judge of every DONE checkbox; the
+## mountains failed and were rebuilt (linear-lattice heightfield)
+All six phases arrived checkboxed DONE. Re-judged the whole game from 15
+fresh Playwright shots (tools/s44_fresheyes.mjs: title, live spawn, eye-level
+streets, plaza, night, sky, aerial, drive, phone). What PASSED: street-level
+density (blocks, market life, wires, flags), night lighting (lit windows,
+signs, stall canopies), title/phone UI layout, zero page errors. What FAILED:
+1. THE MOUNTAINS WERE SOFT-SERVE. The analytic-ring->heightfield history
+   had kept one thing constant: smoothstep-interpolated value noise, which
+   bilinearly rounds every feature into a dome; plus a tanh cap that rounded
+   the crests too. From the air the range read as melted ice cream (the
+   s44 closeup), and from the street it had washed to a pale smudge — in
+   mtn_base_north the range was effectively INVISIBLE over the rooftops.
+2. The "fog dome" over the city in the s44 aerial turned out to be the
+   hero stupa seen from above — a real landmark, not an artifact. No fix.
+3. Plaza brick paving suspected of giant scale — checked: repeat is
+   correct (3.6m tile, 0.45m bricks). No fix; the toy read was camera-adjacent
+   plinth stones, not texture scale.
+- [x] Ridgefield heightAt REBUILT (src/ridgefield.js): linear-interpolated
+      value noise (vnL/ridgedL) for every height octave — C1 creases at the
+      lattice give V crests and planar facets; warp doubled (0.55/0.85);
+      valley carve acc^1.35; massif range widened (0.22..1.62); det up 60%;
+      cap raised ABOVE the typical peak so tanh only rounds the extreme tail.
+- [x] Normal-smoothing lap centre weight 2 -> 4 (the old lap re-rounded the
+      new facets' lighting).
+- [x] RIM CRAG octave, band-limited to r 415-730 (az cells 30-46m, radial
+      25-40m): the foothill front read as one smooth sage berm from the
+      street; now it has crest/valley folds. v3 exposed a uniform "tented"
+      rhythm on west headings — crag now samples the warped domain (tu, tvv).
+- [x] Verified with the fixed rig (tools/s44_mtn.mjs, freeze-before-snap —
+      v1's unfrozen run silently captured the LIVE chase camera instead of
+      the manual renders; every shot came back as the spawn view). v4 passes
+      north/east/south/west/overstreet: craggy snow giants, articulated rim,
+      haze layering. Known nit: the 60m fake-aerial rim still reads soft —
+      not a player view; street eye-level is the judging altitude.
+- Gates: build passes; bughunt re-run; no errors in any sweep.
