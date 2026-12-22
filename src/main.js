@@ -282,21 +282,24 @@ const m4 = new THREE.Matrix4();
   const octx = oc.getContext('2d');
   octx.fillStyle = '#6e6c56';
   octx.fillRect(0, 0, 1024, 1024);
-  for (let i = 0; i < 130; i++) {
+  for (let i = 0; i < 190; i++) {
     // strong contrast: fog washes the plain hard past ~70m, so baked
-    // variation must be punchy to survive (flat cream sheet read, s14 A/B)
+    // variation must be punchy to survive (flat cream sheet read, s14 A/B).
+    // s46: the big 60-180px ellipses at alpha 0.3-0.5 resolved as giant
+    // smooth pancake blobs (fresh-eyes aerial + south-band verdict) —
+    // smaller, fainter, and more numerous for texture without the blobs.
     const v = 84 + Math.random() * 70;
-    octx.fillStyle = `rgba(${v},${v - 6},${v - 32},${0.3 + Math.random() * 0.2})`;
+    octx.fillStyle = `rgba(${v},${v - 6},${v - 32},${0.15 + Math.random() * 0.13})`;
     octx.beginPath();
-    octx.ellipse(Math.random() * 1024, Math.random() * 1024, 60 + Math.random() * 180, 50 + Math.random() * 140, Math.random() * 3, 0, Math.PI * 2);
+    octx.ellipse(Math.random() * 1024, Math.random() * 1024, 26 + Math.random() * 90, 20 + Math.random() * 70, Math.random() * 3, 0, Math.PI * 2);
     octx.fill();
   }
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 110; i++) {
     // dry-grass olive sweeps
     const g = 78 + Math.random() * 36;
-    octx.fillStyle = `rgba(${g + 18},${g + 6},${g - 32},${0.22 + Math.random() * 0.2})`;
+    octx.fillStyle = `rgba(${g + 18},${g + 6},${g - 32},${0.13 + Math.random() * 0.12})`;
     octx.beginPath();
-    octx.ellipse(Math.random() * 1024, Math.random() * 1024, 40 + Math.random() * 120, 30 + Math.random() * 90, Math.random() * 3, 0, Math.PI * 2);
+    octx.ellipse(Math.random() * 1024, Math.random() * 1024, 20 + Math.random() * 70, 14 + Math.random() * 50, Math.random() * 3, 0, Math.PI * 2);
     octx.fill();
   }
   for (let i = 0; i < 3000; i++) {
@@ -337,21 +340,25 @@ const m4 = new THREE.Matrix4();
   scene.add(outer);
 
   const N = 520;
-  const scrubGeo = new THREE.IcosahedronGeometry(1, 0);
-  // s45: 0.32y lens read as floating flat cards on the mountain slopes;
-  // rounder + sunk into the terrain so the base never detaches.
-  scrubGeo.scale(1, 0.55, 1);
+  // s46: the icosahedron read as faceted toy gems at range (fresh-eyes
+  // verdict). A low-seg sphere, non-indexed so computeVertexNormals gives
+  // per-face normals: a lumpy FACETED dome that reads as a foliage clump.
+  const scrubGeo = new THREE.SphereGeometry(1, 7, 5).toNonIndexed();
+  scrubGeo.scale(1, 0.6, 1);
+  scrubGeo.computeVertexNormals();
   const scrub = new THREE.InstancedMesh(scrubGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), N);
   const TAU = Math.PI * 2;
-  const tones = [0x666a4c, 0x6e7350, 0x7a7454, 0x666555, 0x7a6e56, 0x5c6248];
+  // s46: darker olive tones — the old sage/mint set caught the sun as pale
+  // gems on the tan plain.
+  const tones = [0x4c5238, 0x55573c, 0x5c5a40, 0x494838, 0x54523e, 0x42472f];
   const c = new THREE.Color();
   for (let k = 0; k < N; k++) {
     const r = WORLD.half - 10 + Math.pow(Math.random(), 0.6) * 210;
     const a = Math.random() * TAU;
-    const s = 0.7 + Math.random() * 3.0;
+    const s = 0.7 + Math.random() * 1.6;
     // s44: bushes sit ON the paddy plain past the city corner, not under it
     // (terrain rises ~1.1m there — the old flat y buried the outer half).
-    const by = heightAt(a, r) + s * 0.35;
+    const by = heightAt(a, r) + s * 0.42;
     m4.compose(
       new THREE.Vector3(Math.cos(a) * r, by, Math.sin(a) * r),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * TAU, 0)),
