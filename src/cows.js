@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { collideCircle } from './city.js';
+import { collideCircle, roads, ROAD_HALF } from './city.js';
 import { Assets } from './assets.js';
 
 export class Cow {
@@ -39,8 +39,9 @@ export class Cow {
     this.pos.x += Math.sin(this.heading) * this.speed * dt;
     this.pos.z += Math.cos(this.heading) * this.speed * dt;
 
-    // Stay in the world; bounce heading inward
-    const LIM = 140;
+    // Stay in the world; bounce heading inward. s44: ±140 -> the grown
+    // city bound (was stale after the 11x11 expansion).
+    const LIM = roads[roads.length - 1] + 8;
     if (Math.abs(this.pos.x) > LIM || Math.abs(this.pos.z) > LIM) {
       this.pos.x = THREE.MathUtils.clamp(this.pos.x, -LIM, LIM);
       this.pos.z = THREE.MathUtils.clamp(this.pos.z, -LIM, LIM);
@@ -64,9 +65,15 @@ export class Cows {
     this.cows = [];
     this.obstacles = obstacles;
     for (let i = 0; i < count; i++) {
-      // Spread cows around town, avoid the exact center plaza
-      const x = (Math.random() - 0.5) * 240;
-      const z = (Math.random() - 0.5) * 240;
+      // s44: cows now spawn ON road lines across the whole city (±215) —
+      // the old ±120 scatter put every cow inside the pre-expansion bounds,
+      // and the ±140 wander clamp (below) kept them there. A cow broadside
+      // across an outer road is exactly the mayhem the game is for.
+      const vertical = Math.random() < 0.5;
+      const line = roads[Math.floor(Math.random() * roads.length)] + (Math.random() - 0.5) * ROAD_HALF * 1.6;
+      const along = (Math.random() - 0.5) * 430;
+      const x = vertical ? line : along;
+      const z = vertical ? along : line;
       this.cows.push(new Cow(scene, x, z));
     }
   }

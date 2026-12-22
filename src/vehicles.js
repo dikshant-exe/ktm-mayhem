@@ -1575,11 +1575,27 @@ export class VehicleSystem {
         }
       }
     }
+    // s44: guaranteed kerb rows on two outer roads too (census + street
+    // shots: outer kerbs read bare while every centre kerb is lined) —
+    // parked bikes/cars are what make a street read lived-in.
+    const outerLines = [roads[1], roads[roads.length - 2]];
+    for (const [vi, line] of [[true, outerLines[0]], [false, outerLines[1]]]) {
+      for (const side of [-1, 1]) {
+        for (let a = -26; a <= 26; a += 10.5) {
+          if (Math.abs(a) < 5) continue;
+          if (Math.random() < 0.45) continue;
+          spawnOne(vi, line, a + (Math.random() - 0.5) * 3, side);
+        }
+      }
+    }
     for (let i = 0; i < n; i++) {
       const vertical = Math.random() < 0.5;
       const line = roads[1 + Math.floor(Math.random() * (roads.length - 2))];
-      // Cluster along the road, denser in the centre (Thamel)
-      let along = Math.random() < 0.55
+      // Cluster along the road, denser in the centre (Thamel). s44: the
+      // centre bias dropped 0.55 -> 0.35 — the census found edge streets
+      // with no parked cars at all in view (their kerbs are exactly the
+      // "empty wide roads" the rebuild is fighting).
+      let along = Math.random() < 0.35
         ? centre + 23 + (Math.random() - 0.5) * 90
         : roads[0] + Math.random() * span;
       // Keep junction corners clear — a car nose-over-the-crosswalk at an

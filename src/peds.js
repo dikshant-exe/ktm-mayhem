@@ -15,7 +15,7 @@ class Ped {
   // `core` peds haunt the central Thamel streets; others roam anywhere.
   // `plaza` peds wander the temple square instead of the sidewalks — the
   // hero space used to read dead because nobody ever set foot on it.
-  constructor(scene, obstacles, core = false, plaza = false, kora = false) {
+  constructor(scene, obstacles, core = false, plaza = false, kora = false, tile = null) {
     const { scene: model, rig } = Assets.cloneChar();
     this.model = model;
     this.rig = rig;
@@ -25,6 +25,7 @@ class Ped {
     this.core = core;
     this.plaza = plaza;
     this.kora = kora;
+    this.tile = tile; // s44 edge-tile home stretch (non-core, non-plaza)
     // Pilgrims hold their own circuit radius between the plinth (~8m) and
     // the square's mid apron; each walks the whole day at their own pace.
     this.koraR = 10.5 + Math.random() * 3.2;
@@ -59,22 +60,57 @@ class Ped {
       const r = Math.random() * PLAZA_R * 0.8;
       this.pos = new THREE.Vector3(PLAZA + Math.cos(a) * r, 0, PLAZA + Math.sin(a) * r);
       this.heading = Math.random() * Math.PI * 2;
+      // s44: this branch used to leave vertical/dir/minA/maxA unset — the
+      // update loop then integrated sp * undefined = NaN and every plaza
+      // walker silently NaN'd out of the world until the next reposition.
+      this.vertical = Math.random() < 0.5;
+      this.dir = Math.random() < 0.5 ? 1 : -1;
+      this.minA = PLAZA - PLAZA_R;
+      this.maxA = PLAZA + PLAZA_R;
       return;
     }
     this.vertical = Math.random() < 0.5;
     // Central roads bordering the Thamel blocks
     const central = [roads[GRID_N - 1], roads[GRID_N], roads[GRID_N + 1]];
-    const line = this.core && Math.random() < 0.8
-      ? central[Math.floor(Math.random() * central.length)]
-      : roads[Math.floor(Math.random() * roads.length)];
+    // s44 HOME STRETCH: every road ped claims a stretch of sidewalk and
+    // walks back and forth inside it (re-anchoring occasionally). Uniform
+    // spread reads empty no matter the count — a 120m street view catches
+    // ~1 ped at 1/84m; clustered home spans put whole GROUPS into view, and
+    // gaps between them read as quiet blocks, which is how real streets
+    // distribute anyway. Core peds anchor across the Thamel stretch; edge
+    // peds anchor inside their assigned tile so every outer street has
+    // people.
+    const A0 = roads[0], A1 = roads[roads.length - 1];
+    if (!this.anchor || (this.core ? Math.random() < 0.3 : Math.random() < 0.2)) {
+      if (this.tile) {
+        // Wide home spans (~110-170m, overlapping the neighbouring tile) —
+        // the v1 probe showed tight ±20-36m clusters read as one dot in a
+        // view between tiles; continuous coverage is what a street needs.
+        // Orientation comes from the tile: a tile IS a road segment.
+        this.anchor = {
+          line: this.tile.line,
+          vertical: this.tile.vertical,
+          along: this.tile.along + (Math.random() - 0.5) * 50,
+          span: 55 + Math.random() * 30,
+        };
+      } else {
+        this.anchor = {
+          line: central[Math.floor(Math.random() * central.length)],
+          vertical: Math.random() < 0.5,
+          along: this.core ? -85 + Math.random() * 170 : A0 + Math.random() * (A1 - A0),
+          span: this.core ? 40 + Math.random() * 45 : 30 + Math.random() * 30,
+        };
+      }
+    }
+    const minA = Math.max(A0, this.anchor.along - this.anchor.span);
+    const maxA = Math.min(A1, this.anchor.along + this.anchor.span);
+    this.minA = minA;
+    this.maxA = maxA;
+    const line = this.anchor.line;
+    this.vertical = this.anchor.vertical;
     const side = Math.random() < 0.5 ? -1 : 1;
     const off = line + side * SIDEWALK;
     this.dir = Math.random() < 0.5 ? 1 : -1;
-    // Core peds haunt the central ~170m (the Thamel stretch) so the streets
-    // people actually see read inhabited; spread over the whole 368m grid
-    // they averaged one pedestrian per ~60m of sidewalk — dead.
-    const minA = this.core ? -85 : roads[0];
-    const maxA = this.core ? 85 : roads[roads.length - 1];
     const along = minA + Math.random() * (maxA - minA);
     if (this.vertical) {
       this.pos = new THREE.Vector3(off, 0, randomPos ? along : (this.dir > 0 ? minA : maxA));
@@ -157,11 +193,13 @@ class Ped {
       else { vx = sp * this.dir; vz = 0; }
       this.model.rotation.y = this.vertical ? (this.dir > 0 ? 0 : Math.PI) : (this.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
       this.rig.play('Walk', { speed: THREE.MathUtils.clamp(sp / 1.4, 0.8, 1.5) });
-      // Reached the edge of town? turn around
-      // turn around at the ped's own stretch (core peds stay central)
+      // Turn around at the ends of the ped's own stretch. s44: this was a
+      // hard ±85 for EVERYONE while the city had grown to ±230 — the outer
+      // 160m of the map was systematically drained of foot life (the
+      // census at (0,-120) held 2-3 peds no matter how many spawned).
       const a = this.vertical ? this.pos.z : this.pos.x;
-      if (a > 85) this.dir = -1;
-      else if (a < -85) this.dir = 1;
+      if (a > this.maxA) this.dir = -1;
+      else if (a < this.minA) this.dir = 1;
       // Randomly switch routes at intersections; occasionally just stop and
       // window-shop for a few seconds
       if (Math.random() < dt * 0.06) this._newRoute(true);
@@ -171,8 +209,9 @@ class Ped {
     this.pos.x += vx * dt;
     this.pos.z += vz * dt;
     collideCircle(this.pos, 0.45, this.obstacles);
-    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -145, 145);
-    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -145, 145);
+    const lim = roads[roads.length - 1] - 6;
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -lim, lim);
+    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -lim, lim);
 
     this.rig.update(dt);
     this.model.position.copy(this.pos);
@@ -220,8 +259,11 @@ class Dog {
     }
     this.pos.x += Math.sin(this.heading) * this.speed * dt;
     this.pos.z += Math.cos(this.heading) * this.speed * dt;
-    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -140, 140);
-    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -140, 140);
+    // s44: ±140 clamp was stale after the 11x11 growth — dogs never reached
+    // the outer ring.
+    const dl = roads[roads.length - 1] - 6;
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -dl, dl);
+    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -dl, dl);
 
     this.rig.update(dt);
     this.model.position.copy(this.pos);
@@ -234,16 +276,45 @@ export class Peds {
     this.peds = [];
     this.dogs = [];
     this.obstacles = obstacles;
-    // ~a fifth of the crowd strolls the temple square instead of sidewalks;
+    // ~12% of the crowd strolls the temple square instead of sidewalks;
     // most of those are KORA PILGRIMS — an orderly clockwise circuit around
     // the stupa (fb1 evidence: the hero square read as an empty brick apron
     // with people drifting aimlessly; a real kora is a flowing circle).
-    const plazaCount = Math.max(4, Math.round(count * 0.18));
+    const plazaCount = Math.max(4, Math.round(count * 0.12));
     const koraCount = Math.max(3, Math.round(plazaCount * 0.6));
+    // s44 EDGE TILES: the outer districts read DEAD in every street shot —
+    // census 1-9 peds per 60m circle vs 37-64 central, no parked cars, dogs
+    // and cows clamped out by stale ±140 bounds. Uniform spread can't fix a
+    // 120m street view catching ~1 ped, so the edge crowd is TILED: every
+    // outer road splits into 3 ~160m tiles, each tile owns a small crowd
+    // walking a ±(20-36m) home span. A view down any outer street now
+    // catches a group, and the gaps read as quiet blocks — real street
+    // rhythm. Only peds within 100m of the camera skin/render, so the cost
+    // of the larger crowd is memory, not frames.
+    const tiles = [];
+    const A0 = roads[0], A1 = roads[roads.length - 1];
+    for (let ri = 0; ri < roads.length; ri++) {
+      if (ri < GRID_N - 1 || ri > GRID_N + 1) {
+        for (let k = 0; k < 2; k++) {
+          // orientation FIXED per tile: a tile is a segment of ONE road
+          // (vertical x=line or horizontal z=line). v1 let each ped choose
+          // an orientation, so half of every tile's crowd walked off across
+          // town perpendicular to the road the tile lives on — the corridor
+          // census halved.
+          const c = A0 + (A1 - A0) * ((k + 0.5) / 2);
+          tiles.push({ line: roads[ri], along: c, vertical: true });
+          tiles.push({ line: roads[ri], along: c, vertical: false });
+        }
+      }
+    }
+    const coreCount = Math.max(4, Math.round((count - plazaCount) * 0.42));
+    let ti = 0;
     for (let i = 0; i < count; i++) {
       const plaza = i < plazaCount;
       const kora = plaza && i < koraCount;
-      this.peds.push(new Ped(scene, obstacles, i % 3 !== 2, plaza, kora));
+      const core = i >= plazaCount && i < plazaCount + coreCount;
+      const tile = (!plaza && !core) ? tiles[ti++ % tiles.length] : null;
+      this.peds.push(new Ped(scene, obstacles, core, plaza, kora, tile));
     }
     for (let i = 0; i < dogs; i++) this.dogs.push(new Dog(scene));
     this.onPedBump = null; // () => void

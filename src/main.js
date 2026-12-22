@@ -379,10 +379,10 @@ const stunts = new Stunts(scene);
 // Phones: less traffic to simulate + draw. s44: the phone screen + fog rarely
 // frame the new outer ring, so coarse counts stay at the 9x9 tuning — only
 // desktop pays for the density the bigger grid needs.
-const vehicles = new VehicleSystem(scene, { count: isCoarse ? 18 : 38, parked: isCoarse ? 16 : 36, lights: trafficLights, smoke, ramps: stunts.obstacles });
+const vehicles = new VehicleSystem(scene, { count: isCoarse ? 18 : 38, parked: isCoarse ? 20 : 44, lights: trafficLights, smoke, ramps: stunts.obstacles });
 const explosions = new ExplosionPool(scene);
-const cows = new Cows(scene, city.obstacles, 11);
-const peds = new Peds(scene, city.obstacles, isCoarse ? 28 : 92, isCoarse ? 6 : 12);
+const cows = new Cows(scene, city.obstacles, isCoarse ? 8 : 16);
+const peds = new Peds(scene, city.obstacles, isCoarse ? 50 : 340, isCoarse ? 8 : 16);
 const races = new Races(scene, vehicles, city.obstacles);
 
 stunts.onStunt = (airTime, dist, score) => {
