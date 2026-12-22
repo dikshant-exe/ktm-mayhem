@@ -504,12 +504,17 @@ function makeAsphaltSurfaceMap() {
   // geometry as the color map: lanes at ±2.2m of a 10m road => ±0.44 U.
   // s23: floored at ~0.42 roughness — the old 0.20-0.27 polish read as a
   // wet mirror streak down the lane under the sun.
+  // s47: floored again at ~0.59 — at LOW sun (time 0.72 golden shots) the
+  // 0.42-0.5 cells went Fresnel-glancing and every polished patch turned
+  // into a foil-confetti glint across the whole road (s47 golden_market /
+  // golden_east_west). 0.59 keeps the track contrast readable at noon
+  // (0.59 vs 0.72 base) while the sunset sparkle dies.
   for (const u of [-0.44, 0.44]) {
     const x = 128 + u * 110;
     const g = ctx.createRadialGradient(x, 128, 4, x, 128, 44);
-    g.addColorStop(0, 'rgba(108,108,108,0.55)');
-    g.addColorStop(0.7, 'rgba(120,120,120,0.3)');
-    g.addColorStop(1, 'rgba(120,120,120,0)');
+    g.addColorStop(0, 'rgba(150,150,150,0.5)');
+    g.addColorStop(0.7, 'rgba(165,165,165,0.28)');
+    g.addColorStop(1, 'rgba(165,165,165,0)');
     ctx.fillStyle = g;
     ctx.save();
     ctx.translate(x, 128);
@@ -3850,10 +3855,14 @@ export function buildCity(scene) {
 
   // --- Real trees (Quaternius Nature kit) on the open blocks ---
   // Instanced per (geometry, material) so ~80 trees cost a handful of draws.
+  // s47 BUG FIX: this block shadowed isCenter/landmarkBlocks/thamelBlocks
+  // with STALE 9x9-era hardcoded keys ('2,2'/'5,5' landmarks, '3,4'...
+  // thamel) that the s44 11x11 remap did not touch — trees were skipped on
+  // two generic blocks, planted INSIDE the real Thamel buildings (buried),
+  // and scattered across the two temple landmark squares (the giant tree
+  // growing through the west pagoda courtyard in s47 evidence). Now uses
+  // the CI-relative sets computed at the top of buildCity.
   {
-    const isCenter = (i) => i === Math.floor(roads.length / 2);
-    const landmarkBlocks = new Set(['2,2', '5,5']);
-    const thamelBlocks = new Set(['3,4', '4,3', '5,4', '4,5']);
     const placements = [];
     for (let i = 0; i < roads.length - 1; i++) {
       for (let j = 0; j < roads.length - 1; j++) {

@@ -387,6 +387,86 @@ const m4 = new THREE.Matrix4();
   // the real instance bounds once.
   scrub.computeBoundingSphere();
   scene.add(scrub);
+
+  // s47 OUTSKIRT FARMS: the plain between the city edge and the rim was bare
+  // scrub-and-nothing from the new edge streets (s47 edge_north_out) and one
+  // empty tan disc from the air (s45 carried). Real valley outskirts are
+  // scattered farmsteads — hut clusters with tin roofs. Two InstancedMesh
+  // (walls vertex-tinted, tin pyramid roofs), clustered, sitting on the
+  // paddy terrain via heightAt. Gameplay never reaches r > 244 — this is
+  // backdrop only, no obstacles.
+  {
+    const HF = 15;                       // farmstead clusters
+    const TAU2 = Math.PI * 2;
+    const wallTones = [0xd8d2c4, 0xc9b89a, 0x9a7a62, 0xb0a89a, 0xcfc4a8, 0xbfae8e];
+    const roofTones = [0x8a5a44, 0x994c3a, 0x6a7480, 0x8d959b, 0x6a7a5a, 0x74584a];
+    const spots = [];
+    for (let i = 0; i < HF; i++) {
+      const a = (i / HF) * TAU2 + (Math.random() - 0.5) * 0.28;
+      const r = WORLD.half + 14 + Math.random() * 165;   // 258..423
+      spots.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, a, r });
+    }
+    const huts = [];
+    for (const s of spots) {
+      const n = 1 + Math.floor(Math.random() * 3);
+      for (let k = 0; k < n; k++) {
+        huts.push({
+          x: s.x + (Math.random() - 0.5) * 26,
+          z: s.z + (Math.random() - 0.5) * 26,
+          ry: Math.random() * TAU2,
+          w: 3.2 + Math.random() * 2.6,
+          d: 3.0 + Math.random() * 2.2,
+          h: 2.3 + Math.random() * 1.0,
+        });
+      }
+    }
+    const wallGeo = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+    const walls = new THREE.InstancedMesh(wallGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), huts.length);
+    const roofGeo = new THREE.ConeGeometry(0.78, 1, 4, 1).toNonIndexed();
+    const roofs = new THREE.InstancedMesh(roofGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), huts.length);
+    const wc = new THREE.Color(), rc = new THREE.Color();
+    const q = new THREE.Quaternion(), eu = new THREE.Euler(), v3 = new THREE.Vector3(), sc = new THREE.Vector3();
+    huts.forEach((h, k) => {
+      const y = heightAt(Math.atan2(h.x, h.z), Math.hypot(h.x, h.z));
+      q.setFromEuler(eu.set(0, h.ry, 0));
+      v3.set(h.x, y + h.h / 2, h.z);
+      sc.set(h.w, h.h, h.d);
+      m4.compose(v3, q, sc);
+      walls.setMatrixAt(k, m4);
+      wc.setHex(wallTones[Math.floor(Math.random() * wallTones.length)]);
+      wc.offsetHSL(0, 0, (Math.random() - 0.5) * 0.06);
+      walls.setColorAt(k, wc);
+      // roof: rotated 45 deg in yaw so the square cone's edges align to walls
+      const rh = 1.1 + Math.random() * 0.8;
+      q.setFromEuler(eu.set(0, h.ry + Math.PI / 4, 0));
+      v3.set(h.x, y + h.h + rh / 2, h.z);
+      sc.set(h.w * 1.25, rh, h.d * 1.25);
+      m4.compose(v3, q, sc);
+      roofs.setMatrixAt(k, m4);
+      rc.setHex(roofTones[Math.floor(Math.random() * roofTones.length)]);
+      rc.offsetHSL(0, 0, (Math.random() - 0.5) * 0.07);
+      roofs.setColorAt(k, rc);
+    });
+    walls.receiveShadow = false; walls.castShadow = false;
+    roofs.receiveShadow = false; roofs.castShadow = false;
+    walls.computeBoundingSphere(); roofs.computeBoundingSphere();
+    scene.add(walls); scene.add(roofs);
+    // a few scrub clumps right around each farmstead (dooryard bushes)
+    for (let i = 0; i < HF * 5; i++) {
+      const s = spots[i % HF];
+      const a2 = Math.random() * TAU2, r2 = 4 + Math.random() * 16;
+      const bx = s.x + Math.sin(a2) * r2, bz = s.z + Math.cos(a2) * r2;
+      const by = heightAt(Math.atan2(bx, bz), Math.hypot(bx, bz));
+      const ss = 0.8 + Math.random() * 1.3;
+      m4.compose(
+        new THREE.Vector3(bx, by + ss * 0.42, bz),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * TAU2, 0)),
+        new THREE.Vector3(ss, ss * (0.4 + Math.random() * 0.5), ss)
+      );
+      scrub.setMatrixAt(N - 1 - i, m4);
+    }
+    scrub.instanceMatrix.needsUpdate = true;
+  }
 }
 const city = buildCity(scene);
 const trafficLights = new TrafficLights(scene);

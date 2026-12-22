@@ -405,6 +405,39 @@ void main() {
   // sides now carry grey rock streaks, breaking the green up.
   alb = mix(alb, rock, smoothstep(0.30, 0.62, steep) * (1.0 - smoothstep(105.0, 145.0, y)));
 
+  // s47: fragment distance is needed EARLY now — the paddy plain below fades
+  // its patch contrast with it, same as the snow dither does later.
+  // s46 v2: the 235 m subtraction anchors haze for STREET cameras. From a
+  // high camera it flatters every distance — the plain sat at ~55% haze
+  // while the fogged Lambert ground beyond was at 100%, a crisp disc edge
+  // (aerial verdict). uHazeBase now follows the game camera down to 0 as
+  // it climbs, so high views converge on full haze like everything else.
+  float dist = max(length(vWorld - cameraPosition) - uHazeBase, 0.0);
+  // v4: fade starts closer — the 280-750 band still left dither speckles
+  // on the far ring from a 430 m aerial (s46v2_aerial_high).
+  float far = smoothstep(160.0, 620.0, dist);
+
+  // s47 PADDY PLAIN: the valley floor (y under ~11 m) was one uniform olive
+  // sheet from the city edge to the rim (fresh-eyes verdicts s45/s46/s47:
+  // "empty tan disc" aerial, "smooth apron" closeup, bare tan void at the
+  // new city edge). The real valley floor is a MOSAIC of paddy fields —
+  // growing green, ripe gold, stubble tan — split by darker mud bunds.
+  // Hard-edged cell picks in world (arc, radial) metres so the pattern sits
+  // still; contrast melts with distance.
+  float plainK = smoothstep(11.0, 5.0, y);
+  if (plainK > 0.02) {
+    float rad = max(length(vWorld.xz), 1.0);
+    float arcM = az * rad;
+    vec2 fc = vec2(arcM, rad) / 27.0;
+    float f1 = hash1(dot(floor(fc), vec2(127.1, 311.7)));
+    float f2 = hash1(dot(floor(fc * 2.3 + 17.0), vec2(269.5, 183.3)));
+    vec3 palb = mix(vec3(0.400, 0.352, 0.238), vec3(0.300, 0.404, 0.198), step(0.48, f1));
+    palb = mix(palb, vec3(0.500, 0.440, 0.230), step(0.74, f2) * step(0.48, f1));
+    vec2 bf = abs(fract(fc) - 0.5);
+    palb *= 1.0 - smoothstep(0.40, 0.5, max(bf.x, bf.y)) * 0.20;
+    alb = mix(alb, palb, plainK * (1.0 - far * 0.55));
+  }
+
   // s22: all (t, y)-keyed terms get a face-wobble offset from the baked
   // normal. Noise keyed only on (azimuth, height) is CONSTANT down each
   // azimuthal column — that was the drapery: every ray down the face got
@@ -431,19 +464,6 @@ void main() {
   float strat = vnRingL(t2, y2 / 11.0, 170.0, 1.0, 71.1);
   float stratK = smoothstep(0.52, 0.80, strat) * smoothstep(0.28, 0.50, steep);
   alb = mix(alb, alb * vec3(0.55, 0.60, 0.66), stratK * 0.55);
-
-  // s46: fragment distance is needed EARLY now — the snow dither fades
-  // with it (the s46 aerial showed the 45-95 m dither cells resolving as
-  // white polka dots over the whole backdrop).
-  // s46 v2: the 235 m subtraction anchors haze for STREET cameras. From a
-  // high camera it flatters every distance — the plain sat at ~55% haze
-  // while the fogged Lambert ground beyond was at 100%, a crisp disc edge
-  // (aerial verdict). uHazeBase now follows the game camera down to 0 as
-  // it climbs, so high views converge on full haze like everything else.
-  float dist = max(length(vWorld - cameraPosition) - uHazeBase, 0.0);
-  // v4: fade starts closer — the 280-750 band still left dither speckles
-  // on the far ring from a 430 m aerial (s46v2_aerial_high).
-  float far = smoothstep(160.0, 620.0, dist);
 
   // Ragged snowline: absolute elevation + high-freq dither; steep faces shed.
   // s19 street A/B: 148 m put snow on HALF the giant bodies and the range
@@ -474,6 +494,10 @@ void main() {
   // only, faded with distance (haze-melted giants must stay smooth), calmed
   // on snowfields (snow is smooth; ribs there read as drips).
   float detGate = steep * (1.0 - far * 0.85) * (1.0 - snowK * 0.85);
+  // s47: gentle ground gets relief too — the valley floor and toe aprons
+  // were mathematically flat sheets (detGate was steep-only; the s46
+  // carried "smooth apron" verdict). Field terraces catch the sun.
+  detGate = max(detGate, plainK * 0.30 * (1.0 - far * 0.7));
   if (detGate > 0.02) {
     float rad = max(length(vWorld.xz), 320.0);
     float em = 0.9;                        // gradient sample step, metres
