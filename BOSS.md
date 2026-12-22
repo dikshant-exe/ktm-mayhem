@@ -2183,3 +2183,19 @@ signs, stall canopies), title/phone UI layout, zero page errors. What FAILED:
       haze layering. Known nit: the 60m fake-aerial rim still reads soft —
       not a player view; street eye-level is the judging altitude.
 - Gates: build passes; bughunt re-run; no errors in any sweep.
+
+## Session 45 (Dec 2026) — fresh 20-shot re-judge; mountains FAILED again —
+## rebuilt structurally (explicit peaks + ridges, not noise octaves)
+Fresh sweep (tools/s45_fresheyes.mjs): title, spawn, day streets, plaza,
+golden hour, night, mountain closeups, aerial, drive, phone. PASS: night
+street, temple plaza, street life, UI. FAIL:
+- THE MOUNTAINS STILL READ AS CLOTH. The s44 linear-lattice rebuild
+  exchanged smooth-serve for wrinkled bedsheet: the rim-crag octave shows
+  as vertical fabric folds (mountains_n foreground), giant silhouettes are
+  rounded lumps, snow is paint-smear patches keyed on elevation only, no
+  rock structure anywhere. Ten-plus noise-octave rebuilds have plateaued —
+  summed octaves cannot make angular peaks.
+- HARNESS aims inside buildings again (thamel_day, thamel_night,
+  golden_street came back as wall-closeup blur — the wall-to-wall trap).
+- Outer plain reads as an empty tan disc from the air (skyline_west).
+- [x] VERDICT recorded; Phase 3 mountains reopened.
