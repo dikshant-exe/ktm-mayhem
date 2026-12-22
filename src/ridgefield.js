@@ -10,8 +10,9 @@ import * as THREE from 'three';
 // 14-18 each proved another term couldn't fix it; the s17 terms viz was the
 // final admission.)
 //
-// Now: one annulus mesh, r 250 -> 470 (city gameplay clamps at |x|,|z| <= 198,
-// so the camera can never enter it), displaced on the CPU by a heightfield
+// Now: one annulus mesh, r 296 -> 1150 (city gameplay clamps at |x|,|z| <=
+// WORLD.half, 244 since the s44 11x11 expansion — the 52m buffer beyond the
+// clamp is kept, so the camera can still never enter it), displaced on the CPU by a heightfield
 // h(az, r) that is PERIODIC in azimuth (integer lattice frequencies, so the
 // ring closes) and free in radius, with ridge crestlines that MEANDER
 // radially via domain warp — contours become real curved ranges instead of
@@ -77,15 +78,18 @@ function envelope(r) {
   // wall filling half the sky behind 3-storey buildings. The valley read
   // is: low olive foothill rim (green, readable), then the WHITE GIANTS
   // carry all the altitude, out past 660 where haze can do its work.
-  const rise = smooth(370, 440, r);
+  const rise = smooth(400, 470, r); // s44: +30m with the grown city corner
   const rim = lerp(0.40, 0.55, smooth(390, 580, r));
   return rise * lerp(rim, 1.0, smooth(600, 780, r));
 }
 // Valley-floor plain: ~1 m terraced-field undulation over the whole flat
 // annulus. Lifts the field 1 m clear of the dirt ground plane (which runs
 // out to r=430) so the overlap can't z-fight, and reads as paddy bunds.
+// s44: start pushed past the 11x11 city corner (230*sqrt(2) = 325 m) — the
+// old 246 start buried the outer corner blocks' ground floors under ~2 m
+// of paddy terrain.
 function plainH(t, r) {
-  return (1.1 + (vn(t, r / 45, 90, 64, SEED + 55) - 0.5) * 1.7) * smooth(246, 262, r);
+  return (1.1 + (vn(t, r / 45, 90, 64, SEED + 55) - 0.5) * 1.7) * smooth(332, 348, r);
 }
 
 // The heightfield. az in radians (period TAU), r in metres. Returns metres.
@@ -337,7 +341,7 @@ void main() {
 export function buildRidgeField(scene) {
   const AZ = 1280;          // azimuth steps (closed ring)
   const RR = 144;           // radial steps (~6.25 m — resolves the rim front + det grain)
-  const R0 = 250, R1 = 1150;
+  const R0 = 336, R1 = 1150; // s44: inner edge past the 325m city corner (was 250 @ 9x9)
   const dr = (R1 - R0) / RR;
 
   // Height grid, azimuth-wrapping

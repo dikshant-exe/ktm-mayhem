@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { roads, ROAD_HALF } from './city.js';
+import { roads, ROAD_HALF, GRID_N } from './city.js';
 import { makeSignTexture, roofMatFor } from './city.js';
 import { Assets } from './assets.js';
 
@@ -260,9 +260,10 @@ export class Shops {
     this._bulbs = [];
 
     const spots = [
-      clearShopSpot(obstacles, roads[2], -SPACING_HALF() + 10),
-      clearShopSpot(obstacles, roads[3] - 8, SPACING_HALF() * 2 + 6),
-      clearShopSpot(obstacles, roads[4], -SPACING_HALF() * 2 - 6),
+      // Centre-relative road indices (s44 grid growth keeps world positions)
+      clearShopSpot(obstacles, roads[GRID_N - 2], -SPACING_HALF() + 10),
+      clearShopSpot(obstacles, roads[GRID_N - 1] - 8, SPACING_HALF() * 2 + 6),
+      clearShopSpot(obstacles, roads[GRID_N], -SPACING_HALF() * 2 - 6),
     ];
 
     SHOP_DEFS.forEach((def, i) => {

@@ -19,6 +19,7 @@ import { TempoSwarm } from './swarm.js';
 import { TrafficLights } from './lights.js';
 import { PoliceSystem } from './police.js';
 import { Sky } from './sky.js';
+import { heightAt } from './ridgefield.js';
 import { Peds } from './peds.js';
 import { ExplosionPool } from './explosions.js';
 import { Story } from './story.js';
@@ -245,7 +246,9 @@ macroTex.repeat.set(2, 2);
   // Outer ring beyond the city: keeps the valley-floor variation that the
   // old full-world plane provided out to the mountains. Starts past the
   // muted-annulus fade zone so dark macro blobs don't stamp a band there.
-  const ring = new THREE.RingGeometry(226, worldW * 0.72, 48, 1);
+  // (s44: inner edge rides WORLD.half so grid growth keeps the apron outside
+  // the city instead of stamped under the new outer blocks.)
+  const ring = new THREE.RingGeometry(WORLD.half + 28, worldW * 0.72, 48, 1);
   {
     const uv = ring.attributes.uv;
     const pos = ring.attributes.position;
@@ -268,7 +271,7 @@ const m4 = new THREE.Matrix4();
 // reading as one saturated orange plain against the mountains; the annulus
 // (same detail texture, gray-green valley tone, sits 1cm above the base
 // ground so it wins only out here) mutes it without touching in-city dirt.
-// Never reached by gameplay (bounds clamp at 198).
+// Never reached by gameplay (bounds clamp at WORLD.half — 244 since s44).
 {
   // Dedicated outer-valley texture: muted tan-olive base with BIG soft
   // blotches (the macro-overlay character that used to mute the plain — the
@@ -308,22 +311,24 @@ const m4 = new THREE.Matrix4();
   outerTex.repeat.set(3, 3);
   // Soft inner edge: the annulus tone boundary used to cut across the view
   // from the city-edge roads as a hard brown band (s14 A/B). Ramp alpha in
-  // over its first ~35m via a radial alphaMap on the planar ring UVs.
+  // over its first ~38m via a radial alphaMap on the planar ring UVs.
+  // (s44: anchored to WORLD.half — the fixed 186 start would sit under the
+  // 11x11 city's new outer blocks.)
   const fade = document.createElement('canvas');
   fade.width = fade.height = 256;
   {
     const fx = fade.getContext('2d');
     const g = fx.createRadialGradient(128, 128, 0, 128, 128, 128);
-    // RingGeometry planar UVs: uv dist from centre = r/(2*outer) = r/1000
-    g.addColorStop(186 / 500, 'rgba(0,0,0,1)');   // transparent (black alpha)
-    g.addColorStop(224 / 500, 'rgba(255,255,255,1)'); // opaque
+    const r0 = WORLD.half - 12, r1 = r0 + 38; // RingGeometry planar UVs: uv dist = r/1000
+    g.addColorStop(r0 / 500, 'rgba(0,0,0,1)');   // transparent (black alpha)
+    g.addColorStop(r1 / 500, 'rgba(255,255,255,1)'); // opaque
     g.addColorStop(1, 'rgba(255,255,255,1)');
     fx.fillStyle = g;
     fx.fillRect(0, 0, 256, 256);
   }
   const fadeTex = new THREE.CanvasTexture(fade);
   const outer = new THREE.Mesh(
-    new THREE.RingGeometry(186, 500, 64, 1),
+    new THREE.RingGeometry(WORLD.half - 12, 500, 64, 1),
     new THREE.MeshLambertMaterial({ color: 0xffffff, map: outerTex, alphaMap: fadeTex, transparent: true, roughness: 1, depthWrite: false })
   );
   outer.rotation.x = -Math.PI / 2;
@@ -339,11 +344,14 @@ const m4 = new THREE.Matrix4();
   const tones = [0x666a4c, 0x6e7350, 0x7a7454, 0x666555, 0x7a6e56, 0x5c6248];
   const c = new THREE.Color();
   for (let k = 0; k < N; k++) {
-    const r = 188 + Math.pow(Math.random(), 0.6) * 210;
+    const r = WORLD.half - 10 + Math.pow(Math.random(), 0.6) * 210;
     const a = Math.random() * TAU;
     const s = 0.7 + Math.random() * 3.0;
+    // s44: bushes sit ON the paddy plain past the city corner, not under it
+    // (terrain rises ~1.1m there — the old flat y buried the outer half).
+    const by = heightAt(a, r) + s * 0.1;
     m4.compose(
-      new THREE.Vector3(Math.cos(a) * r, s * 0.1, Math.sin(a) * r),
+      new THREE.Vector3(Math.cos(a) * r, by, Math.sin(a) * r),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * TAU, 0)),
       new THREE.Vector3(s, s * (0.4 + Math.random() * 0.5), s)
     );
@@ -353,6 +361,11 @@ const m4 = new THREE.Matrix4();
     scrub.setColorAt(k, c);
   }
   scrub.receiveShadow = false;
+  // s44: without instance-aware bounds the scrub mesh frustum-culled against
+  // the base geometry's ~1m sphere at the origin — looking outward from the
+  // city edge put the origin behind the camera and deleted every bush. Bake
+  // the real instance bounds once.
+  scrub.computeBoundingSphere();
   scene.add(scrub);
 }
 const city = buildCity(scene);
@@ -363,11 +376,13 @@ const smoke = new SmokePool(scene);
 // cruisers deflect). The player is never blocked by them — the climb
 // physics owns the deck.
 const stunts = new Stunts(scene);
-// Phones: less traffic to simulate + draw
-const vehicles = new VehicleSystem(scene, { count: isCoarse ? 18 : 30, parked: isCoarse ? 16 : 28, lights: trafficLights, smoke, ramps: stunts.obstacles });
+// Phones: less traffic to simulate + draw. s44: the phone screen + fog rarely
+// frame the new outer ring, so coarse counts stay at the 9x9 tuning — only
+// desktop pays for the density the bigger grid needs.
+const vehicles = new VehicleSystem(scene, { count: isCoarse ? 18 : 38, parked: isCoarse ? 16 : 36, lights: trafficLights, smoke, ramps: stunts.obstacles });
 const explosions = new ExplosionPool(scene);
-const cows = new Cows(scene, city.obstacles, 9);
-const peds = new Peds(scene, city.obstacles, isCoarse ? 28 : 72, isCoarse ? 6 : 10);
+const cows = new Cows(scene, city.obstacles, 11);
+const peds = new Peds(scene, city.obstacles, isCoarse ? 28 : 92, isCoarse ? 6 : 12);
 const races = new Races(scene, vehicles, city.obstacles);
 
 stunts.onStunt = (airTime, dist, score) => {
@@ -910,6 +925,28 @@ function adaptPerf(frameMs, dt) {
     frameAvg = 16;
   }
 }
+// s44: distance-cull the static chunk meshes. Frustum culling alone stopped
+// paying once the city grew past the fog band (the old 9x9 fit corner-to-
+// corner inside fog far 470 — the 11x11 diagonal is 650m, so a street view
+// kept half the city in frustum behind the haze). Chunks hide beyond
+// STATIC_FAR (fog factor ~0.7 there — the pop reads as haze shimmer) with a
+// 25m hysteresis band so pacing traffic can't flicker a chunk on/off.
+const STATIC_FAR = isCoarse ? 330 : 390;
+const STATIC_HYST = 25;
+const _csC = new THREE.Vector3();
+function cullStatic(camPos) {
+  const meshes = city.staticMeshes;
+  for (let i = 0; i < meshes.length; i++) {
+    const m = meshes[i];
+    const bs = m.geometry.boundingSphere;
+    if (!bs) { m.visible = true; continue; }
+    _csC.copy(bs.center).sub(camPos);
+    const d = _csC.length() - bs.radius;
+    if (m.visible) m.visible = d < STATIC_FAR;
+    else m.visible = d < STATIC_FAR - STATIC_HYST;
+  }
+}
+
 function tick() {
   const t0 = performance.now();
   let dt = 0;
@@ -919,6 +956,7 @@ function tick() {
   } catch (err) {
     if (loopErrLogged < 3) { console.error('tick error:', err); loopErrLogged++; }
   }
+  cullStatic(focus().pos);
   adaptPerf(performance.now() - t0, dt);
   post.composer.render();
   window.__frameN = (window.__frameN || 0) + 1; // probe hook: harness waits on real rendered frames

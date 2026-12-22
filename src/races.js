@@ -72,19 +72,21 @@ function raceBannerTexture() {
   return bannerTexCache;
 }
 
-// Circuit: a full lap of the 9x9 road grid (roads sit at multiples of 46).
-// Every leg runs axis-aligned ALONG a road — rivals steer straight at the
-// next checkpoint, so diagonal legs would cut through building blocks.
-// The old coordinates dated from the 7x7 grid: after the 9x9 expansion the
-// start ring sat inside a block on bare dirt and every checkpoint landed in
-// a courtyard between houses.
+// Circuit: a lap through the nw quarter of the road grid (roads sit at
+// multiples of 46). Every leg runs axis-aligned ALONG a road — rivals steer
+// straight at the next checkpoint, so diagonal legs would cut through
+// building blocks. The old coordinates dated from the 7x7 grid: after the
+// 9x9 expansion the start ring sat inside a block on bare dirt and every
+// checkpoint landed in a courtyard between houses. s44: the lap grew onto
+// the new outer ring (±138) so the race crosses the expanded districts.
+const OUTER = 138; // roads[GRID_N + 3]
 const CIRCUIT = [
-  new THREE.Vector3(0, 0, -92),    // north to the z=-92 road
-  new THREE.Vector3(92, 0, -92),   // east along z=-92
-  new THREE.Vector3(92, 0, 0),     // south down x=92
-  new THREE.Vector3(-46, 0, 0),    // west along z=0, south of the plaza
-  new THREE.Vector3(-46, 0, -92),  // north on x=-46
-  new THREE.Vector3(0, 0, -92),    // finish: lap closes at the first corner
+  new THREE.Vector3(0, 0, -OUTER),   // north to the z=-138 ring road
+  new THREE.Vector3(OUTER, 0, -OUTER), // east along the north ring
+  new THREE.Vector3(OUTER, 0, 0),    // south down x=138
+  new THREE.Vector3(-46, 0, 0),      // west along z=0, south of the plaza
+  new THREE.Vector3(-46, 0, -OUTER), // north on x=-46
+  new THREE.Vector3(0, 0, -OUTER),   // finish: lap closes at the first corner
 ];
 
 const START = new THREE.Vector3(0, 0, -30);

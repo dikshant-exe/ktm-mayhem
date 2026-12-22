@@ -5,13 +5,19 @@ import { Assets } from './assets.js';
 // City layout: square grid of roads. Roads every SPACING units, centered on 0.
 export const SPACING = 46;
 export const ROAD_HALF = 5;      // road width/2
-export const GRID_N = 4;         // road lines from -GRID_N..GRID_N
+export const GRID_N = 5;         // road lines from -GRID_N..GRID_N (s44: 9x9 -> 11x11)
 export const WORLD_HALF = GRID_N * SPACING + 14;
+// Index of the centre road line (= value 0) inside `roads`. s44 rule: any
+// formula that used GRID_N as a roads[] INDEX was already world-stable
+// (roads[GRID_N + k] === k * SPACING for any N) — CI exists for the handful
+// of places that need the centre index directly.
+export const CI = GRID_N;        // roads.length is always odd, so CI = GRID_N
 
 export const roads = [];
 // Blocks holding the west pagoda temple + east eyes stupa (s43: exported so
 // the minimap can mark them instead of rendering a featureless dot field).
-export const LANDMARK_BLOCKS = ['2,2', '5,5'];
+// Centre-relative so future grid growth keeps both at the same world spot.
+export const LANDMARK_BLOCKS = [`${CI - 2},${CI - 2}`, `${CI + 1},${CI + 1}`];
 for (let i = -GRID_N; i <= GRID_N; i++) roads.push(i * SPACING);
 
 // Facade variants (all canvas-painted, original art). One tile = 2 stories
@@ -1937,11 +1943,25 @@ function pushLineSegs(pts) {
     cityLineSegs.push(pts[i].x, pts[i].y, pts[i].z, pts[i + 1].x, pts[i + 1].y, pts[i + 1].z);
   }
 }
-function staticBucket(mat) {
-  let b = staticBuckets.get(mat.uuid);
+// s44 city expansion (9x9 -> 11x11): the old single merged mesh per material
+// could never be frustum-culled, so per-frame tris scaled linearly with city
+// area and the phone census would have grown ~50% with the new ring. Buckets
+// are now keyed per material PER CHUNK (a 2x2-block quadrant); each merged
+// chunk mesh gets its own bounds and Three frustum-culls the half of the city
+// behind the camera. Draw calls rise modestly (a few hundred small chunks vs
+// a few dozen city-wide meshes) — measured net win in the s44 perf census.
+const CHUNK = SPACING * 2;
+function chunkKey(x, z) {
+  const cx = Math.floor((x + WORLD_HALF) / CHUNK);
+  const cz = Math.floor((z + WORLD_HALF) / CHUNK);
+  return cx + ',' + cz;
+}
+function staticBucket(mat, x = 0, z = 0) {
+  const key = mat.uuid + '|' + chunkKey(x, z);
+  let b = staticBuckets.get(key);
   if (!b) {
     b = { geos: [], mat, castShadow: !noShadowMats.has(mat) };
-    staticBuckets.set(mat.uuid, b);
+    staticBuckets.set(key, b);
   }
   return b;
 }
@@ -1950,7 +1970,7 @@ function staticAdd(mat, geo, px, py, pz, ry = 0, rz = 0) {
   if (rz) geo.rotateZ(rz);
   if (ry) geo.rotateY(ry);
   geo.translate(px, py, pz);
-  staticBucket(mat).geos.push(geo);
+  staticBucket(mat, px, pz).geos.push(geo);
 }
 
 function mulberry32(a) {
@@ -2064,7 +2084,7 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
       thamelMatCache.set(key, mat);
       buildingMats.push(mat);
     }
-    return staticBucket(mat);
+    return staticBucket(mat, cx, cz);
   };
   const texBucket = ensureBucket('tex', () => {
     // All kit modules share one 256x256 colormap — steal it from any of them
@@ -2717,7 +2737,10 @@ export function buildCity(scene) {
   // Blocks reserved for landmarks (built below, no generic houses)
   const landmarkBlocks = new Set(LANDMARK_BLOCKS);
   // The four blocks around the central plaza are the dense Thamel district
-  const thamelBlocks = new Set(['3,4', '4,3', '5,4', '4,5']);
+  // (centre-relative block keys — s44 remap keeps their world positions)
+  const thamelBlocks = new Set([
+    `${CI - 1},${CI}`, `${CI},${CI - 1}`, `${CI + 1},${CI}`, `${CI},${CI + 1}`,
+  ]);
   // Yard slabs for the GENERIC blocks: they had none — every ordinary block
   // sat on the bare ground plane, reading as flat tan dirt fields around the
   // house rows (s21 down-ray: no slab hit anywhere in a generic block; the
@@ -2759,12 +2782,12 @@ export function buildCity(scene) {
           const geo = new THREE.BoxGeometry(w, h, d);
           if (ry) geo.rotateY(ry);
           geo.translate(x, y, z);
-          staticBucket(mat).geos.push(geo);
+          staticBucket(mat, x, z).geos.push(geo);
         };
         const addCyl = (mat, x, y, z, r, h, seg = 10) => {
           const geo = new THREE.CylinderGeometry(r, r, h, seg);
           geo.translate(x, y, z);
-          staticBucket(mat).geos.push(geo);
+          staticBucket(mat, x, z).geos.push(geo);
         };
         // yard slab first (see note above) — houses and courtyards sit on it
         addBox(slabMats[(i * 7 + j * 13) % 3], cx, 0.06, cz, inner, 0.12, inner);
@@ -3144,7 +3167,7 @@ export function buildCity(scene) {
     const rail = new THREE.TorusGeometry(WR, 0.055 * S, 6, 44);
     rail.rotateX(Math.PI / 2);
     rail.translate(cx, terraceTop + 0.92 * S, cz);
-    staticBucket(sillWood).geos.push(rail);
+    staticBucket(sillWood, cx, cz).geos.push(rail);
     for (let i = 0; i < nW; i++) {
       const a = ((i + 0.5) / nW) * Math.PI * 2;
       const px = cx + Math.cos(a) * WR, pz = cz + Math.sin(a) * WR;
@@ -3502,11 +3525,11 @@ export function buildCity(scene) {
       const g = new THREE.BoxGeometry(0.9, 1.1, 0.12);
       if (ry) g.rotateY(ry);
       g.translate(tx + wx, plinthTop + 2.7, tz + wz);
-      staticBucket(timberMat).geos.push(g);
+      staticBucket(timberMat, tx, tz).geos.push(g);
       const g2 = new THREE.BoxGeometry(0.68, 0.88, 0.07);
       if (ry) g2.rotateY(ry);
       g2.translate(tx + wx, plinthTop + 2.7, tz + wz + (wz > 2.5 ? 0.065 : wz < -2.5 ? -0.065 : 0));
-      staticBucket(templeWindowMat).geos.push(g2);
+      staticBucket(templeWindowMat, tx, tz).geos.push(g2);
     }
     // --- tiered roofs: sloped square frustums (real pitch + overhang) ---
     // s42 strut rebuild: the old struts were VERTICAL posts standing on the
@@ -3518,14 +3541,14 @@ export function buildCity(scene) {
       const geo = new THREE.CylinderGeometry(hwHi * 1.4142, hwLo * 1.4142, h, 4, 1);
       geo.rotateY(Math.PI / 4);
       geo.translate(tx, y0 + h / 2, tz);
-      staticBucket(roofMat).geos.push(geo);
+      staticBucket(roofMat, tx, tz).geos.push(geo);
       // eave fascia ring: thin dark band hugging the roof edge
       const nF = 4;
       for (let f = 0; f < nF; f++) {
         const g = new THREE.BoxGeometry(hwLo * 2 + 0.3, 0.28, 0.3);
         g.rotateY((f % 2) * Math.PI / 2);
         g.translate(tx, y0 + 0.06, tz);
-        staticBucket(timberMat).geos.push(g);
+        staticBucket(timberMat, tx, tz).geos.push(g);
       }
       // diagonal strut band under each eave — a RADIAL FAN, the way real
       // tunala are built. v1 ran each brace in a constant-depth plane; near
@@ -3553,7 +3576,7 @@ export function buildCity(scene) {
           const g = new THREE.BoxGeometry(len, 0.13, 0.17);
           g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(_x, _dir));
           g.translate(tx + (ex + wx) / 2, (yTop + yBot) / 2, tz + (ez + wz) / 2);
-          staticBucket(strutMat).geos.push(g);
+          staticBucket(strutMat, tx, tz).geos.push(g);
         }
       }
     };
@@ -3586,7 +3609,7 @@ export function buildCity(scene) {
       staticAdd(stoneMat, new THREE.BoxGeometry(1.1, 0.5, 1.1), gx, 0.25, gz);
       const torso = new THREE.CylinderGeometry(0.34, 0.5, 0.85, 5);
       torso.translate(gx, 0.92, gz);
-      staticBucket(stoneMat).geos.push(torso);
+      staticBucket(stoneMat, gx, gz).geos.push(torso);
       staticAdd(stoneMat, new THREE.SphereGeometry(0.26, 8, 7), gx, 1.45, gz);
       staticAdd(stoneMat, new THREE.BoxGeometry(0.3, 0.16, 0.2), gx, 1.38, gz + 0.2);
     }
@@ -3884,12 +3907,47 @@ export function buildCity(scene) {
     }
   }
 
-  // --- City-wide static merge: one mesh per material for the whole city ---
+  // --- City-wide static merge: per material, per chunk for the big ones ---
   // Every block / landmark / sign / flag baked geometry above into
-  // staticBuckets; merging once here keeps the static city in a few dozen
-  // draw calls (was ~2000 individual meshes).
+  // staticBuckets (keyed mat|chunk since s44). s44 HYBRID: chunk keys on
+  // EVERY material multiplied out to ~2000 meshes (57 mats x 36 chunks) and
+  // the phone census more than doubled — draw calls triple-counted across
+  // main+shadow passes. Now only materials carrying big geometry split per
+  // chunk (they win frustum-culling back); rare materials re-join into one
+  // whole-city mesh each.
+  const matGeoTotal = new Map(); // mat.uuid -> total geo count city-wide
+  for (const [, b] of staticBuckets) {
+    matGeoTotal.set(b.mat.uuid, (matGeoTotal.get(b.mat.uuid) || 0) + b.geos.length);
+  }
+  const SPLIT_MIN_GEOS = 150;
+  const smallBuckets = new Map(); // mat.uuid -> combined bucket for rare mats
+  const staticMeshes = []; // per-chunk / per-mat meshes — distance-culled by main.js
   let mergeOk = 0, mergeFail = 0;
   for (const [, b] of staticBuckets) {
+    if (!b.geos.length) continue;
+    if ((matGeoTotal.get(b.mat.uuid) || 0) < SPLIT_MIN_GEOS) {
+      let sb = smallBuckets.get(b.mat.uuid);
+      if (!sb) { sb = { geos: [], mat: b.mat, castShadow: b.castShadow }; smallBuckets.set(b.mat.uuid, sb); }
+      sb.geos.push(...b.geos);
+      continue;
+    }
+    let mergedGeo = null;
+    try {
+      mergedGeo = BufferGeometryUtils.mergeGeometries(
+        b.geos.map((g) => (g.index ? g.toNonIndexed() : g)), false);
+    } catch (err) {
+      if (typeof window !== 'undefined') window.__mergeErr = String(err.message).slice(0, 200);
+    }
+    if (!mergedGeo) { mergeFail++; continue; }
+    mergeOk++;
+    const mesh = new THREE.Mesh(mergedGeo, b.mat);
+    mesh.castShadow = b.castShadow;
+    mesh.receiveShadow = true;
+    mesh.userData.cityStatic = true;
+    staticMeshes.push(mesh);
+    cityGroup.add(mesh);
+  }
+  for (const [, b] of smallBuckets) {
     if (!b.geos.length) continue;
     let mergedGeo = null;
     try {
@@ -3903,6 +3961,8 @@ export function buildCity(scene) {
     const mesh = new THREE.Mesh(mergedGeo, b.mat);
     mesh.castShadow = b.castShadow;
     mesh.receiveShadow = true;
+    mesh.userData.cityStatic = true;
+    staticMeshes.push(mesh);
     cityGroup.add(mesh);
   }
   // All decorative catenary lines (flag spans, garlands) as one draw.
@@ -3912,11 +3972,11 @@ export function buildCity(scene) {
     cityGroup.add(new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0x2a2a30 })));
   }
   if (typeof window !== 'undefined') {
-    window.__mergeStats = { ok: mergeOk, fail: mergeFail, misses: window.__kitMiss || {} };
+    window.__mergeStats = { ok: mergeOk, fail: mergeFail, smallMats: smallBuckets.size, misses: window.__kitMiss || {} };
   }
 
   buildObstacleGrid(obstacles);
-  return { obstacles, buildingMats, neonMats, neonTrimMats, signMatsList, flagMats, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza), plazaLight, landmarkLights, templeGlowMats };
+  return { obstacles, buildingMats, neonMats, neonTrimMats, signMatsList, flagMats, roadMat, roadMats: [roadMat, roadMatH], lampPoolMat, plazaCenter: new THREE.Vector3(plaza, 0, plaza), plazaLight, landmarkLights, templeGlowMats, staticMeshes };
 }
 
 // --- Obstacle spatial hash ---
