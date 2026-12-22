@@ -95,14 +95,14 @@ const SEED = 7137;
 // giants taking over past 660. Full amplitude x 420 gives giant p95 ~190 m
 // at 700-950 m from the street = 10-17 deg.
 function envelope(r) {
-  // s22 street sweep: the s21 rim (0.80 factor) let rim-band peaks reach
-  // 250-350 m at r 370-580 — from the plaza those loomed as a dark slate
-  // wall filling half the sky behind 3-storey buildings. The valley read
-  // is: low olive foothill rim (green, readable), then the WHITE GIANTS
-  // carry all the altitude, out past 660 where haze can do its work.
+  // s45 v5: the giant band sits at 540-880 with a SLOW amplitude ramp —
+  // v4's inner-band giants (470+, env 0.45 by 520) put a 300m cone 250m
+  // from the ring road on the worst heading: a cropped dark wall over the
+  // street. Now inner-band peaks scale like big foothills; full-amplitude
+  // giants are 600+ m out where 25 deg of elevation reads as distant.
   const rise = smooth(400, 470, r); // s44: +30m with the grown city corner
-  const rim = lerp(0.40, 0.55, smooth(390, 580, r));
-  return rise * lerp(rim, 1.0, smooth(600, 780, r));
+  const rim = lerp(0.35, 0.42, smooth(390, 560, r));
+  return rise * lerp(rim, 1.0, smooth(580, 780, r));
 }
 // Valley-floor plain: ~1 m terraced-field undulation over the whole flat
 // annulus. Lifts the field 1 m clear of the dirt ground plane (which runs
@@ -114,98 +114,149 @@ function plainH(t, r) {
   return (1.1 + (vn(t, r / 45, 90, 64, SEED + 55) - 0.5) * 1.7) * smooth(332, 348, r);
 }
 
+// ---------- s45 EXPLICIT PEAK FIELD ----------
+// s45 verdict: summed noise octaves — smoothstep OR linear-lattice — cannot
+// make an angular mountain range. Ten rebuilds plateaued at cloth: rounded
+// silhouettes, fabric-fold stripes, snow keyed on nothing but elevation.
+// So the range is now EXPLICIT GEOMETRY: deterministic peak nodes (cones
+// with straight flanks, grouped into lobed massifs) blended by a power-mean
+// smooth-max that bridges adjacent peaks into connected arêtes and drops
+// the gaps between massifs to highland. Noise octaves survive only as
+// surface grain — relief under the sun, never form.
+const PEAKS = [];
+{
+  // Giants: 30 azimuth slots; a per-sector massif weight makes some slots
+  // tall compound massifs and others low ground — passes and gaps between
+  // range blocks. Heights are pre-envelope; envelope scales them down in
+  // the rim band the same way it scaled the old noise field.
+  const GS = 30;
+  for (let i = 0; i < GS; i++) {
+    const h1 = ih(i, 1, SEED + 901), h2 = ih(i, 2, SEED + 902),
+          h3 = ih(i, 3, SEED + 903), h4 = ih(i, 4, SEED + 904),
+          h5 = ih(i, 5, SEED + 905), h6 = ih(i, 6, SEED + 906);
+    const az = ((i + 0.5 + (h1 - 0.5) * 0.7) / GS) * TAU;
+    const sector = 0.38 + Math.pow(h5, 1.6) * 1.05; // 0.38..1.43
+    const r = 540 + h2 * 340;
+    const H = (170 + h3 * 210) * sector;            // ~65..543 before env
+    const base = 200 + h4 * 270;                    // tangential half-width, m
+    // Fluting: spur ridges radiating from the summit (gullies between).
+    // Without it every cone is one smooth ramp — v2's "big smooth wall".
+    PEAKS.push({
+      t: az / TAU, r, H, base,
+      nS: 6 + Math.floor(ih(i, 7, SEED + 908) * 6),  // 6-11 spurs
+      ph: ih(i, 8, SEED + 908) * TAU,
+    });
+    // Lobes: every giant is 2-4 overlapping horns — never a lone cone.
+    const nL = 2 + Math.floor(h6 * 2);
+    for (let k = 0; k < nL; k++) {
+      const l1 = ih(i, 10 + k * 3, SEED + 907),
+            l2 = ih(i, 11 + k * 3, SEED + 907),
+            l3 = ih(i, 12 + k * 3, SEED + 907);
+      PEAKS.push({
+        t: az / TAU + (l1 - 0.5) * base * 1.4 / (TAU * r),
+        r: r + (l2 - 0.5) * base * 0.55,
+        H: H * (0.42 + l3 * 0.42),
+        base: base * (0.32 + l1 * 0.34),
+        nS: 5 + Math.floor(l2 * 5),
+        ph: l3 * TAU,
+      });
+    }
+  }
+  // Foothill front: small crisp cones in the 430-640 band (the old rim).
+  const FS = 46;
+  for (let i = 0; i < FS; i++) {
+    const h1 = ih(i, 21, SEED + 911), h2 = ih(i, 22, SEED + 911),
+          h3 = ih(i, 23, SEED + 911), h4 = ih(i, 24, SEED + 911);
+    const az = ((i + 0.4 + (h1 - 0.5) * 0.8) / FS) * TAU;
+    PEAKS.push({
+      t: az / TAU, r: 408 + h2 * 160, H: 30 + h3 * 80, base: 95 + h4 * 150,
+      nS: 4 + Math.floor(h4 * 4), ph: h1 * TAU,
+    });
+  }
+}
+
+// Azimuth buckets: peakField runs ~184k times per bake and scrub/teleport
+// probes call it too; scanning all ~170 peaks per sample was ~1 s of
+// startup. Each peak is registered in every cell its footprint could
+// reach (worst case at the smallest field radius, r≈403).
+const AZ_CELLS = 128;
+const BUCKETS = new Array(AZ_CELLS);
+for (let i = 0; i < AZ_CELLS; i++) BUCKETS[i] = [];
+for (const p of PEAKS) {
+  const w = Math.min(0.5, p.base / (TAU * 403) + 0.004);
+  const c0 = Math.floor((p.t - w) * AZ_CELLS), c1 = Math.floor((p.t + w) * AZ_CELLS);
+  for (let c = c0; c <= c1; c++) BUCKETS[((c % AZ_CELLS) + AZ_CELLS) % AZ_CELLS].push(p);
+}
+
+// Peak field at (t in [0,1) azimuth, r metres). Straight-sided cones,
+// footprints elongated ~1.7x along the range front (mountain fronts run
+// tangentially). The cubic power mean is a smooth max: where two peaks
+// overlap the bridge rises ABOVE either cone (~1.26x at equal height) —
+// that bridge IS the arête; where only one lobe reaches, its straight
+// flank stands alone.
+function peakField(t, r) {
+  let s3 = 0;
+  const rMin = Math.min(r, 1050);
+  const list = BUCKETS[Math.floor((((t % 1) + 1) % 1) * AZ_CELLS)];
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i];
+    // s45 FIX: the old wrap mapped x=0 -> 0.5 (INVERTED) — every earlier
+    // version of this field silently rendered each peak half a turn away
+    // from its node (harmless for a ring, lethal for buckets).
+    const dt = Math.abs(((t - p.t + 0.5) % 1 + 1) % 1 - 0.5); // wrapped to [0,0.5]
+    const da = dt * TAU * rMin;
+    if (da >= p.base) continue;
+    const dv = (r - p.r) * 0.59;
+    const c = 1 - Math.sqrt(da * da + dv * dv) / p.base;
+    if (c <= 0) continue;
+    // Fluting: gullies at regular angles around the summit carve the flank
+    // into triangular spurs (fade at apex and toe where it would look wrong).
+    const th = Math.atan2(dv, da);
+    const g = Math.sin(th * p.nS + p.ph);
+    const fade = Math.min(1, c * 5) * Math.min(1, (1 - c) * 1.8);
+    const fl = 1 - Math.max(0, g) * Math.max(0, g) * Math.max(0, g) * 0.44 * fade;
+    const h = p.H * c * fl;
+    s3 += h * h * h;
+  }
+  return s3 === 0 ? 0 : Math.cbrt(s3);
+}
+
 // The heightfield. az in radians (period TAU), r in metres. Returns metres.
 export function heightAt(az, r) {
   const t = az / TAU;
   const env = envelope(r);
   if (env <= 0.0001) return plainH(t, r);
 
-  // Radial coordinate in "ridge wavelengths" — one cycle ~ 240 m, so range
-  // fronts come in big discrete tiers (s19 first bake used 170 m and read as
-  // rounded blob rows — whipped cream — once the haze stopped hiding them).
+  // Highland pedestal under the giant band: massif gaps are passes at
+  // ~14 m, not flat floor — the range never cuts to zero. (v2: 14 m and
+  // later start — v1's 30 m ped domed the whole midground into a berm.)
+  const ped = 14.0 * smooth(500, 680, r);
+
+  let h = ped + peakField(t, r);
+
+  // Surface grain (form comes from the peaks; this is only rock relief so
+  // the baked normals catch the sun per-facet). Three octaves, 22/11/5 m.
+  const inBand = smooth(415, 460, r);
   const v = r / 240.0;
+  const det = (vnL(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 13.0
+            + (vnL(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 5.5
+            + (vnL(t, v * 6.2, 320, 3, SEED + 45) - 0.5) * 3.0;
+  h += det * inBand;
 
-  // Domain warp: tangential warp grows with radius (the far ranges fold
-  // harder than the foothill front), plus a radial shear so crestlines
-  // migrate in/out instead of staying concentric arcs. s44: doubled — the
-  // old 0.30/0.55 kept crestlines sweeping in long smooth arcs; real ranges
-  // fold into jogs and S-bends between massifs.
-  const warpGrow = lerp(0.35, 1.0, smooth(430, 760, r));
-  const wu = (vnL(t, v, 3, 4, SEED + 91) - 0.5) * 0.55 * warpGrow;
-  const wv = (vnL(t, v, 3, 4, SEED + 17) - 0.5) * 0.85 * warpGrow;
-  const tu = t + wu, tvv = v + wv;
-
-  // CORRELATED ridged multifractal (s20 fix) now on the LINEAR lattice.
-  // Azimuth frequencies grow x1.7 (rounded, stays integer so the ring
-  // closes) while radial cells still double — high octaves become radial
-  // spurs/gullies, not another azimuthal stripe grid.
-  let acc = 0, amp = 0.55, fu = 6, fvv = 1, prev = 1.0;
-  for (let k = 0; k < 5; k++) {
-    const n = ridgedL(tu, tvv, fu, fvv, SEED + 31 + k * 57);
-    acc += amp * n * lerp(0.25, 1.0, prev);
-    prev = n;
-    // s22: fvv capped at 8 — the 5th octave's 15 m radial cells alias at the
-    // 6.25 m mesh step (stripe noise).
-    amp *= 0.68; fvv = Math.min(fvv * 2, 8);
-    fu = Math.round(fu * 1.7);
-  }
-  // s44 VALLEY CARVE: acc^1.35 pushes mid-slopes down toward the cols while
-  // crest values barely move — ranges gain ravine relief instead of sitting
-  // on one bumpy slab (the smooth-serve root cause together with the bilinear
-  // rounding).
-  acc = Math.pow(acc, 1.35);
-
-  // Massif envelope (wider range, linear lattice): whole radial sectors rise
-  // into giants while others stay foothill — passes and gaps, never a uniform
-  // amphitheatre.
-  let massif = lerp(0.22, 1.62, Math.pow(vnL(t, v * 0.6, 5, 2, SEED + 201), 1.25));
-  massif *= lerp(0.70, 1.30, vnL(t, v * 0.35, 9, 1, SEED + 401));
-
-  // Fine detail: terrain grain so the baked normals carry small-scale rock
-  // relief under the sun. Cells 10-25 m az x 25-33 m radial (grain elongated
-  // along the range front); amplitude up 60% — under the sharper crests the
-  // old grain vanished entirely.
-  const det = (vnL(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 14.0
-            + (vnL(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 6.0;
-
-  // s44 RIM CRAG: the 420-700 band still read as one smooth sage dune from
-  // the street — its relief came only from the 240 m radial first octave.
-  // A band-limited mid-freq octave (az cells ~30-46 m, radial ~25-40 m —
-  // 3x the 6.25 m mesh step) articulates the foothill front into actual
-  // crest/valley forms instead of a bermed hump.
-  const rimK = smooth(415, 445, r) * (1.0 - smooth(660, 730, r));
-  // Sampled on the warped domain (tu, tvv): on raw t the fu=68 lattice
-  // marched near-uniform tents across the west headings (s44 v3) — the
-  // massif warp irregularises the spacing.
-  const crag = (vnL(tu, tvv, 68, 6, SEED + 311) - 0.5) * 16.0
-             + (vnL(tu, tvv * 1.7, 110, 6, SEED + 317) - 0.5) * 9.0
-             + (vnL(tu, tvv * 2.6, 170, 5, SEED + 323) - 0.5) * 5.0;
-
-  // RADIAL HEIGHT CAP: rim hills ~90 m, giants ~300 m (~20 deg at 850 m).
-  // The cap sits ABOVE the typical peak now — tanh only rounds the rare
-  // extreme tail, so crests keep their new V points.
-  const hRaw = env * 440.0 * massif * acc
-             + det * smooth(420, 452, r)
-             + crag * rimK;
-  const cap = 130.0 + 240.0 * smooth(560, 760, r);
-  return cap * Math.tanh(hRaw / cap) + plainH(t, r);
+  // RADIAL HEIGHT CAP: rim hills ~90 m, giants ~380 m (~25 deg at 800 m).
+  // The cap sits ABOVE the typical peak — tanh rounds only the extreme
+  // tail (v2: cap grew with the closer, taller band; v1's 370 m cap was
+  // eating every typical crest through tanh).
+  const cap = 200.0 + 380.0 * smooth(480, 760, r);
+  return cap * Math.tanh(h * env / cap) + plainH(t, r);
 }
 
 // Diagnostic: the height function's parts at one sample (tools use).
 export function heightParts(az, r) {
   const t = az / TAU;
   const env = envelope(r);
-  const v = r / 240.0;
-  const warpGrow = lerp(0.25, 1.0, smooth(260, 400, r));
-  const wu = (vn(t, v, 3, 4, SEED + 91) - 0.5) * 0.30 * warpGrow;
-  const wv = (vn(t, v, 3, 4, SEED + 17) - 0.5) * 0.55 * warpGrow;
-  let acc = 0, amp = 0.52, fu = 4, fvv = 1;
-  for (let k = 0; k < 5; k++) {
-    acc += amp * ridged2(t + wu, v + wv, fu, fvv, SEED + 31 + k * 57);
-    amp *= 0.58; fu *= 2; fvv *= 2;
-  }
-  const massif = lerp(0.34, 1.30, vn(t, v * 0.6, 5, 2, SEED + 201));
-  return { env, acc, massif, h: env * 300.0 * massif * acc };
+  const peak = peakField(t, r);
+  return { env, peak, h: env * peak };
 }
 
 const FIELD_VERT = `
@@ -260,7 +311,7 @@ void main() {
   // stacked to a storm-cloud wall over the street ends. Distant giants live
   // in thick air and read pale blue-grey; the haze melt below leans on this.
   vec3 high = vec3(0.372, 0.398, 0.442);
-  vec3 rock = vec3(0.303, 0.307, 0.273);
+  vec3 rock = vec3(0.268, 0.256, 0.236);
   vec3 alb = mix(foot, mid, smoothstep(16.0, 70.0, y));
   alb = mix(alb, high, smoothstep(105.0, 185.0, y));
   alb = mix(alb, rock, smoothstep(0.42, 0.72, steep) * (1.0 - smoothstep(105.0, 145.0, y)));
@@ -281,7 +332,7 @@ void main() {
   float gul = vnRing(t2 + y2 * 0.0004, y2 / 110.0, 214.0, 1.0, 3.3)
             * vnRing(t2 - y2 * 0.0003, y2 / 70.0, 380.0, 1.0, 61.2);
   float gulK = smoothstep(0.45, 0.75, gul) * smoothstep(4.0, 30.0, y) * (0.5 + 0.5 * steep);
-  alb *= 1.0 - gulK * 0.30;
+  alb *= 1.0 - gulK * 0.22;
 
   // Ragged snowline: absolute elevation + high-freq dither; steep faces shed.
   // s19 street A/B: 148 m put snow on HALF the giant bodies and the range
@@ -293,7 +344,7 @@ void main() {
   // (giant tops ~257 m): snow occupies only the top band of each giant.
   float dn = vnRing(t2, y2 / 45.0, 110.0, 1.0, 47.9) * 0.6
            + vnRing(t2, y2 / 95.0, 230.0, 1.0, 83.3) * 0.4;
-  float line = 214.0 + (dn - 0.5) * 16.0;
+  float line = 172.0 + (dn - 0.5) * 24.0;
   float snowK = smoothstep(line, line + 22.0, y) * smoothstep(0.62, 0.40, steep);
   // Rock ribs + couloirs stripe the snowfields (kept from the analytic pass;
   // s22: 2.9 m vertical cells -> 70-130 m, az 30-59 m)
@@ -316,7 +367,7 @@ void main() {
   // snowfields read pale blue-grey against lit caps (A/B: uniform snow shade
   // read as one flat white bank).
   vec3 snowCol = cap * (uAmbCol * (0.52 + 0.38 * n.y) + uSunCol * (0.22 + 1.10 * wrap));
-  snowCol = mix(snowCol, snowCol * (alb * 2.2 + 0.35), snowK * couloir * 0.55);
+  snowCol = mix(snowCol, snowCol * (alb * 2.2 + 0.35), snowK * couloir * 0.72);
   col = mix(col, snowCol, snowK);
   // s21 edge view: lit faces saturated to pure white (lit rock > 1.5 raw)
   // and the whole giant band read as one cream sheet. Soft highlight knee
@@ -329,7 +380,7 @@ void main() {
   // x 121 m az blobs -> 90-200 m x 89 m az patches.
   float pat = vnRing(t2 + y2 * 0.0004, y2 / 200.0, 60.0, 1.0, 55.5)
             * vnRing(t2, y2 / 90.0, 120.0, 1.0, 21.7);
-  col *= mix(1.0, 0.86 + pat * 0.28, 0.7);
+  col *= mix(1.0, 0.88 + pat * 0.24, 0.7);
 
   // Alpenglow on the sun-side flanks at low sun (kept).
   float flank = clamp(0.5 + 0.5 * cos(az - sunAz), 0.0, 1.0);
@@ -414,9 +465,9 @@ export function buildRidgeField(scene) {
   // s22: one 3-tap smoothing lap over the normals (azimuth + radius) — the
   // bake is a finite difference of a band-limited grid; smoothing removes
   // the residual per-cell sawtooth that read as woven micro-texture.
-  // s44: centre weight 2 -> 4. With the linear-lattice heightfield the old
-  // 2/6 lap averaged the facet normals back toward the rounded dune read
-  // the geometry just stopped having.
+  // s44 raised the centre weight to 4 to keep the old facets from rounding;
+  // s45 v4 drops it back to 2 — with peak-field geometry the strong lap was
+  // smoothing the flutes into dune folds (v3 verdict).
   {
     const S = new Float32Array(AZ * RR * 3);
     for (let j = 0; j < RR; j++) {
@@ -426,7 +477,7 @@ export function buildRidgeField(scene) {
         for (let c = 0; c < 3; c++) {
           S[(jc + i) * 3 + c] = (normals[(jc + a) * 3 + c] + normals[(jc + b) * 3 + c]
             + normals[(jd + i) * 3 + c] + normals[(ju + i) * 3 + c]
-            + normals[(jc + i) * 3 + c] * 4) / 8;
+            + normals[(jc + i) * 3 + c] * 2) / 6;
         }
       }
     }

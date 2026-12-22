@@ -338,7 +338,9 @@ const m4 = new THREE.Matrix4();
 
   const N = 520;
   const scrubGeo = new THREE.IcosahedronGeometry(1, 0);
-  scrubGeo.scale(1, 0.32, 1);
+  // s45: 0.32y lens read as floating flat cards on the mountain slopes;
+  // rounder + sunk into the terrain so the base never detaches.
+  scrubGeo.scale(1, 0.55, 1);
   const scrub = new THREE.InstancedMesh(scrubGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), N);
   const TAU = Math.PI * 2;
   const tones = [0x666a4c, 0x6e7350, 0x7a7454, 0x666555, 0x7a6e56, 0x5c6248];
@@ -349,7 +351,7 @@ const m4 = new THREE.Matrix4();
     const s = 0.7 + Math.random() * 3.0;
     // s44: bushes sit ON the paddy plain past the city corner, not under it
     // (terrain rises ~1.1m there — the old flat y buried the outer half).
-    const by = heightAt(a, r) + s * 0.1;
+    const by = heightAt(a, r) + s * 0.35;
     m4.compose(
       new THREE.Vector3(Math.cos(a) * r, by, Math.sin(a) * r),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * TAU, 0)),
