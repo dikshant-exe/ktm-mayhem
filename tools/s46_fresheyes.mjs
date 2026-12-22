@@ -30,11 +30,18 @@ const thaw = () => page.evaluate(() => { window.requestAnimationFrame = window._
 async function snap(name, from, to, fov = 55) {
   await page.evaluate(([from, to, fov]) => {
     const g = window.__game;
-    const cam = new (g.camera.constructor)(fov, 16 / 9, 0.3, 4000);
-    cam.position.set(...from);
-    cam.lookAt(...to);
-    cam.updateMatrixWorld(true);
-    g.renderer.render(g.scene, cam);
+    // s46b: use the GAME camera — fog far + ridge uHazeBase derive from its
+    // height, so a throwaway camera silently skipped every height-dependent
+    // fog fix (the aerial came back as a fog blob that doesn't exist in
+    // gameplay). Step fog manually; the live tick is frozen.
+    g.camera.position.set(...from);
+    g.camera.lookAt(...to);
+    g.camera.fov = fov;
+    g.camera.updateProjectionMatrix();
+    g.camera.updateMatrixWorld(true);
+    window.__applyFog(0.5);
+    window.__applyFog(0.5);
+    g.renderer.render(g.scene, g.camera);
   }, [from, to, fov]);
   await page.waitForTimeout(120);
   await page.screenshot({ path: `shots/s46_${name}.png` });

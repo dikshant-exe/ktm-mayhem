@@ -343,9 +343,20 @@ const m4 = new THREE.Matrix4();
   // s46: the icosahedron read as faceted toy gems at range (fresh-eyes
   // verdict). A low-seg sphere, non-indexed so computeVertexNormals gives
   // per-face normals: a lumpy FACETED dome that reads as a foliage clump.
+  // s46b: vertex-radius jitter keyed on direction hash — from range the
+  // clean sphere profile still read as dark pancakes; a ragged clump
+  // profile breaks the crisp silhouette.
   const scrubGeo = new THREE.SphereGeometry(1, 7, 5).toNonIndexed();
-  scrubGeo.scale(1, 0.6, 1);
-  scrubGeo.computeVertexNormals();
+  {
+    const sp = scrubGeo.attributes.position;
+    for (let i = 0; i < sp.count; i++) {
+      const x = sp.getX(i), yy = sp.getY(i), zz = sp.getZ(i);
+      const key = Math.round((x + 2) * 13.7) * 31 + Math.round((yy + 2) * 13.7) * 17 + Math.round((zz + 2) * 13.7);
+      const j = 0.72 + 0.5 * ((Math.imul(key, 2654435761) >>> 24) / 255);
+      sp.setXYZ(i, x * j, yy * j * (0.6 + 0.25 * ((key % 7) / 7)), zz * j);
+    }
+    scrubGeo.computeVertexNormals();
+  }
   const scrub = new THREE.InstancedMesh(scrubGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), N);
   const TAU = Math.PI * 2;
   // s46: darker olive tones — the old sage/mint set caught the sun as pale
@@ -902,6 +913,30 @@ const _rainSky = new THREE.Color(0x5d6e80);
 const _roadDryColor = new THREE.Color(0xd9d2c4);
 const _roadWetColor = new THREE.Color(0x575349);
 
+// s46: fog targets extracted so the screenshot harness can step fog against
+// an arbitrary camera placement (window.__applyFog) without a live tick.
+function applyFog(dt) {
+  if (monsoon.rain > 0.02) {
+    scene.background.lerp(_rainSky, monsoon.rain * 0.75);
+    scene.fog.color.lerp(_rainSky, monsoon.rain * 0.75);
+    scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 18, monsoon.rain * 0.9);
+    scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 110, monsoon.rain * 0.9);
+  } else {
+    // s46: fog far scales with CAMERA HEIGHT. The fixed 470 far fogged
+    // the whole city into one flat blue disc from any high view (the
+    // s46 aerial_high verdict) while street level was tuned correctly.
+    // Street cam ~2 m keeps 70/470; a 400 m camera gets 70/900 so the
+    // district reads as a lit model under haze instead of soup.
+    const farT = THREE.MathUtils.smoothstep(camera.position.y, 30, 300);
+    scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 70, 1 - Math.pow(0.3, dt));
+    scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 470 + 430 * farT, 1 - Math.pow(0.3, dt));
+    // The ridgefield's haze anchor tracks the same curve — one source of
+    // truth so high cameras see the plain converge on full haze.
+    if (sky && sky.field) sky.field.uniforms.uHazeBase.value = 235 * (1 - farT);
+  }
+}
+window.__applyFog = applyFog;
+
 let minimapTick = 0;
 let loopErrLogged = 0;
 let smokeCd = 0;
@@ -1132,12 +1167,8 @@ function step(dt) {
       if (monsoon.rain > 0.02) {
         scene.background.lerp(_rainSky, monsoon.rain * 0.75);
         scene.fog.color.lerp(_rainSky, monsoon.rain * 0.75);
-        scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 18, monsoon.rain * 0.9);
-        scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 110, monsoon.rain * 0.9);
-      } else {
-        scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 70, 1 - Math.pow(0.3, dt));
-        scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 470, 1 - Math.pow(0.3, dt));
       }
+      applyFog(dt);
     }
     if (state.driving) {
       headlightLight.intensity = dayNight.nightFactor * 60;

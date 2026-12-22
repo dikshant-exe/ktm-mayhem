@@ -607,6 +607,8 @@ export class Sky {
       u.uGlowK.value = glowK;
       u.uDayK.value = 1 - effNight;
       u.uHazeColor.value.copy(this.domeUniforms.horizonColor.value);
+      // uHazeBase is driven from main.js applyFog (camera-height curve shared
+      // with fog far — one source of truth).
       const sy = sunDirWorld ? sunDirWorld.y : 0.5;
       const sunI = THREE.MathUtils.lerp(0.12, 1.35, THREE.MathUtils.clamp((sy + 0.05) / 0.45, 0, 1));
       // Amber near the horizon -> near-neutral white when the sun climbs

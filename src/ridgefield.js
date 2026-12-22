@@ -148,6 +148,10 @@ const PEAKS = [];
       t: az / TAU, r, H, base,
       nS: 4 + Math.floor(ih(i, 7, SEED + 908) * 4),  // 4-7 major spurs
       ph: ih(i, 8, SEED + 908) * TAU,
+      // s46 ASYMMETRY: every silhouette was an equilateral toy triangle.
+      // Real peaks are scalene — one flank 30-60% longer than the other.
+      // The signed-dt division below stretches one side of the footprint.
+      as: (ih(i, 9, SEED + 908) - 0.5) * 0.9,
       sq: 0.59,                                      // radial squeeze (1.7x front elongation)
       fs: SEED + 921 + (i % 16),                     // per-peak facet-noise seed
     });
@@ -164,6 +168,7 @@ const PEAKS = [];
         base: base * (0.32 + l1 * 0.34),
         nS: 4 + Math.floor(l2 * 4),
         ph: l3 * TAU,
+        as: (l3 - 0.5) * 0.9,
         sq: 0.59,
         fs: SEED + 937 + (k * 7 + 1),
       });
@@ -180,8 +185,12 @@ const PEAKS = [];
           h3 = ih(i, 23, SEED + 911), h4 = ih(i, 24, SEED + 911);
     const az = ((i + 0.4 + (h1 - 0.5) * 0.8) / FS) * TAU;
     PEAKS.push({
-      t: az / TAU, r: 408 + h2 * 160, H: 45 + h3 * 90, base: 70 + h4 * 110,
+      // s46: taller/narrower (was 45+90h / 70+110h base) — at 430-570 m the
+      // old cones subtended 10-15 deg as low smooth lumps; the front read as
+      // one rolling berm line. ~25-35 deg tall, ~12-20 deg wide each.
+      t: az / TAU, r: 408 + h2 * 160, H: 60 + h3 * 115, base: 58 + h4 * 95,
       nS: 4 + Math.floor(h4 * 4), ph: h1 * TAU,
+      as: (h2 - 0.5) * 0.9,
       sq: 0.85,
       fs: SEED + 951 + (i % 12),
     });
@@ -216,8 +225,10 @@ function peakField(t, r) {
     // s45 FIX: the old wrap mapped x=0 -> 0.5 (INVERTED) — every earlier
     // version of this field silently rendered each peak half a turn away
     // from its node (harmless for a ring, lethal for buckets).
-    const dt = Math.abs(((t - p.t + 0.5) % 1 + 1) % 1 - 0.5); // wrapped to [0,0.5]
-    const da = dt * TAU * rMin;
+    // s46: SIGNED offset — p.as stretches one flank, shrinking the other,
+    // so silhouettes are scalene triangles instead of equilateral toys.
+    const dts = ((t - p.t + 0.5) % 1 + 1) % 1 - 0.5; // signed, [-0.5, 0.5)
+    const da = Math.abs(dts) * TAU * rMin / (1.0 + p.as * (dts >= 0 ? 1 : -1));
     if (da >= p.base) continue;
     const dv = (r - p.r) * p.sq;
     const c = 1 - Math.sqrt(da * da + dv * dv) / p.base;
@@ -239,7 +250,6 @@ function peakField(t, r) {
     const x = th * p.nS + p.ph + mw * p.nS;
     const tri = Math.abs(((x / Math.PI) % 2 + 2) % 2 - 1); // 0 gully .. 1 spur crest
     const sel = vnL(th / 4.0 + p.ph, r / 320, 5, 2, p.fs + 47);
-    const amp = 0.45 + 0.55 * sel * sel;
     // Medium facet grain: LINEAR lattice noise inside each cone breaks the
     // corrugations into planar breaks (det's ±13 m was invisible on a 300 m
     // flank — the s46 closeup had zero rock structure). ~40-200 m cells.
@@ -247,8 +257,18 @@ function peakField(t, r) {
     // Gullies deepen toward the toe (real drainage cuts grow downslope) and
     // run right into the apron — the s45 carry-forward toe aprons were the
     // old fade-out zone. Apex keeps its calm (sharp carving at a summit tip
-    // read as sawblade teeth in v2).
-    const fade = smooth(0.06, 0.16, c) * (0.18 + 0.82 * smooth(1.0, 0.5, c));
+    // read as sawblade teeth in v2). s46 v2: SMALL cones (foothills, base
+    // <~170 m) sit entirely in mid-flank — the giant-tuned apex/toe calm
+    // smoothed them into sagging drapes (the v1 south_band verdict), so
+    // they carve at nearly full strength everywhere above the foot.
+    const small = 1.0 - smooth(90.0, 170.0, p.base);
+    const fade = lerp(
+      // s46 v3: toe floor 0.18 -> 0.45 — corrugation dying at the foot left
+      // every giant lobe a smooth sagging apron (the v2 north/west drape).
+      smooth(0.06, 0.16, c) * (0.45 + 0.55 * smooth(1.0, 0.5, c)),
+      smooth(0.04, 0.12, c),
+      small);
+    const amp = lerp(0.45 + 0.55 * sel * sel, 0.62 + 0.38 * sel * sel, small);
     const gully = Math.pow(1 - tri, 1.6) * amp;
     const spur = Math.pow(tri, 2.4) * amp;
     const fl = (1 + 0.20 * spur - (0.22 + 0.22 * (1 - c)) * gully) * (1 + (f - 0.5) * 0.3);
@@ -277,10 +297,12 @@ export function heightAt(az, r) {
   // apron read as one poured sheet); frontal slopes need 30-80 m relief.
   const inBand = smooth(415, 460, r);
   const v = r / 240.0;
-  const det = (vnL(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 20.0
-            + (vnL(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 8.0
-            + (vnL(t, v * 1.05, 92, 2, SEED + 33) - 0.5) * 10.0
-            + (vnL(t, v * 6.2, 320, 3, SEED + 45) - 0.5) * 3.5;
+  // s46 v2: amps up again (20/8/10/3.5 -> 28/12/14/5) — the v1 midband
+  // still read as one poured sheet between the carved cones.
+  const det = (vnL(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 28.0
+            + (vnL(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 12.0
+            + (vnL(t, v * 1.05, 92, 2, SEED + 33) - 0.5) * 14.0
+            + (vnL(t, v * 6.2, 320, 3, SEED + 45) - 0.5) * 5.0;
   h += det * inBand;
 
   // RADIAL HEIGHT CAP: rim hills ~90 m, giants ~380 m (~25 deg at 800 m).
@@ -318,6 +340,7 @@ uniform float uNightK;
 uniform float uGlowK;
 uniform float uDayK;
 uniform float uHazeK;
+uniform float uHazeBase;
 varying vec3 vWorld;
 varying vec3 vNorm;
 
@@ -345,6 +368,15 @@ float vnRingL(float tu, float tv, float fu, float fv, float seed){
   float c = hash1(mod(iv.x, fu) + seed + (iv.y + 1.0) * 131.71);
   float d = hash1(mod(iv.x + 1.0, fu) + seed + (iv.y + 1.0) * 131.71);
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+// s46 ROCK RELIEF: per-pixel detail height (noise units ~ metres). Two
+// linear-lattice octaves, ~13 m and ~6 m cells — the baked grid resolves
+// ~10 m+ wavelengths, below that every flank is a mathematically flat
+// sheet, which is the poured-clay read in every closeup so far.
+float detH(float tu, float ty){
+  float a = vnRingL(tu, ty, 340.0, 1.0, 91.7) - 0.5;
+  float b = vnRingL(tu, ty, 690.0, 1.0, 17.3) - 0.5;
+  return a * 3.0 + b * 1.5;
 }
 
 void main() {
@@ -392,10 +424,23 @@ void main() {
   float gulK = smoothstep(0.45, 0.75, gul) * smoothstep(4.0, 30.0, y) * (0.5 + 0.5 * steep);
   alb *= 1.0 - gulK * 0.24;
 
+  // s46 STRATA: horizontal rock layering (~11 m bands) on steep faces.
+  // Sedimentary banding is the single strongest distance cue for "rock" —
+  // without it every steep face is a uniform clay sheet. Slight blue-grey
+  // tint shift per band, stronger where the face is steeper.
+  float strat = vnRingL(t2, y2 / 11.0, 170.0, 1.0, 71.1);
+  float stratK = smoothstep(0.52, 0.80, strat) * smoothstep(0.28, 0.50, steep);
+  alb = mix(alb, alb * vec3(0.55, 0.60, 0.66), stratK * 0.55);
+
   // s46: fragment distance is needed EARLY now — the snow dither fades
   // with it (the s46 aerial showed the 45-95 m dither cells resolving as
   // white polka dots over the whole backdrop).
-  float dist = max(length(vWorld - cameraPosition) - 235.0, 0.0);
+  // s46 v2: the 235 m subtraction anchors haze for STREET cameras. From a
+  // high camera it flatters every distance — the plain sat at ~55% haze
+  // while the fogged Lambert ground beyond was at 100%, a crisp disc edge
+  // (aerial verdict). uHazeBase now follows the game camera down to 0 as
+  // it climbs, so high views converge on full haze like everything else.
+  float dist = max(length(vWorld - cameraPosition) - uHazeBase, 0.0);
   // v4: fade starts closer — the 280-750 band still left dither speckles
   // on the far ring from a 430 m aerial (s46v2_aerial_high).
   float far = smoothstep(160.0, 620.0, dist);
@@ -417,7 +462,28 @@ void main() {
   // Rock ribs + couloirs stripe the snowfields (kept from the analytic pass;
   // s22: 2.9 m vertical cells -> 70-130 m, az 30-59 m). s46: linear lattice.
   float rib = vnRingL(t2, y2 / 70.0, 178.0, 1.0, 5.3) * vnRingL(t2 + 0.13, y2 / 130.0, 90.0, 1.0, 1.7);
-  float couloir = smoothstep(0.35, 0.6, rib) * (1.0 - far * 0.5);
+  // s46: couloirs STEEP-GATED. The old version striped every snowfield —
+  // on gentle slopes the ribs resolved as thin vertical dark "drips" over
+  // smooth white (the mtn_north_eye verdict). Real couloirs live on steep
+  // faces only; gentle snowfields go clean white.
+  float couloir = smoothstep(0.35, 0.6, rib) * (1.0 - far * 0.5) * smoothstep(0.45, 0.65, steep);
+
+  // s46 ROCK RELIEF: per-pixel normal perturbation from detH. The lighting
+  // that separated lit/shade faces ran on the BAKED normal, which is smooth
+  // above 10 m — the relief carried no per-facet sun. Gate: steep faces
+  // only, faded with distance (haze-melted giants must stay smooth), calmed
+  // on snowfields (snow is smooth; ribs there read as drips).
+  float detGate = steep * (1.0 - far * 0.85) * (1.0 - snowK * 0.85);
+  if (detGate > 0.02) {
+    float rad = max(length(vWorld.xz), 320.0);
+    float em = 0.9;                        // gradient sample step, metres
+    float et = em / (TAU * rad);           // matching step in azimuth turns
+    float h0 = detH(t2, y2 / 13.0);
+    float gx = detH(t2 + et, y2 / 13.0) - h0;          // per em along tangent
+    float gy = detH(t2, (y2 + em) / 13.0) - h0;        // per em vertically
+    vec3 T = vec3(cos(az), 0.0, -sin(az));             // +tangent dir
+    n = normalize(n - detGate * 1.15 * ((gx / em) * T + (gy / em) * vec3(0.0, 1.0, 0.0)));
+  }
 
   // Lighting from the REAL normal: wrap diffuse keeps the anti-sun flanks
   // readable; sun term strengthened (0.10 + 1.45 wrap) so lit faces vs shade
@@ -438,7 +504,7 @@ void main() {
   // snowfields read pale blue-grey against lit caps (A/B: uniform snow shade
   // read as one flat white bank).
   vec3 snowCol = cap * (uAmbCol * (0.52 + 0.38 * n.y) + uSunCol * (0.22 + 1.10 * wrap));
-  snowCol = mix(snowCol, snowCol * (alb * 2.2 + 0.35), snowK * couloir * 0.72);
+  snowCol = mix(snowCol, snowCol * (alb * 2.2 + 0.35), snowK * couloir * 0.60);
   col = mix(col, snowCol, snowK);
   // s21 edge view: lit faces saturated to pure white (lit rock > 1.5 raw)
   // and the whole giant band read as one cream sheet. Soft highlight knee
@@ -451,7 +517,9 @@ void main() {
   // x 121 m az blobs -> 90-200 m x 89 m az patches.
   float pat = vnRing(t2 + y2 * 0.0004, y2 / 200.0, 60.0, 1.0, 55.5)
             * vnRing(t2, y2 / 90.0, 120.0, 1.0, 21.7);
-  col *= mix(1.0, 0.84 + pat * 0.30, 0.75);
+  // s46 v3: 0.75 -> 0.5 — the broad soft blobs resolved as dark smudge
+  // stains over the smoothed midband (v2 north/west verdict).
+  col *= mix(1.0, 0.84 + pat * 0.30, 0.5);
 
   // Alpenglow on the sun-side flanks at low sun (kept).
   float flank = clamp(0.5 + 0.5 * cos(az - sunAz), 0.0, 1.0);
@@ -464,6 +532,15 @@ void main() {
   // camera and washed the ENTIRE range into the sky tone (fog soup, no
   // silhouette anywhere). (dist computed early for the snow-dither fade.)
   float hz = 1.0 - exp(-dist * uHazeK);
+  // s46 v3: haze K rises with range. The uniform was tuned so the 700-900 m
+  // giants melt correctly — but the same K washed the 450-600 m foothill
+  // band 45-90% toward the flat haze tone, erasing every shading cue and
+  // leaving a pale sagging drape. Near-band relief must stay readable.
+  // Gated by uHazeBase so high cameras (anchor 0) keep the full-haze plain
+  // that hides the ground-disc seam.
+  float rBand = length(vWorld.xz);
+  float bandK = 0.55 + 0.45 * smoothstep(540.0, 800.0, rBand);
+  hz *= mix(1.0, bandK, clamp(uHazeBase / 235.0, 0.0, 1.0));
   // Valley haze hugs the base (1.32) and thins toward the peaks (0.72) —
   // the range must RISE OUT of the plain, not float on it (street A/B: a
   // uniform haze factor left white masses sitting on the horizon line).
@@ -582,6 +659,7 @@ export function buildRidgeField(scene) {
     uGlowK: { value: 0 },
     uDayK: { value: 1 },
     uHazeK: { value: 1 / 560 },
+    uHazeBase: { value: 235 },
   };
 
   const mat = new THREE.ShaderMaterial({

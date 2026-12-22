@@ -2237,3 +2237,75 @@ street, temple plaza, street life, UI. FAIL:
   "sticker" at macro (s43, unchanged); real-device GPU profiling (no
   device). Harness nit: ?time=0.78 is already night-dark — the s45 sweep
   "golden_street" shot is a dusk-night view, not golden hour.
+
+## Session 46 (Dec 2026) — fresh 20-shot re-judge; mountains + aerial FAILED
+## and were fixed (per-pixel rock relief, band carving, haze re-anchoring)
+Ran tools/s46_fresheyes.mjs (written s45, never executed). PASS: street
+density, night streets, temple plaza, golden-hour street, title/phone UI.
+FAIL:
+1. MOUNTAINS AGAIN — poured-clay smoothness. Root cause found at last: the
+   baked normal grid (1280 az x 144 radial, then smoothed) resolves only
+   ~10 m+ wavelengths; EVERYTHING smaller was a mathematically flat sheet,
+   so no lighting term could ever show relief. Ten geometry rebuilds
+   couldn't fix a shading-channel problem.
+2. Aerial high = one flat blue fog blob: fog far was fixed at 470 m, so any
+   high camera fogged the entire city; plus the ridgefield's street-tuned
+   haze distance anchor (-235 m) let the plain sit at ~55% haze while the
+   fogged Lambert ground hit 100% — a crisp disc edge.
+3. Midband (450-600 m) was a pale sagging drape: the giant-tuned haze K
+   washed it 45-90% flat, and cone carving faded to 0.18 at the toe,
+   leaving smooth aprons.
+- [x] Per-pixel ROCK RELIEF (src/ridgefield.js FIELD_FRAG): two linear-
+      lattice octaves (~13 m / ~6 m) perturb the baked normal per pixel;
+      gated by steepness, distance-faded, calmed on snowfields.
+- [x] STRATA: horizontal ~11 m rock-layer banding on steep faces — the
+      strongest single distance cue for "rock"; killed the uniform clay
+      sheet on every flank.
+- [x] COULOIR STEEP-GATE: ribs on snowfields resolved as thin vertical
+      dark drips (mtn_north_eye); now gated steep 0.45-0.65 so gentle
+      snowfields go clean white. Contrast 0.72 -> 0.60.
+- [x] PEAK ASYMMETRY: signed-dt footprint stretch per peak (as in PEAKS) —
+      every silhouette was an equilateral toy triangle; now scalene.
+- [x] FOOTHILL CARVING: small cones (base <~170 m) carve at near-full
+      strength everywhere above the foot (the giant apex/toe calm was
+      smoothing them into drapes); toe floor 0.18 -> 0.45; taller/narrower
+      cones (60-175 m H, 58-153 m base) for silhouette ownership.
+- [x] det grain amps up ~40% again (28/12/14/5) + shader perturbation k
+      0.9 -> 1.15, far fade 0.92 -> 0.85.
+- [x] AERIAL FIX: fog far scales with camera height (70/470 street ->
+      70/900 at 300 m+); ridgefield uHazeBase (haze anchor) follows the
+      same curve from main.js applyFog — one source of truth. The plain
+      now converges on full haze with the fogged ground; disc edge gone.
+      Extracted applyFog(dt) + window.__applyFog for the harness.
+- [x] BAND HAZE: haze K rises with range (x0.55 below 540 m -> x1.0 at
+      800 m), gated by uHazeBase so high cams keep the full-haze plain.
+      Near-band relief shading survives; giants still melt.
+- [x] pat patch contrast 0.75 -> 0.5 (dark smudge stains on the midband).
+- [x] Scrub: vertex-radius jitter keyed on direction hash — ragged clump
+      profile instead of crisp pancake silhouettes.
+- [x] HARNESS FIX (two rigs were lying): s46_fresheyes + s44_mtn rendered
+      with THROWAWAY cameras — fog far + uHazeBase derive from the GAME
+      camera's height, so every height-dependent fog fix was silently
+      skipped and aerial shots came back as fog blobs that don't exist in
+      gameplay. Both rigs now drive the game camera + step __applyFog.
+- [x] HARNESS FACT (changes how to read every drive gate): headless
+      chromium runs the game loop at 0.6 fps (tools/s46_probe_fps.mjs) with
+      dt clamped at 0.05 — game time runs at ~0.03x real time. The s46
+      bughunt "drive" samples moving 0.1-0.3 m were THIS, not a physics
+      bug (confirmed: walk probe moves 0.066 m/s == 1.33 walk speed x
+      clamped dt; story test completes driving chapters fine). Never read
+      distances/speeds from headless runs as real; only finiteness/errors.
+- Gates: build passes; bughunt clean (bad:[], no errors, 103 vehicles,
+  all finite); story end-to-end 7/7 chapters, Rs 3350, posOk; perf2
+  desktop 8504 calls / 8.81M tris, phone 2360 / 3.85M (phone flat vs s45,
+  desktop within the +/-6% variance band — zero geometry added; the
+  perf2 teardown crash after the census is the known non-fatal one).
+- Re-shot sweep with the fixed rig: aerial_high/edge_ne now read as a
+  dense hazy valley city (rooftops, temple squares, streets; no disc
+  edge); north/west/south band shows carved ridges + facets; giants hold
+  (strata, sculpted snow, scalene silhouettes); street-level unchanged.
+- Carried forward: closeup foreground apron still smooth (low-steep
+  valley floor — detGate keyed on steep); golden-hour anti-sun headings
+  are near-silhouette walls (physically plausible, mild); aerial disc
+  seam faint at the right limb; torana medallion "sticker" at macro;
+  real-device GPU profiling (still no device).
