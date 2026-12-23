@@ -1022,7 +1022,12 @@ function applyFog(dt) {
     // district reads as a lit model under haze instead of soup.
     const farT = THREE.MathUtils.smoothstep(camera.position.y, 30, 300);
     scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 70, 1 - Math.pow(0.3, dt));
-    scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 470 + 430 * farT, 1 - Math.pow(0.3, dt));
+    // s48: 430 farT capped fog far at 900 — from a 430 m aerial the giants
+    // (dist ~1200+) sat at 100% fog and the range was INVISIBLE (s48 aerial
+    // verdict: city floating on a tan void). 470+1200*farT keeps the range
+    // faintly readable from the air; the 2600 m apron still converges
+    // (dist ~3000 -> fogF 1.75), so the disc-edge fix holds.
+    scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 470 + 1200 * farT, 1 - Math.pow(0.3, dt));
     // s47b OCEAN FIX: the aerial ring fix synced the haze COLORS, but noon
     // fog is still sky-blue — so the fully-hazed ring beyond r~500 converged
     // to saturated BLUE while everything inside stayed dusty tan, and the
@@ -1034,7 +1039,19 @@ function applyFog(dt) {
     scene.fog.color.lerp(_fogDustHigh, farT * 0.82 * (1 - Math.pow(0.3, dt)));
     // The ridgefield's haze anchor tracks the same curve — one source of
     // truth so high cameras see the plain converge on full haze.
-    if (sky && sky.field) sky.field.uniforms.uHazeBase.value = 235 * (1 - farT);
+    // s48 DARK-WALL FIX: the -235 anchor subtracted the city's radius from
+    // every fragment distance, so a camera AT the city edge (a real gameplay
+    // pose — WORLD.half is 244) got dist~0 to the mountain front: zero haze,
+    // zero contrast compression, one dark crisp slate wall (s48 east_eye).
+    // The anchor now also shrinks as the camera moves outward, while
+    // uHazeBase itself keeps gating the fog-parity/tint terms (hbK).
+    if (sky && sky.field) {
+      const camR = Math.hypot(camera.position.x, camera.position.z);
+      const edgeK = THREE.MathUtils.smoothstep(camR, 100, 225);
+      const anchor = 235 * (1 - farT) * (1 - edgeK);
+      sky.field.uniforms.uHazeBase.value = 235 * (1 - farT);
+      sky.field.uniforms.uHazeAnchor.value = anchor;
+    }
   }
   // s47 AERIAL RING FIX: the ridgefield hazed toward the DOME horizon tone
   // while the base ground plane inside its inner edge hazed with scene.fog

@@ -169,7 +169,10 @@ const PEAKS = [];
       PEAKS.push({
         t: az / TAU + (l1 - 0.5) * base * 1.4 / (TAU * r),
         r: r + (l2 - 0.5) * base * 0.55,
-        H: H * (0.42 + l3 * 0.42),
+        // s48: wider lobe height spread (was 0.42+0.42) — with the plain max
+        // joining cones, equal-height lobes are what made the wall read as
+        // corrugation; now some lobes are mere satellite bumps.
+        H: H * (0.30 + l3 * 0.55),
         base: base * (0.32 + l1 * 0.34),
         nS: 4 + Math.floor(l2 * 4),
         ph: l3 * TAU,
@@ -217,12 +220,14 @@ for (const p of PEAKS) {
 
 // Peak field at (t in [0,1) azimuth, r metres). Straight-sided cones,
 // footprints elongated ~1.7x along the range front (mountain fronts run
-// tangentially). The cubic power mean is a smooth max: where two peaks
-// overlap the bridge rises ABOVE either cone (~1.26x at equal height) —
-// that bridge IS the arête; where only one lobe reaches, its straight
-// flank stands alone.
+// tangentially). s48: the old cubic power mean raised a ~1.26x SMOOTH bump
+// wherever two lobes overlapped — foot-to-crest wavy vertical folds that
+// read as drapery (the carried-forward east verdict; the s48 flute/meander
+// fix did NOT touch them because the fold scale is 150-250 m = lobe spacing,
+// not flute spacing). A plain MAX joins two cones in a crisp natural arête
+// (the cones' intersection line), which is what real side-by-side peaks do.
 function peakField(t, r) {
-  let s3 = 0;
+  let mx = 0;
   const rMin = Math.min(r, 1050);
   const list = BUCKETS[Math.floor((((t % 1) + 1) % 1) * AZ_CELLS)];
   for (let i = 0; i < list.length; i++) {
@@ -251,7 +256,12 @@ function peakField(t, r) {
     // meander: the spur lines drift with slow noise, per-spur depth is
     // picked by another noise (some gullies are gorges, some are slumps),
     // and the corrugation calms toward the apex instead of sawblading it.
-    const mw = (vnL(t, r / 260, 41, 2, p.fs + 31) - 0.5) * 0.7;
+    // s48 MARBLE-SWIRL FIX: the 0.7 meander over 260 m cells bent every flute
+    // into smooth S-curves — on snow faces that pattern read as LIQUID MARBLE
+    // swirls (s48 closeup verdict) and on rock faces as wavy drapery folds
+    // (the s47b carried-forward east verdict). Real gullies run STRAIGHT
+    // courses: meander cut to 0.3 and stretched to 520 m.
+    const mw = (vnL(t, r / 520, 41, 2, p.fs + 31) - 0.5) * 0.3;
     const x = th * p.nS + p.ph + mw * p.nS;
     const tri = Math.abs(((x / Math.PI) % 2 + 2) % 2 - 1); // 0 gully .. 1 spur crest
     const sel = vnL(th / 4.0 + p.ph, r / 320, 5, 2, p.fs + 47);
@@ -273,14 +283,19 @@ function peakField(t, r) {
       smooth(0.06, 0.16, c) * (0.45 + 0.55 * smooth(1.0, 0.5, c)),
       smooth(0.04, 0.12, c),
       small);
-    const amp = lerp(0.45 + 0.55 * sel * sel, 0.62 + 0.38 * sel * sel, small);
+    // s48 IRON-SHEET FIX: amp now swings 0.28..1.0 — weak spurs carve as
+    // shallow slumps, leaving wide PLANAR faces between deep gullies (the
+    // uniform-corrugation read was the drapery's other half: every flute
+    // the same depth = corrugated iron). sel² already favoured deep spurs;
+    // widening the swing makes the selection visible.
+    const amp = lerp(0.28 + 0.72 * sel * sel, 0.45 + 0.55 * sel * sel, small);
     const gully = Math.pow(1 - tri, 1.6) * amp;
     const spur = Math.pow(tri, 2.4) * amp;
     const fl = (1 + 0.20 * spur - (0.22 + 0.22 * (1 - c)) * gully) * (1 + (f - 0.5) * 0.3);
     const h = p.H * c * fl;
-    s3 += h * h * h;
+    if (h > mx) mx = h;
   }
-  return s3 === 0 ? 0 : Math.cbrt(s3);
+  return mx;
 }
 
 // The heightfield. az in radians (period TAU), r in metres. Returns metres.
@@ -346,6 +361,7 @@ uniform float uGlowK;
 uniform float uDayK;
 uniform float uHazeK;
 uniform float uHazeBase;
+uniform float uHazeAnchor;
 uniform float uFogNear;
 uniform float uFogFar;
 varying vec3 vWorld;
@@ -433,7 +449,10 @@ void main() {
   // while the fogged Lambert ground beyond was at 100%, a crisp disc edge
   // (aerial verdict). uHazeBase now follows the game camera down to 0 as
   // it climbs, so high views converge on full haze like everything else.
-  float dist = max(length(vWorld - cameraPosition) - uHazeBase, 0.0);
+  // s48: uHazeBase still gates the tint/parity terms (hbK below), but the
+  // distance SUBTRACTION moved to uHazeAnchor, which follows the camera
+  // outward (main.js) — at-city-edge cameras now haze by true distance.
+  float dist = max(length(vWorld - cameraPosition) - uHazeAnchor, 0.0);
   // v4: fade starts closer — the 280-750 band still left dither speckles
   // on the far ring from a 430 m aerial (s46v2_aerial_high).
   float far = smoothstep(160.0, 620.0, dist);
@@ -478,7 +497,7 @@ void main() {
     // s47: the seam-fixed mosaic read as a crisp pixel-quilt from the city
     // edge (27 m cells surviving at 55% contrast half a kilometre out);
     // distant fields must melt toward the haze the way real paddies do.
-    alb = mix(alb, palb, plainK * (1.0 - far * 0.78));
+    alb = mix(alb, palb, plainK * (1.0 - far * 0.62));
   }
 
   // s22: all (t, y)-keyed terms get a face-wobble offset from the baked
@@ -497,8 +516,13 @@ void main() {
   // s46: linear lattice — the smoothstep twins waved these into silk.
   float gul = vnRingL(t2 + y2 * 0.0004, y2 / 110.0, 214.0, 1.0, 3.3)
             * vnRingL(t2 - y2 * 0.0003, y2 / 70.0, 380.0, 1.0, 61.2);
-  float gulK = smoothstep(0.45, 0.75, gul) * smoothstep(4.0, 30.0, y) * (0.5 + 0.5 * steep);
-  alb *= 1.0 - gulK * 0.24;
+  // s48: the geometry now carries real flutes; the shader's regular full-height
+  // dark streaks STACKED a second stripe system on the first (double drapery).
+  // A 2D dropout mask makes the streaks come and go, and the amplitude drops.
+  float gulMask = vnRingL(t2 * 3.0 + 0.37, y2 / 300.0, 71.0, 1.0, 91.1);
+  float gulK = smoothstep(0.45, 0.75, gul) * smoothstep(4.0, 30.0, y) * (0.5 + 0.5 * steep)
+             * smoothstep(0.34, 0.55, gulMask);
+  alb *= 1.0 - gulK * 0.15;
 
   // s46 STRATA: horizontal rock layering (~11 m bands) on steep faces.
   // Sedimentary banding is the single strongest distance cue for "rock" —
@@ -571,6 +595,12 @@ void main() {
   // was flattening lit/shade faces toward each other, which is half of why
   // the flanks read as one smooth sheet regardless of the geometry carve.
   float wrap = clamp((ndl + 0.28) / 1.28, 0.0, 1.0);
+  // s48 DRAPERY FIX: lit/shade alternation between adjacent flutes is what
+  // turned the corrugation into drapery folds at distance. Aerial perspective
+  // compresses exactly this: beyond ~200 m the lit/shade gap slides toward a
+  // common midtone (near flanks keep full contrast — the s18 lesson: shadows
+  // must read as shadows close-in).
+  wrap = mix(wrap, 0.52, far * 0.42);
   // ambient rises with elevation: high massifs sit in open skylight (the
   // analytic pass carried a dayClear screen lift for the same reason — here
   // the real geometry lets it be a light term)
@@ -644,7 +674,13 @@ void main() {
   // horizon carries the same warmth).
   vec3 hazeTint = mix(uHazeColor, uHazeColor * vec3(1.06, 1.0, 0.88), flank * dayClear * uDayK);
   // Anti-sun headings: real aerial perspective goes BLUE (s21).
-  hazeTint = mix(hazeTint, vec3(0.47, 0.60, 0.76), (1.0 - flank) * dayClear * uDayK * 0.55);
+  // s48 DARK-WALL FIX: the east-heading midband read as one dark slate wall —
+  // anti-sun flanks get grazing sun only, sit on ~0.4-0.7 albedo x low light,
+  // and the s22 flip deliberately kept them crisp. A shadowed valley wall in
+  // hazy air is BLUE-GREY and pale, not slate: the blue tint doubles and the
+  // haze factor itself gains a mild anti-sun lift.
+  hazeTint = mix(hazeTint, vec3(0.47, 0.60, 0.76), (1.0 - flank) * dayClear * uDayK * 0.9);
+  hz *= mix(1.0, 1.0 + dayClear * 0.35 * (1.0 - flank) * uDayK, hbK);
   // s47b: the tints break colour parity with the fogged Lambert ground, so
   // they fade out with hbK — the aerial plain melts to EXACT fog colour.
   hazeTint = mix(uHazeColor, hazeTint, hbK);
@@ -769,6 +805,7 @@ export function buildRidgeField(scene) {
     uDayK: { value: 1 },
     uHazeK: { value: 1 / 560 },
     uHazeBase: { value: 235 },
+    uHazeAnchor: { value: 235 },
     uFogNear: { value: 70 },
     uFogFar: { value: 470 },
   };

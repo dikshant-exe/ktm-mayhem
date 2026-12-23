@@ -1465,18 +1465,33 @@ function makeToranaTexture() {
   }
   // sunk central niche + chaitya (stupa) motif — dome, harmika, 13-step
   // spire as stacked bars, crescent-moon and sun-drop finial
+  // s48 ANTI-STICKER: repoussé light comes from above — every raised element
+  // gets a LITE top edge and a DARK bottom shadow, and the sunk niche itself
+  // shades bottom-dark. The flat silhouette read ("sticker" nit, s43/s47b)
+  // came from all elements having the same flat fill.
   ctx.fillStyle = 'rgba(122,86,22,0.55)';
   ctx.beginPath(); ctx.arc(256, 205, 92, 0, Math.PI * 2); ctx.fill();
+  // sunk niche: bottom-inner shadow pool
+  const ns = ctx.createLinearGradient(0, 120, 0, 300);
+  ns.addColorStop(0, 'rgba(255,232,150,0.22)');
+  ns.addColorStop(0.55, 'rgba(0,0,0,0)');
+  ns.addColorStop(1, 'rgba(50,34,8,0.42)');
+  ctx.fillStyle = ns;
+  ctx.beginPath(); ctx.arc(256, 205, 90, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = DARK; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.arc(256, 205, 92, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = LITE; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(256, 205, 89, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = DARK;
-  ctx.beginPath(); ctx.arc(256, 252, 46, Math.PI, 0); ctx.fill();      // dome
-  ctx.fillRect(247, 196, 18, 12);                                      // harmika
-  for (let i = 0; i < 13; i++) {                                       // spire steps
+  const emboss = (draw) => { // raised-element pass: dark under, shape, light over
+    ctx.save(); ctx.translate(1.8, 2.6); ctx.fillStyle = 'rgba(64,44,10,0.7)'; draw(); ctx.restore();
+    ctx.fillStyle = '#c99b3a'; draw();
+    ctx.save(); ctx.translate(-1.4, -2.0); ctx.fillStyle = 'rgba(255,238,170,0.8)'; draw(); ctx.restore();
+  };
+  emboss(() => { ctx.beginPath(); ctx.arc(256, 252, 46, Math.PI, 0); ctx.fill(); });      // dome
+  emboss(() => ctx.fillRect(247, 196, 18, 12));                                           // harmika
+  for (let i = 0; i < 13; i++) {                                                          // spire steps
     const w = 15 - i * 0.9;
-    ctx.fillRect(256 - w / 2, 192 - i * 5.5, w, 4.4);
+    emboss(() => ctx.fillRect(256 - w / 2, 192 - i * 5.5, w, 4.4));
   }
   ctx.strokeStyle = LITE; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(256, 252, 44, Math.PI, 0); ctx.stroke();    // dome rim light
@@ -1511,6 +1526,18 @@ function makeToranaTexture() {
   makara(66, 300, 1);
   makara(446, 300, -1);
   // wear: dark repoussé grime + a few pale polish patches
+  // s48: hammered-gilt base — pairs of pale/dark dimples scattered across the
+  // board (repoussé sheets are hammered, not rolled). Under the wear washes
+  // so it reads as texture, not noise.
+  for (let i = 0; i < 260; i++) {
+    const x = 30 + Math.random() * 452, y = 30 + Math.random() * 324;
+    if (Math.hypot(x - 256, (y - 205) / 0.92) < 88) continue; // keep the niche clean
+    const r = 2.2 + Math.random() * 3.4;
+    ctx.fillStyle = `rgba(255,238,170,${0.10 + Math.random() * 0.14})`;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(74,52,14,${0.14 + Math.random() * 0.16})`;
+    ctx.beginPath(); ctx.arc(x + 1.6, y + 1.8, r * 0.8, 0, Math.PI * 2); ctx.fill();
+  }
   for (let i = 0; i < 26; i++) {
     const x = Math.random() * 512, y = Math.random() * 384, r = 14 + Math.random() * 52;
     const gg = ctx.createRadialGradient(x, y, 0, x, y, r);
