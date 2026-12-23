@@ -2366,3 +2366,53 @@ PASS: street density, night, temple plaza, golden street, title/phone UI.
   torana medallion "sticker" at macro (2 sessions carried); harness nit
   ?time=0.78 golden shots are dusk not gold (use 0.72); real-device GPU
   profiling (still no device).
+
+## Session 48 (continued, this env) — the unjudged s48 fixes judged; paddy
+## fingerprints killed with Voronoi fields; apron gullies carved in geometry
+The previous env landed s48 code (flute meander, per-spur amp, stripe
+dropout + contrast compression, anti-sun haze, aerial fog far, torana
+repoussé v1) and died before any verdict. Ran tools/s48_mtn.mjs +
+s48_fieldmap.mjs and judged every shot myself.
+FAIL: (1) closeup_n + south_band apron = pale green draped cloth — the
+`far` melt curve (smoothstep 160-620) faded detGate AND wrap compression
+exactly at the 350-700 m band; plan-view relief (tools/s48b_plan.mjs) proved
+the GEOMETRY had cones + gullies there — shading was erasing them. (2) Tan
+plain carried dark curvy "fingerprint whorls" (south_band + aerial margins):
+the wobbled-grid paddy bund is a fully-connected LINE network, and with 54%
+of cells picking stubble tan it resolved as tan ground + dark quilting.
+(3) torana read as a brass BELL (smooth symmetric silhouette + one giant
+round niche). PASS: east/north giants, aerial city.
+- [x] far2 (smoothstep 340-820) now drives detGate, gentleK and the wrap
+      compression — aerial melt identical past ~820 m, mid band keeps its
+      sun. Paddy + snow-dither fades keep the old `far`.
+- [x] VORONOI PADDY: fields are now irregular patches from a jittered ~34 m
+      point grid (F1/F2), bund only along the thin F2-F1 seam (16% dark) —
+      no grid lines possible. Palette rebalanced ~42% grow / 33% stub /
+      25% ripe (54% stub made the floor a tan sheet).
+- [x] APRON DRAINAGE (geometry, not shader): radial V-gullies carved in
+      heightAt, ~39 m spacing at the apron, meandered, per-gully depth by a
+      second lattice, spurs between. First attempt put a ridged octave in
+      the per-pixel detH instead — aliased into contour-map spaghetti over
+      the WHOLE range in one screenshot; reverted. High-frequency relief
+      belongs in geometry where the bake grid lowpasses it (2.2 m az cells
+      at r=450).
+- [x] TERRACED TOE: terraceK extends the field mosaic onto gentle toe
+      slopes (y 8-40, steep <0.2-0.38) — at grazing angles shading
+      collapses and hue patchwork is the cue that survives; the drone
+      closeup's uniform sage sheet was exactly that band with one albedo.
+- [x] TORANA rework (city.js): Kirtimukha glory face at top centre — the
+      motif is a WIDE FANGED GRIMACE with small fierce eyes under heavy
+      brows (v1's face read as a friendly puppy, redone) — over a
+      pointed-arch sunk niche holding the chaitya (dome/harmika/13-step
+      spire kept); silhouette apex now rises to a point (was a smooth dome).
+- Gates: build passes; bughunt bad:[] / ERRORS none, 104 vehicles, all
+  finite; story 7/7, cash 3350, posOk; perf2 desktop 8375 calls / 8.83M
+  tris, phone 2456 / 3.93M (phone +9% calls vs s47b, no geometry added —
+  census variance; the perf2 teardown crash after the census is the known
+  non-fatal one). Re-shot all six mountain views + torana macro/range:
+  fingerprints gone, aprons read as dissected terraced slopes, east band
+  reads as hazy escarpment, torana reads as repoussé gilt work.
+- Carried forward: golden-hour anti-sun headings near-silhouette (mild);
+  real-device GPU profiling (still no device); harness nit ?time=0.72 shows
+  "Evening" not gold on the HUD label; closeup_n very-near band (r<420
+  flat zone) still smooth by design — it is the city-protection flat ring.

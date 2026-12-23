@@ -325,6 +325,27 @@ export function heightAt(az, r) {
             + (vnL(t, v * 6.2, 320, 3, SEED + 45) - 0.5) * 5.0;
   h += det * inBand;
 
+  // s48b APRON DRAINAGE: the 380-600 m apron (between the city edge and the
+  // foothill front) kept reading as draped cloth in the closeups. Root cause
+  // chain: its only relief was (a) smoothstep-lattice det = smooth bumps and
+  // (b) per-pixel shader relief = aliasing when given sharp shapes (the s48b
+  // ridged-detH attempt turned the whole band into contour-map spaghetti).
+  // Real dissected slopes have DRAINAGE: V-gullies running down-slope, which
+  // is a GEOMETRY feature — carve radial gullies here, where the bake grid
+  // (2.2 m az x 5.7 m radial at r=450) lowpasses them correctly. ~39 m
+  // spacing at the apron, meandered, per-gully depth picked by a second
+  // lattice; spurs between gullies lift slightly so the cuts read.
+  const apron = smooth(355, 430, r) * (1.0 - smooth(540, 680, r));
+  if (apron > 0.001) {
+    const gw = (vnL(t, r / 130, 60, 2, SEED + 555) - 0.5) * 2.6;
+    const gx = t * 72 + gw;
+    const tri = Math.abs((((gx % 1) + 1) % 1) * 2 - 1); // 1 at gully centre-line
+    const gd = vnL(t, r / 210, 24, 2, SEED + 777);
+    const gully = Math.pow(tri, 1.7) * (0.35 + 0.65 * gd * gd) * 20.0;
+    const spur = Math.pow(1 - tri, 2.2) * 5.0 * (0.3 + 0.7 * gd);
+    h += (-gully + spur) * apron;
+  }
+
   // RADIAL HEIGHT CAP: rim hills ~90 m, giants ~380 m (~25 deg at 800 m).
   // The cap sits ABOVE the typical peak — tanh rounds only the extreme
   // tail (v2: cap grew with the closer, taller band; v1's 370 m cap was
@@ -456,6 +477,14 @@ void main() {
   // v4: fade starts closer — the 280-750 band still left dither speckles
   // on the far ring from a 430 m aerial (s46v2_aerial_high).
   float far = smoothstep(160.0, 620.0, dist);
+  // s48b: far starts melting at 160 m — right for the snow-dither and paddy
+  // fades, but the SAME curve drove the relief (detGate) and lit/shade
+  // contrast (wrap compression) fades, so the 400-700 m foothill band lost
+  // both exactly where the closeup verdicts keep failing ("draped cloth"):
+  // the GEOMETRY has gullies and cones there (plan-view relief evidence),
+  // the shading erased them. far2 keeps the aerial melt (identical past
+  // ~820 m) while the mid band keeps its sun.
+  float far2 = smoothstep(340.0, 820.0, dist);
 
   // s47 PADDY PLAIN: the valley floor (y under ~11 m) was one uniform olive
   // sheet from the city edge to the rim (fresh-eyes verdicts s45/s46/s47:
@@ -465,19 +494,42 @@ void main() {
   // Hard-edged cell picks in world (arc, radial) metres so the pattern sits
   // still; contrast melts with distance.
   float plainK = smoothstep(11.0, 5.0, y);
-  if (plainK > 0.02) {
+  // s48b TERRACED TOE: fields climb the gentle lower slopes of the apron
+  // (real valley toes are contour terraces, not grass). At grazing angles
+  // shading collapses and hue patchwork is the cue that survives — the
+  // uniform sage sheet in the drone closeups was exactly this band with
+  // one albedo.
+  float terraceK = smoothstep(8.0, 14.0, y) * (1.0 - smoothstep(40.0, 95.0, y))
+                 * (1.0 - smoothstep(0.20, 0.38, steep));
+  float fieldK = max(plainK, terraceK);
+  if (fieldK > 0.02) {
     // s47b GRID FIX: the cells were keyed in POLAR space (arc, radial) and
     // the eye read exactly that — concentric field bands curving around the
-    // whole valley (south_band evidence). Fields on a valley floor are
-    // IRREGULAR patches, so: square world-grid cells, borders WOBBLED by
-    // low-freq value noise (no wrap, no arcs, no straight quilt lines).
+    // whole valley (south_band evidence).
+    // s48b FINGERPRINT FIX: the wobbled GRID still read as quilting — the
+    // bund is a fully-connected LINE between every pair of neighbours, and
+    // with 54% of cells picking stubble tan the mosaic resolved as tan
+    // ground with dark curvy lines (fingerprint whorls on south_band +
+    // aerial margins). Real paddies are irregular PATCHES: Voronoi cells
+    // from a jittered ~34 m point grid — patch shapes with no preferred
+    // direction, bund only along the thin F2-F1 seam.
     vec2 g = vWorld.xz;
-    float wb = vn2(g / 40.0, 7.7) - 0.5;
-    float wb2 = vn2(g / 71.0, 43.1) - 0.5;
-    vec2 q = g / 26.0 + vec2(wb + wb2 * 0.6, wb2 - wb * 0.6) * 1.4;
-    vec2 iq = floor(q);
-    float f1 = hash1(iq.x * 57.31 + iq.y * 131.71);
-    float f2 = hash1(iq.x * 23.77 + iq.y * 269.5 + 91.3);
+    vec2 gp = g / 34.0;
+    vec2 base_cell = floor(gp);
+    float d1 = 1e9, d2 = 1e9;
+    vec2 id1 = vec2(0.0);
+    for (int dy = -1; dy <= 1; dy++)
+      for (int dx = -1; dx <= 1; dx++) {
+        vec2 cid = base_cell + vec2(float(dx), float(dy));
+        vec2 pt = cid + vec2(
+          hash1(cid.x * 57.31 + cid.y * 131.71 + 7.7) - 0.5,
+          hash1(cid.x * 23.77 + cid.y * 269.5 + 43.1) - 0.5) * 0.92;
+        float dd = length(pt - gp);
+        if (dd < d1) { d2 = d1; d1 = dd; id1 = cid; }
+        else if (dd < d2) d2 = dd;
+      }
+    float f1 = hash1(id1.x * 57.31 + id1.y * 131.71);
+    float f2 = hash1(id1.x * 23.77 + id1.y * 269.5 + 91.3);
     // s47b PALETTE: the s47 picks (0.30,0.40,0.20 green / 0.50,0.44,0.23
     // gold) are saturated CONFETTI against the dusty plain (north/east eye
     // verdicts). Real valley paddies read dusty: muted rice green, ripe
@@ -486,18 +538,19 @@ void main() {
     vec3 grow = vec3(0.328, 0.360, 0.232);
     vec3 stub = vec3(0.402, 0.370, 0.286);
     vec3 ripe = vec3(0.448, 0.402, 0.252);
-    vec3 palb = mix(stub, grow, step(0.46, f1));
-    palb = mix(palb, ripe, step(0.74, f2) * step(0.46, f1));
-    palb *= 0.90 + 0.20 * hash1(iq.x * 91.7 + iq.y * 47.9 + 5.1);
-    // mud bunds: dark raised edges between fields, following the wobbled
-    // border (bf -> 0.5 at the cell edge)
-    vec2 bf = abs(fract(q) - 0.5);
-    float bund = smoothstep(0.36, 0.5, max(bf.x, bf.y));
-    palb *= 1.0 - bund * 0.24;
+    // s48b: 54% stub made the floor a tan sheet; a working valley in season
+    // reads mostly growing rice — ~42% grow / 33% stub / 25% ripe.
+    vec3 palb = f1 < 0.42 ? grow : (f1 < 0.75 ? stub : ripe);
+    palb *= 0.90 + 0.20 * hash1(id1.x * 91.7 + id1.y * 47.9 + 5.1);
+    // mud bunds: dark rim ONLY along the Voronoi seam (F2-F1 small), thin
+    // and subtle — a mud bund between fields, not the grid's dark line
+    // network over the whole floor.
+    float seam = smoothstep(2.6, 0.7, d2 - d1);
+    palb *= 1.0 - seam * 0.16;
     // s47: the seam-fixed mosaic read as a crisp pixel-quilt from the city
     // edge (27 m cells surviving at 55% contrast half a kilometre out);
     // distant fields must melt toward the haze the way real paddies do.
-    alb = mix(alb, palb, plainK * (1.0 - far * 0.62));
+    alb = mix(alb, palb, fieldK * (1.0 - far * 0.62));
   }
 
   // s22: all (t, y)-keyed terms get a face-wobble offset from the baked
@@ -560,11 +613,11 @@ void main() {
   // above 10 m — the relief carried no per-facet sun. Gate: steep faces
   // only, faded with distance (haze-melted giants must stay smooth), calmed
   // on snowfields (snow is smooth; ribs there read as drips).
-  float detGate = steep * (1.0 - far * 0.85) * (1.0 - snowK * 0.85);
+  float detGate = steep * (1.0 - far2 * 0.85) * (1.0 - snowK * 0.85);
   // s47: gentle ground gets relief too — the valley floor and toe aprons
   // were mathematically flat sheets (detGate was steep-only; the s46
   // carried "smooth apron" verdict). Field terraces catch the sun.
-  detGate = max(detGate, plainK * 0.30 * (1.0 - far * 0.7));
+  detGate = max(detGate, max(plainK * 0.30, terraceK * 0.35) * (1.0 - far * 0.7));
   // s47b APRON BAND: the closeup verdict survived s47 because the toe
   // aprons sit ABOVE the paddy plain (y ~14-150, gentle) — plainK is zero
   // there and the steep gate never fires, so the whole mid apron stayed a
@@ -573,7 +626,7 @@ void main() {
   float gentleK = (1.0 - smoothstep(0.26, 0.48, steep))
                 * smoothstep(9.0, 22.0, y)
                 * (1.0 - smoothstep(150.0, 260.0, y))
-                * 0.55 * (1.0 - far * 0.55);
+                * 0.55 * (1.0 - far2 * 0.55);
   detGate = max(detGate, gentleK);
   if (detGate > 0.02) {
     float rad = max(length(vWorld.xz), 320.0);
@@ -600,7 +653,7 @@ void main() {
   // compresses exactly this: beyond ~200 m the lit/shade gap slides toward a
   // common midtone (near flanks keep full contrast — the s18 lesson: shadows
   // must read as shadows close-in).
-  wrap = mix(wrap, 0.52, far * 0.42);
+  wrap = mix(wrap, 0.52, far2 * 0.42);
   // ambient rises with elevation: high massifs sit in open skylight (the
   // analytic pass carried a dayClear screen lift for the same reason — here
   // the real geometry lets it be a light term)

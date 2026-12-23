@@ -1463,39 +1463,114 @@ function makeToranaTexture() {
     ctx.fillStyle = LITE;
     ctx.beginPath(); ctx.arc(x - 1.3, y - 1.3, 1.8, 0, Math.PI * 2); ctx.fill();
   }
-  // sunk central niche + chaitya (stupa) motif — dome, harmika, 13-step
-  // spire as stacked bars, crescent-moon and sun-drop finial
-  // s48 ANTI-STICKER: repoussé light comes from above — every raised element
-  // gets a LITE top edge and a DARK bottom shadow, and the sunk niche itself
-  // shades bottom-dark. The flat silhouette read ("sticker" nit, s43/s47b)
-  // came from all elements having the same flat fill.
-  ctx.fillStyle = 'rgba(122,86,22,0.55)';
-  ctx.beginPath(); ctx.arc(256, 205, 92, 0, Math.PI * 2); ctx.fill();
-  // sunk niche: bottom-inner shadow pool
-  const ns = ctx.createLinearGradient(0, 120, 0, 300);
-  ns.addColorStop(0, 'rgba(255,232,150,0.22)');
-  ns.addColorStop(0.55, 'rgba(0,0,0,0)');
-  ns.addColorStop(1, 'rgba(50,34,8,0.42)');
-  ctx.fillStyle = ns;
-  ctx.beginPath(); ctx.arc(256, 205, 90, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = DARK; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.arc(256, 205, 92, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = LITE; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(256, 205, 89, 0, Math.PI * 2); ctx.stroke();
+  // s48c BELL FIX: the giant round sunk niche made the board read as a brass
+  // bell with a medallion. A real torana is organised around KIRTIMUKHA —
+  // the grimacing glory-face at top centre — over a pointed-arch niche
+  // holding the chaitya. Layout: face ~y118, niche arch apex ~y150, chaitya
+  // base ~y300, makara wings at the bottom corners (kept below).
   const emboss = (draw) => { // raised-element pass: dark under, shape, light over
     ctx.save(); ctx.translate(1.8, 2.6); ctx.fillStyle = 'rgba(64,44,10,0.7)'; draw(); ctx.restore();
     ctx.fillStyle = '#c99b3a'; draw();
     ctx.save(); ctx.translate(-1.4, -2.0); ctx.fillStyle = 'rgba(255,238,170,0.8)'; draw(); ctx.restore();
   };
-  emboss(() => { ctx.beginPath(); ctx.arc(256, 252, 46, Math.PI, 0); ctx.fill(); });      // dome
-  emboss(() => ctx.fillRect(247, 196, 18, 12));                                           // harmika
+  // sunk pointed-arch niche: fill + bottom shadow pool + rim
+  ctx.fillStyle = 'rgba(112,76,16,0.62)';
+  ctx.beginPath();
+  ctx.moveTo(168, 306);
+  ctx.quadraticCurveTo(172, 208, 256, 158);
+  ctx.quadraticCurveTo(340, 208, 344, 306);
+  ctx.closePath();
+  ctx.fill();
+  const ns = ctx.createLinearGradient(0, 158, 0, 306);
+  ns.addColorStop(0, 'rgba(255,232,150,0.20)');
+  ns.addColorStop(0.55, 'rgba(0,0,0,0)');
+  ns.addColorStop(1, 'rgba(50,34,8,0.42)');
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(168, 306);
+  ctx.quadraticCurveTo(172, 208, 256, 158);
+  ctx.quadraticCurveTo(340, 208, 344, 306);
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = ns;
+  ctx.fillRect(160, 150, 200, 160);
+  ctx.restore();
+  ctx.strokeStyle = DARK; ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(168, 306);
+  ctx.quadraticCurveTo(172, 208, 256, 158);
+  ctx.quadraticCurveTo(340, 208, 344, 306);
+  ctx.stroke();
+  ctx.strokeStyle = LITE; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(165, 306);
+  ctx.quadraticCurveTo(169, 205, 256, 154);
+  ctx.quadraticCurveTo(343, 205, 347, 306);
+  ctx.stroke();
+  // KIRTIMUKHA — the glory face under the peak. The motif is dominated by a
+  // WIDE GRIMACING MOUTH (it is the mouth of glory, devouring itself); eyes
+  // sit small and fierce above heavy brows, cheeks flare into scroll horns.
+  // s48c v2: the first pass read as a friendly puppy — the mouth must DOMINATE.
+  emboss(() => { ctx.beginPath(); ctx.ellipse(256, 118, 52, 40, 0, 0, Math.PI * 2); ctx.fill(); }); // face
+  // mouth: huge dark grin band across the lower face, top + bottom fangs
+  ctx.fillStyle = 'rgba(52,34,8,0.92)';
+  ctx.beginPath(); ctx.ellipse(256, 132, 42, 17, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e8c66a';
+  for (const tx of [-30, -16, -2, 12, 26]) {                       // upper teeth
+    ctx.beginPath(); ctx.moveTo(256 + tx, 118); ctx.lineTo(256 + tx + 9, 118); ctx.lineTo(256 + tx + 4.5, 130); ctx.closePath(); ctx.fill();
+  }
+  for (const tx of [-24, -8, 8, 24]) {                             // lower teeth
+    ctx.beginPath(); ctx.moveTo(256 + tx, 147); ctx.lineTo(256 + tx + 8, 147); ctx.lineTo(256 + tx + 4, 136); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#e8c66a';                                       // corner fangs
+  for (const dir of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(256 + dir * 38, 120);
+    ctx.quadraticCurveTo(256 + dir * 46, 136, 256 + dir * 34, 146);
+    ctx.quadraticCurveTo(256 + dir * 34, 132, 256 + dir * 30, 122);
+    ctx.closePath(); ctx.fill();
+  }
+  // eyes: small, fierce, under heavy angled brows
+  emboss(() => { ctx.beginPath(); ctx.arc(234, 96, 8.5, 0, Math.PI * 2); ctx.fill(); });
+  emboss(() => { ctx.beginPath(); ctx.arc(278, 96, 8.5, 0, Math.PI * 2); ctx.fill(); });
+  ctx.fillStyle = DARK;
+  ctx.beginPath(); ctx.arc(234, 97, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(278, 97, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 7;
+  for (const dir of [-1, 1]) {                                     // heavy angled brows
+    ctx.strokeStyle = 'rgba(64,44,10,0.9)';
+    ctx.beginPath();
+    ctx.moveTo(256 + dir * 20, 82);
+    ctx.lineTo(256 + dir * 46, 90);
+    ctx.stroke();
+  }
+  // nose: small ridged bar between the eyes
+  emboss(() => ctx.fillRect(251, 100, 10, 9));
+  // brow / flame curls flanking the face
+  ctx.strokeStyle = DARK; ctx.lineWidth = 6;
+  for (const dir of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(256 + dir * 56, 92);
+    ctx.quadraticCurveTo(256 + dir * 82, 80, 256 + dir * 78, 116);
+    ctx.stroke();
+    ctx.strokeStyle = LITE; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(256 + dir * 54, 90);
+    ctx.quadraticCurveTo(256 + dir * 78, 80, 256 + dir * 74, 112);
+    ctx.stroke();
+    ctx.strokeStyle = DARK; ctx.lineWidth = 6;
+  }
+  // chaitya in the niche: dome, harmika, 13-step spire, crescent + sun
+  emboss(() => { ctx.beginPath(); ctx.arc(256, 288, 44, Math.PI, 0); ctx.fill(); });      // dome
+  emboss(() => ctx.fillRect(248, 232, 16, 11));                                           // harmika
   for (let i = 0; i < 13; i++) {                                                          // spire steps
-    const w = 15 - i * 0.9;
-    emboss(() => ctx.fillRect(256 - w / 2, 192 - i * 5.5, w, 4.4));
+    const w = 14 - i * 0.85;
+    emboss(() => ctx.fillRect(256 - w / 2, 228 - i * 5.2, w, 4.2));
   }
   ctx.strokeStyle = LITE; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(256, 252, 44, Math.PI, 0); ctx.stroke();    // dome rim light
-  ctx.beginPath(); ctx.moveTo(256, 118); ctx.lineTo(256, 132); ctx.stroke();
+  ctx.beginPath(); ctx.arc(256, 288, 42, Math.PI, 0); ctx.stroke();    // dome rim light
+  // crescent moon + sun disc above the spire
+  ctx.strokeStyle = LITE; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(256, 162, 10, Math.PI * 0.25, Math.PI * 1.75); ctx.stroke();
   // flanking naga scrolls: coiled spirals descending from the niche
   const scroll = (sx, dir) => {
     ctx.strokeStyle = DARK; ctx.lineWidth = 7;
@@ -3523,14 +3598,17 @@ export function buildCity(scene) {
         emissive: 0xffb35c, emissiveMap: toranaTex, emissiveIntensity: 0.12,
       });
       templeGlowMats.push(toranaMat);
+      // s48c: the apex met in a smooth dome — the silhouette read as a brass
+      // bell. Real torana tops rise to a distinct POINT (the finial sits on
+      // it), so the last curves now meet at a cusp.
       const sh = new THREE.Shape();
       sh.moveTo(-1.32, -0.02);
       sh.quadraticCurveTo(-0.92, -0.3, -0.55, -0.2);
       sh.quadraticCurveTo(0, -0.1, 0.55, -0.2);
       sh.quadraticCurveTo(0.92, -0.3, 1.32, -0.02);
       sh.quadraticCurveTo(1.38, 0.42, 0.78, 0.74);
-      sh.quadraticCurveTo(0.34, 0.98, 0, 1.14);
-      sh.quadraticCurveTo(-0.34, 0.98, -0.78, 0.74);
+      sh.quadraticCurveTo(0.3, 1.0, 0, 1.24);
+      sh.quadraticCurveTo(-0.3, 1.0, -0.78, 0.74);
       sh.quadraticCurveTo(-1.38, 0.42, -1.32, -0.02);
       const toranaGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 });
       staticAdd(toranaMat, toranaGeo, tx, plinthTop + 3.0, tz + 3.35);
