@@ -1014,6 +1014,17 @@ function applyFog(dt) {
     // truth so high cameras see the plain converge on full haze.
     if (sky && sky.field) sky.field.uniforms.uHazeBase.value = 235 * (1 - farT);
   }
+  // s47 AERIAL RING FIX: the ridgefield hazed toward the DOME horizon tone
+  // while the base ground plane inside its inner edge hazed with scene.fog
+  // (daynight lerps it 45% toward warm FOG_DUST) — two different haze
+  // colours meeting at r~336-500 drew a crisp circular ring in every aerial
+  // (s47 rim verdicts; the "disc edge" was this seam, not the mesh edge).
+  // The ridge now hazes toward the SAME colour as everything else, and
+  // applyFog is the one place the harness also steps.
+  if (sky && sky.field) sky.field.uniforms.uHazeColor.value.copy(scene.fog.color);
+  // s47: the dome's below-horizon band paints the fog colour too (see
+  // DOME_FRAG) so the sliver past the ridge apron never reads as an edge.
+  if (sky && sky.domeUniforms) sky.domeUniforms.uFogColor.value.copy(scene.fog.color);
 }
 window.__applyFog = applyFog;
 
@@ -1320,8 +1331,10 @@ function step(dt) {
         m.emissiveIntensity = 0.4 * (1 - dayNight.nightFactor * 0.88);
       }
       // Street-lamp light pools glow with the night, die in power cuts
-      // (0.34: at 0.45 the additive quad + bloom blew to a white flood)
-      if (city.lampPoolMat) city.lampPoolMat.opacity = glow * 0.34;
+      // (0.34: at 0.45 the additive quad + bloom blew to a white flood.
+      // s47: mid-block pools at 0.34 were invisible over the old corner-only
+      // spacing — 0.40 keeps the flood margin while the pool actually reads)
+      if (city.lampPoolMat) city.lampPoolMat.opacity = glow * 0.40;
       // Stupa butter-lamp glow: warm pool of real light on the temple square.
       // Flames keep burning through loadshedding (half brightness), like a
       // real shrine that doesn't run off the grid.

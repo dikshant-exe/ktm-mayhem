@@ -30,6 +30,7 @@ void main() {
 const DOME_FRAG = `
 uniform vec3 topColor;
 uniform vec3 horizonColor;
+uniform vec3 uFogColor;   // s47: scene.fog colour — painted BELOW the horizon
 uniform vec3 sunDir;
 uniform float sunGlow;    // 0..1, scales with sun height
 uniform float nightFactor;
@@ -55,6 +56,14 @@ void main() {
   float h = clamp(vDir.y, 0.0, 1.0);
   // Zenith -> horizon; horizon carries a warm dust band (Kathmandu haze)
   vec3 c = mix(horizonColor, topColor, pow(h, 0.55));
+  // s47 AERIAL BAND FIX: below the horizon the dome used to keep painting
+  // the pale-blue horizon tone. The ridgefield apron ends at ~2600 m, so
+  // from any high camera a sliver of below-horizon dome showed past the
+  // plain — reading as a crisp circular disc edge against the hazed ground
+  // (the s46 "disc edge gone" claim never survived other aim angles).
+  // Real ground past the haze limit IS the fog colour, so the below-horizon
+  // dome paints uFogColor (kept in sync from scene.fog by main.js).
+  c = mix(uFogColor, c, smoothstep(-0.10, 0.004, vDir.y));
   // Dust band hugging the horizon, strongest just above it
   float dust = exp(-abs(vDir.y - 0.02) * 26.0);
   c = mix(c, horizonColor * vec3(1.05, 1.0, 0.9), dust * (1.0 - nightFactor) * 0.4);
@@ -350,6 +359,9 @@ export class Sky {
     this.domeUniforms = {
       topColor: { value: new THREE.Color(0x5b9bd0) },
       horizonColor: { value: new THREE.Color(0xd8dcc8) },
+      // s47: kept in sync with scene.fog.color from main.js applyFog — the
+      // below-horizon dome must equal fully-fogged ground (see DOME_FRAG).
+      uFogColor: { value: new THREE.Color(0xcdd3d6) },
       sunDir: { value: new THREE.Vector3(0.4, 0.5, 0.2) },
       sunGlow: { value: 1 },
       nightFactor: { value: 0 },
@@ -358,7 +370,13 @@ export class Sky {
       uSunsetK: { value: 0 },
     };
     const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(420, 32, 16),
+      // s47: radius 420 left every aerial camera ABOVE the dome — downward
+      // rays missed it and flat scene.background (deep blue) painted the
+      // whole below-horizon area, the other half of the aerial "disc edge".
+      // 1200 encloses the max camera height (~430 m) within the 1500 far
+      // plane; the apron past 1200 m it occludes is >=99% haze, i.e. the
+      // same fog colour the dome now paints below the horizon.
+      new THREE.SphereGeometry(1200, 32, 16),
       new THREE.ShaderMaterial({
         uniforms: this.domeUniforms,
         vertexShader: DOME_VERT,
@@ -606,7 +624,15 @@ export class Sky {
       u.uNightK.value = ridgeK;
       u.uGlowK.value = glowK;
       u.uDayK.value = 1 - effNight;
-      u.uHazeColor.value.copy(this.domeUniforms.horizonColor.value);
+      // s47: uHazeColor used to copy the dome horizon tone here, but the
+      // whole rest of the world (Lambert ground, city, roads) hazes with
+      // scene.fog.color — warmer dust-grey than the dome. The mismatch drew
+      // a crisp aerial ring where the two systems meet (s47 verdict). The
+      // ridge haze colour is now driven from main.js applyFog (fog color is
+      // the single source of truth); updating it from the dome here would
+      // fight that copy every frame.
+      // uHazeBase is driven from main.js applyFog (camera-height curve shared
+      // with fog far — one source of truth).
       // uHazeBase is driven from main.js applyFog (camera-height curve shared
       // with fog far — one source of truth).
       const sy = sunDirWorld ? sunDirWorld.y : 0.5;

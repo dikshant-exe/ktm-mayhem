@@ -6,6 +6,8 @@ const SKY_SUNSET = new THREE.Color(0xd97742);
 // Haze tint: only slightly warmer than the sky. A strongly tan fog left
 // distant blocks reading as dark pasted slabs against the paler sky.
 const FOG_DUST = new THREE.Color(0xcdd3d6);
+// s47: dusty-amber low-sun fog (see the golden-hour note in update())
+const FOG_SUNSET = new THREE.Color(0xe0b184);
 const FOG_NIGHT = new THREE.Color(0x131d3e);
 const GROUND_NIGHT = new THREE.Color(0x3a4457);
 
@@ -73,9 +75,13 @@ export class DayNight {
     // floors drop to ~57% of lit (was ~68%) while canyon floors stay lit by
     // hemi + the warm fill. s18lum.mjs surveys the road floor before/after.
     this.sun.intensity = (0.15 + daylight * 2.55) * (1 - rain * 0.72);
-    // Low sun cuts through dust: deep amber at dawn/dusk, near-white at noon
+    // Low sun cuts through dust: deep amber at dawn/dusk, near-white at noon.
+    // s47: the old lerp topped out at soft peach 0xffb066@57% — street shots
+    // at time 0.72 had no gold in them at all. Two-stage: peach, then a
+    // squared deep-amber pull that only bites near the horizon.
     const sunWarmth = 1 - THREE.MathUtils.clamp(this.sunHeight * 1.8, 0, 1);
-    this.sun.color.setHex(0xfff1dc).lerp(new THREE.Color(0xffb066), sunWarmth * 0.85);
+    this.sun.color.setHex(0xfff1dc).lerp(new THREE.Color(0xffa055), sunWarmth * 0.85)
+      .lerp(new THREE.Color(0xff8438), sunWarmth * sunWarmth * 0.6);
     // Sky+bounce fill. The old curve (0.42 + daylight*0.95) left shadowed
     // street canyons at 15-25/255 luminance from mid-morning to mid-evening
     // (sunHeight 0.3-0.7, s12 evidence) — the sun was fully blocked by
@@ -83,11 +89,18 @@ export class DayNight {
     // night with a navy cast. Real canyon shade lives on sky + facade
     // bounce, so ambient must carry most of the daytime street.
     this.hemi.intensity = (0.5 + daylight * 2.5) * (1 - rain * 0.55) + rain * 1.6 * daylight + rain * 0.16;
+    // s47 GOLDEN HOUR: with the sun low, real streets go WARM and the ambient
+    // share drops — the old mix (hemi 1.87 neutral + peachy sun 1.55) averaged
+    // into flat gray "overcast dim" light with zero gold in it (s47
+    // golden_sunward verdict). Now: the low-sun window trims the ambient and
+    // tints it dust-warm, so the sun's amber actually reads on lit faces.
+    this.hemi.intensity *= 1 - sunWarmth * 0.32;
     // Day fill: warm dust-grey (KTM shade bounce is dust-colored, not
     // sky-blue). The old 0xc9d6de read navy-violet on shadowed asphalt.
     // Rain pushes it overcast-gray.
     this.hemi.color.setHex(0xd3d6cb).lerp(new THREE.Color(0x2a3560), this.effNight)
-      .lerp(new THREE.Color(0x9aa7b4), rain * 0.7);
+      .lerp(new THREE.Color(0x9aa7b4), rain * 0.7)
+      .lerp(new THREE.Color(0xd9b088), sunWarmth * 0.45 * (1 - this.effNight));
     if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color).lerp(new THREE.Color(0x3a2f26), this.effNight * 0.6);
 
     // Sky: blend night -> sunset -> day.
@@ -123,6 +136,10 @@ export class DayNight {
       // Valley haze: a touch warmer than the sky, so rooftops melt into the
       // horizon instead of standing out as gray slabs.
       this.fog.color.copy(c).lerp(FOG_DUST, 0.45 * (1 - this.effNight)).lerp(FOG_NIGHT, this.effNight * 0.4);
+      // s47 GOLDEN HOUR: dusk fog goes dusty-amber (dust forward-scatters the
+      // low sun hard). Keyed to sunsetAmt AND sky daylight so it never tints
+      // the night navy.
+      this.fog.color.lerp(FOG_SUNSET, sunsetAmt * 0.35 * (1 - this.effNight));
     }
 
     // Windows glow at night — unless the power is out. The old linear

@@ -3720,7 +3720,29 @@ export function buildCity(scene) {
     const lampPts = [];
     for (const rx of roads) {
       for (const rz of roads) {
-        lampPts.push([rx + ROAD_HALF + 0.3, rz + ROAD_HALF + 0.3]);
+        // corners: arm points -x as built (verified in night shots)
+        lampPts.push([rx + ROAD_HALF + 0.3, rz + ROAD_HALF + 0.3, 0]);
+      }
+    }
+    // s47 MID-BLOCK LAMPS: lamps existed ONLY at intersection corners, so
+    // every mid-block stretch (36 m of road) was a pitch-black void between
+    // pools at night (s47 street_night verdict — the road read as a hole in
+    // the world). One pole per segment midpoint, alternating kerb sides so
+    // the pattern zig-zags like a real street. Same instanced pole/shade/
+    // lens/pool set — a few hundred more instances, zero extra draw calls.
+    // ry rotates the whole fixture so the arm/shade/pool point INTO the road
+    // (a west-kerb lamp with its arm aimed off-road would read as a mistake).
+    const A = ROAD_HALF + 0.3;
+    let lampSide = 1;
+    for (let ri = 0; ri < roads.length; ri++) {
+      for (let gi = 0; gi < roads.length - 1; gi++) {
+        const mid = (roads[gi] + roads[gi + 1]) / 2;
+        lampSide = -lampSide;
+        // north-south road segment (constant rx): arm aims across the road
+        lampPts.push([roads[ri] + lampSide * A, mid, lampSide > 0 ? 0 : Math.PI]);
+        lampSide = -lampSide;
+        // east-west road segment (constant rz): arm aims across the road
+        lampPts.push([mid, roads[ri] + lampSide * A, lampSide > 0 ? -Math.PI / 2 : Math.PI / 2]);
       }
     }
     const lampPoles = new THREE.InstancedMesh(lampPoleGeo, lampPoleMat, lampPts.length);
@@ -3738,14 +3760,23 @@ export function buildCity(scene) {
     const lampPools = new THREE.InstancedMesh(poolGeo, lampPoolMat, lampPts.length);
     const q0 = new THREE.Quaternion();
     const qFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
-    lampPts.forEach(([lx, lz], k) => {
-      m4.compose(new THREE.Vector3(lx, 0, lz), q0, new THREE.Vector3(1, 1, 1));
+    const qLamp = new THREE.Quaternion();
+    const eLamp = new THREE.Euler();
+    lampPts.forEach(([lx, lz, ry], k) => {
+      eLamp.set(0, ry, 0);
+      qLamp.setFromEuler(eLamp);
+      m4.compose(new THREE.Vector3(lx, 0, lz), qLamp, new THREE.Vector3(1, 1, 1));
       lampPoles.setMatrixAt(k, m4);
-      m4.compose(new THREE.Vector3(lx, 0, lz), q0, new THREE.Vector3(1, 1, 1));
+      m4.compose(new THREE.Vector3(lx, 0, lz), qLamp, new THREE.Vector3(1, 1, 1));
       lampShades.setMatrixAt(k, m4);
-      m4.compose(new THREE.Vector3(lx - 0.5, 5.12, lz), q0, new THREE.Vector3(1, 1, 1));
+      // arm tip: local (-0.5, 0) rotated by ry -> (-0.5*cos ry, 0.5*sin ry)
+      m4.compose(new THREE.Vector3(lx - 0.5 * Math.cos(ry), 5.12, lz + 0.5 * Math.sin(ry)), qLamp, new THREE.Vector3(1, 1, 1));
       lampLenses.setMatrixAt(k, m4);
-      m4.compose(new THREE.Vector3(lx - 0.5, 0.07, lz), qFlat, new THREE.Vector3(1, 1, 1));
+      // s47: the pool is centred 2.5 m INTO the road along the arm direction
+      // (a kerb-centred 10.5 m quad only ever covered the pavement half of
+      // the asphalt — verified in the s47e close shot: crisp pool on the
+      // footpath, road still black next to it).
+      m4.compose(new THREE.Vector3(lx - 2.5 * Math.cos(ry), 0.07, lz + 2.5 * Math.sin(ry)), qFlat, new THREE.Vector3(1, 1, 1));
       lampPools.setMatrixAt(k, m4);
     });
     lampPoles.castShadow = true;

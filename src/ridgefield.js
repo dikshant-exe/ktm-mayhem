@@ -427,15 +427,25 @@ void main() {
   float plainK = smoothstep(11.0, 5.0, y);
   if (plainK > 0.02) {
     float rad = max(length(vWorld.xz), 1.0);
-    float arcM = az * rad;
-    vec2 fc = vec2(arcM, rad) / 27.0;
-    float f1 = hash1(dot(floor(fc), vec2(127.1, 311.7)));
-    float f2 = hash1(dot(floor(fc * 2.3 + 17.0), vec2(269.5, 183.3)));
+    // s47 SEAM FIX: the cells were keyed on arcM = az*rad, whose SIGN FLIPS
+    // at the atan wrap (az=+-pi, due north) — the field mosaic had a hard
+    // vertical mirror-cut line over every north view. Key cells on a WRAPPED
+    // integer ring index instead: nc cells of ~27 m arc around the whole
+    // circle, hashed mod nc so t=0.999->0.001 continues seamlessly.
+    float nc = max(floor(TAU * rad / 27.0), 4.0);
+    float cx = (az / TAU) * nc + 0.5;              // ring cell coordinate
+    float cz = rad / 27.0;
+    float ix = mod(floor(cx), nc), fx = fract(cx);
+    float f1 = hash1(ix + floor(cz) * 131.71);
+    float f2 = hash1(mod(floor(cx * 2.3) + 3.0, nc * 2.3) + floor(cz * 2.3 + 17.0) * 269.5);
     vec3 palb = mix(vec3(0.400, 0.352, 0.238), vec3(0.300, 0.404, 0.198), step(0.48, f1));
     palb = mix(palb, vec3(0.500, 0.440, 0.230), step(0.74, f2) * step(0.48, f1));
-    vec2 bf = abs(fract(fc) - 0.5);
+    vec2 bf = vec2(abs(fx - 0.5), abs(fract(cz) - 0.5));
     palb *= 1.0 - smoothstep(0.40, 0.5, max(bf.x, bf.y)) * 0.20;
-    alb = mix(alb, palb, plainK * (1.0 - far * 0.55));
+    // s47: the seam-fixed mosaic read as a crisp pixel-quilt from the city
+    // edge (27 m cells surviving at 55% contrast half a kilometre out);
+    // distant fields must melt toward the haze the way real paddies do.
+    alb = mix(alb, palb, plainK * (1.0 - far * 0.78));
   }
 
   // s22: all (t, y)-keyed terms get a face-wobble offset from the baked
@@ -592,21 +602,36 @@ export function buildRidgeField(scene) {
   const RR = 144;           // radial steps (~6.25 m — resolves the rim front + det grain)
   const R0 = 336, R1 = 1150; // s44: inner edge past the 325m city corner (was 250 @ 9x9)
   const dr = (R1 - R0) / RR;
+  // s47 AERIAL RIM FIX: the old mesh ENDED at 1150. From any high camera the
+  // far edge sat at ~92% haze (dist~1450, K=1/560) — the residual 8% plain
+  // tone drew a crisp circular rim against the dome below the horizon, and
+  // white cloud specks floated past it (s47 aerial verdicts; the s46
+  // "disc edge gone" claim only held for the aims it was checked at).
+  // Extended coarse apron: ~16% radius growth per row out to 2600 m, where
+  // EVERY gameplay-reachable camera sees >=99% haze — the plain converges
+  // into the horizon tone and the rim disappears. heightAt past the peak
+  // band is pedestal + paddy undulation, so the apron is flat by design.
+  const radExtra = [];
+  for (let r = R1 * 1.16; r < 2600; r *= 1.16) radExtra.push(r);
+  const RRt = RR + radExtra.length;
+  const radii = [];
+  for (let j = 0; j < RR; j++) radii.push(R0 + (j + 0.5) * dr);
+  for (const r of radExtra) radii.push(r);
 
   // Height grid, azimuth-wrapping
-  const H = new Float32Array(AZ * RR);
-  for (let j = 0; j < RR; j++) {
-    const r = R0 + (j + 0.5) * dr;
+  const H = new Float32Array(AZ * RRt);
+  for (let j = 0; j < RRt; j++) {
+    const r = radii[j];
     for (let i = 0; i < AZ; i++) {
       H[j * AZ + i] = heightAt((i / AZ) * TAU, r);
     }
   }
 
-  const positions = new Float32Array(AZ * RR * 3);
-  const normals = new Float32Array(AZ * RR * 3);
+  const positions = new Float32Array(AZ * RRt * 3);
+  const normals = new Float32Array(AZ * RRt * 3);
   const dz = 2.0; // az sample step in metres for the normal finite difference
-  for (let j = 0; j < RR; j++) {
-    const r = R0 + (j + 0.5) * dr;
+  for (let j = 0; j < RRt; j++) {
+    const r = radii[j];
     for (let i = 0; i < AZ; i++) {
       const idx = j * AZ + i;
       const a = (i / AZ) * TAU;
@@ -615,13 +640,16 @@ export function buildRidgeField(scene) {
       positions[idx * 3 + 1] = H[idx];
       positions[idx * 3 + 2] = ca * r;
       // Normal via central differences; azimuth wraps (i±1 mod AZ), radius
-      // clamps at the grid edges.
+      // clamps at the grid edges. s47: radial spacing now VARIES (coarse
+      // apron rows), so the radial term divides by the true row gap.
       const hl = H[j * AZ + ((i - 1 + AZ) % AZ)];
       const hr = H[j * AZ + ((i + 1) % AZ)];
       const hd = H[Math.max(j - 1, 0) * AZ + i];
-      const hu = H[Math.min(j + 1, RR - 1) * AZ + i];
+      const hu = H[Math.min(j + 1, RRt - 1) * AZ + i];
       const dxdz = (hr - hl) / (2 * dz);       // dh along the tangent
-      const dydz = (hu - hd) / (2 * dr);       // dh along the radius
+      const drUp = radii[Math.min(j + 1, RRt - 1)] - r;
+      const drDn = r - radii[Math.max(j - 1, 0)];
+      const dydz = (hu - hd) / (drUp + drDn);  // dh along the radius
       // tangent = (cos a, 0, -sin a); radial out = (sin a, 0, cos a)
       const tx = ca * dxdz, tz = -sa * dxdz;
       const rx = sa * dydz, rz = ca * dydz;
@@ -640,11 +668,11 @@ export function buildRidgeField(scene) {
   // s45 v4 drops it back to 2 — with peak-field geometry the strong lap was
   // smoothing the flutes into dune folds (v3 verdict).
   {
-    const S = new Float32Array(AZ * RR * 3);
-    for (let j = 0; j < RR; j++) {
+    const S = new Float32Array(AZ * RRt * 3);
+    for (let j = 0; j < RRt; j++) {
       for (let i = 0; i < AZ; i++) {
         const a = ((i - 1 + AZ) % AZ), b = (i + 1) % AZ;
-        const jd = Math.max(j - 1, 0) * AZ, ju = Math.min(j + 1, RR - 1) * AZ, jc = j * AZ;
+        const jd = Math.max(j - 1, 0) * AZ, ju = Math.min(j + 1, RRt - 1) * AZ, jc = j * AZ;
         for (let c = 0; c < 3; c++) {
           S[(jc + i) * 3 + c] = (normals[(jc + a) * 3 + c] + normals[(jc + b) * 3 + c]
             + normals[(jd + i) * 3 + c] + normals[(ju + i) * 3 + c]
@@ -660,7 +688,7 @@ export function buildRidgeField(scene) {
   }
 
   const indices = [];
-  for (let j = 0; j < RR - 1; j++) {
+  for (let j = 0; j < RRt - 1; j++) {
     for (let i = 0; i < AZ; i++) {
       const i2 = (i + 1) % AZ;
       const a = j * AZ + i, b = j * AZ + i2, c = (j + 1) * AZ + i, d = (j + 1) * AZ + i2;
