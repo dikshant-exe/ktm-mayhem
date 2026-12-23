@@ -2309,3 +2309,60 @@ FAIL:
   are near-silhouette walls (physically plausible, mild); aerial disc
   seam faint at the right limb; torana medallion "sticker" at macro;
   real-device GPU profiling (still no device).
+
+## Session 47b (continued, this env) — the s47 code that never got judged;
+## fresh-eyes re-run FAILED 4 shots; all four fixed with evidence
+The previous env's session 47 (paddy mosaic, outskirt farmsteads, aerial
+ring fix, mid-block lamps, golden-hour fog) landed as code but died before
+the verdict pass — BOSS.md still ended at s46. Re-ran tools/s46_fresheyes.mjs
+against the current build and judged every shot myself:
+FAIL: (1) aerial_high = tan disc floating on a saturated-blue SEA with a
+crisp circular edge; (2) toe farmland = polar-keyed mosaic that drew
+CONCENTRIC FIELD BANDS curving around the valley + saturated green/gold
+confetti palette with hard step edges; (3) scrub = 520 near-black faceted
+chips uniformly scattered, one 4 m lump on the road shoulder (west);
+(4) mtn_closeup_n foreground = still a poured-clay sheet (s47's plainK
+relief never fires above y 9, and the plain itself was a +-1.1 m sheet).
+PASS: street density, night, temple plaza, golden street, title/phone UI.
+- [x] OCEAN FIX (applyFog): fog COLOR goes dusty (0xded8c8) with the same
+      camera-height curve that stretches fog far (farT*0.82). Noon fog was
+      sky-blue, so the fully-hazed ring beyond r~500 converged to blue
+      while the inside stayed tan — that was the "sea".
+- [x] FOG PARITY (ridgefield FIELD_FRAG): the exp haze saturated faster
+      than scene fog, so ridge plain hit ~85-100% haze while the Lambert
+      base plane beside it sat at 43% fogged — the crisp disc edge was the
+      convergence line. New uFogNear/uFogFar uniforms (fed from applyFog,
+      one source of truth): at high cameras (uHazeBase->0) ridge haze
+      swaps to the scene fog's own linear factor, and the directional
+      sun-warm/anti-sun-blue tints fade with hbK — ridge and ground now
+      converge at the same rate to the same colour; no boundary can exist.
+- [x] MOSAIC REBUILD: cells moved from polar (arc, radial) — which the eye
+      read as concentric rings — to square world-grid cells with borders
+      WOBBLED by two octaves of a new vn2() 2D lattice noise (vnRing's fu
+      is frequency AND wrap modulus, so it can't run unwrapped at 1e6
+      scale; plain never wraps so corners key directly). Palette muted to
+      dusty rice green / dust-dulled gold / stubble tan + per-field
+      brightness jitter; bunds ride the wobbled border.
+- [x] SCRUB: tones lightened (dark-olive set read near-black), size cap
+      2.3 -> 1.55, sunk deeper, CLUSTERED into 92 thickets (uniform
+      scatter read as confetti), start r pushed past the road shoulder.
+- [x] APRON GEOMETRY: plainH rebuilt from +-1.1 m (invisible from 40 m up
+      — the closeup foreground was literally a flat sheet) to erosion
+      knolls 0-10 m at 50-150 m wavelengths, floored at +0.3 so it never
+      dips under the flat y=0.01 city annulus, fading in past r 336.
+      detGate gains a gentleK band (steep < 0.26-0.48, y 9-150) so the
+      shader relief also covers the formerly steep-only apron.
+- Gates: build passes; bughunt bad:[] / ERRORS none; story 7/7, cash
+  3350, posOk; perf2 desktop 8207 calls / 8.81M tris, phone 2245 / 3.74M
+  (phone improved vs s46). Re-shot all 8 target views (tools/s47b_verify.mjs,
+  fog stepped 8x so the height-dust term converges): aerial_high is one
+  continuous dusty valley — no sea, no disc; closeup foreground rolls with
+  sun-catching knolls; north/south toes show muted irregular fields, no
+  arcs, no confetti; scrub reads as olive thickets, not black chips.
+- Carried forward: EAST heading midband still reads as dark wavy DRAPERY
+  folds (much better than s46's flat concrete wall, but the vertical
+  stripe character dominates — needs stripe-amplitude cut keyed on this
+  heading's aspect); golden-hour anti-sun headings near-silhouette (mild);
+  torana medallion "sticker" at macro (2 sessions carried); harness nit
+  ?time=0.78 golden shots are dusk not gold (use 0.72); real-device GPU
+  profiling (still no device).

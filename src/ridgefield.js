@@ -111,10 +111,15 @@ function envelope(r) {
 // old 246 start buried the outer corner blocks' ground floors under ~2 m
 // of paddy terrain.
 function plainH(t, r) {
-  // s46: linear lattice — the smoothstep version rolled the flat plain into
-  // soft dunes at grazing angles (s46 closeup foreground); field terraces
-  // have crisp bund edges.
-  return (1.1 + (vnL(t, r / 45, 90, 64, SEED + 55) - 0.5) * 2.0) * smooth(332, 348, r);
+  // s47b: the old ±1.1 m "undulation" was invisible from 40 m up — the
+  // closeup foreground stayed a poured sheet because it WAS one. Real
+  // valley floors roll: erosion knolls 0-10 m at 50-150 m wavelengths.
+  // Fades in past the city annulus (flat at y=0.01, so the roll is ~0 at
+  // r=336) and is floored at +0.3 so the surface never dips under it.
+  const k = smooth(336, 420, r);
+  const roll = (vnL(t, r / 150, 240, 1, SEED + 23) - 0.5) * 7.0
+             + (vnL(t, r / 48, 620, 1, SEED + 87) - 0.5) * 2.4;
+  return k * (5.0 + roll);
 }
 
 // ---------- s45 EXPLICIT PEAK FIELD ----------
@@ -341,6 +346,8 @@ uniform float uGlowK;
 uniform float uDayK;
 uniform float uHazeK;
 uniform float uHazeBase;
+uniform float uFogNear;
+uniform float uFogFar;
 varying vec3 vWorld;
 varying vec3 vNorm;
 
@@ -377,6 +384,20 @@ float detH(float tu, float ty){
   float a = vnRingL(tu, ty, 340.0, 1.0, 91.7) - 0.5;
   float b = vnRingL(tu, ty, 690.0, 1.0, 17.3) - 0.5;
   return a * 3.0 + b * 1.5;
+}
+// s47b: plain 2D lattice value noise in WORLD metres. vnRing's fu is both
+// frequency AND wrap modulus, so it can't run unwrapped over the 2300 m
+// plain (1e6-scale coordinates lose integer precision in the hash). The
+// plain never wraps, so key lattice corners directly — p stays < 120, well
+// inside exact float range.
+float vn2(vec2 p, float seed){
+  vec2 iv = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash1(iv.x + iv.y * 131.71 + seed);
+  float b = hash1(iv.x + 1.0 + iv.y * 131.71 + seed);
+  float c = hash1(iv.x + (iv.y + 1.0) * 131.71 + seed);
+  float d = hash1(iv.x + 1.0 + (iv.y + 1.0) * 131.71 + seed);
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 void main() {
@@ -426,22 +447,34 @@ void main() {
   // still; contrast melts with distance.
   float plainK = smoothstep(11.0, 5.0, y);
   if (plainK > 0.02) {
-    float rad = max(length(vWorld.xz), 1.0);
-    // s47 SEAM FIX: the cells were keyed on arcM = az*rad, whose SIGN FLIPS
-    // at the atan wrap (az=+-pi, due north) — the field mosaic had a hard
-    // vertical mirror-cut line over every north view. Key cells on a WRAPPED
-    // integer ring index instead: nc cells of ~27 m arc around the whole
-    // circle, hashed mod nc so t=0.999->0.001 continues seamlessly.
-    float nc = max(floor(TAU * rad / 27.0), 4.0);
-    float cx = (az / TAU) * nc + 0.5;              // ring cell coordinate
-    float cz = rad / 27.0;
-    float ix = mod(floor(cx), nc), fx = fract(cx);
-    float f1 = hash1(ix + floor(cz) * 131.71);
-    float f2 = hash1(mod(floor(cx * 2.3) + 3.0, nc * 2.3) + floor(cz * 2.3 + 17.0) * 269.5);
-    vec3 palb = mix(vec3(0.400, 0.352, 0.238), vec3(0.300, 0.404, 0.198), step(0.48, f1));
-    palb = mix(palb, vec3(0.500, 0.440, 0.230), step(0.74, f2) * step(0.48, f1));
-    vec2 bf = vec2(abs(fx - 0.5), abs(fract(cz) - 0.5));
-    palb *= 1.0 - smoothstep(0.40, 0.5, max(bf.x, bf.y)) * 0.20;
+    // s47b GRID FIX: the cells were keyed in POLAR space (arc, radial) and
+    // the eye read exactly that — concentric field bands curving around the
+    // whole valley (south_band evidence). Fields on a valley floor are
+    // IRREGULAR patches, so: square world-grid cells, borders WOBBLED by
+    // low-freq value noise (no wrap, no arcs, no straight quilt lines).
+    vec2 g = vWorld.xz;
+    float wb = vn2(g / 40.0, 7.7) - 0.5;
+    float wb2 = vn2(g / 71.0, 43.1) - 0.5;
+    vec2 q = g / 26.0 + vec2(wb + wb2 * 0.6, wb2 - wb * 0.6) * 1.4;
+    vec2 iq = floor(q);
+    float f1 = hash1(iq.x * 57.31 + iq.y * 131.71);
+    float f2 = hash1(iq.x * 23.77 + iq.y * 269.5 + 91.3);
+    // s47b PALETTE: the s47 picks (0.30,0.40,0.20 green / 0.50,0.44,0.23
+    // gold) are saturated CONFETTI against the dusty plain (north/east eye
+    // verdicts). Real valley paddies read dusty: muted rice green, ripe
+    // gold dulled by dust, stubble tan; plus per-field brightness jitter
+    // so adjacent same-type fields don't merge into stripes.
+    vec3 grow = vec3(0.328, 0.360, 0.232);
+    vec3 stub = vec3(0.402, 0.370, 0.286);
+    vec3 ripe = vec3(0.448, 0.402, 0.252);
+    vec3 palb = mix(stub, grow, step(0.46, f1));
+    palb = mix(palb, ripe, step(0.74, f2) * step(0.46, f1));
+    palb *= 0.90 + 0.20 * hash1(iq.x * 91.7 + iq.y * 47.9 + 5.1);
+    // mud bunds: dark raised edges between fields, following the wobbled
+    // border (bf -> 0.5 at the cell edge)
+    vec2 bf = abs(fract(q) - 0.5);
+    float bund = smoothstep(0.36, 0.5, max(bf.x, bf.y));
+    palb *= 1.0 - bund * 0.24;
     // s47: the seam-fixed mosaic read as a crisp pixel-quilt from the city
     // edge (27 m cells surviving at 55% contrast half a kilometre out);
     // distant fields must melt toward the haze the way real paddies do.
@@ -508,6 +541,16 @@ void main() {
   // were mathematically flat sheets (detGate was steep-only; the s46
   // carried "smooth apron" verdict). Field terraces catch the sun.
   detGate = max(detGate, plainK * 0.30 * (1.0 - far * 0.7));
+  // s47b APRON BAND: the closeup verdict survived s47 because the toe
+  // aprons sit ABOVE the paddy plain (y ~14-150, gentle) — plainK is zero
+  // there and the steep gate never fires, so the whole mid apron stayed a
+  // poured-clay sheet (mtn_closeup_n, south drape). Gentle mid-low ground
+  // now gets the same relief, faded out on the giants' high shoulders.
+  float gentleK = (1.0 - smoothstep(0.26, 0.48, steep))
+                * smoothstep(9.0, 22.0, y)
+                * (1.0 - smoothstep(150.0, 260.0, y))
+                * 0.55 * (1.0 - far * 0.55);
+  detGate = max(detGate, gentleK);
   if (detGate > 0.02) {
     float rad = max(length(vWorld.xz), 320.0);
     float em = 0.9;                        // gradient sample step, metres
@@ -573,24 +616,38 @@ void main() {
   // Gated by uHazeBase so high cameras (anchor 0) keep the full-haze plain
   // that hides the ground-disc seam.
   float rBand = length(vWorld.xz);
+  float hbK = clamp(uHazeBase / 235.0, 0.0, 1.0);
   float bandK = 0.55 + 0.45 * smoothstep(540.0, 800.0, rBand);
-  hz *= mix(1.0, bandK, clamp(uHazeBase / 235.0, 0.0, 1.0));
+  hz *= mix(1.0, bandK, hbK);
   // Valley haze hugs the base (1.32) and thins toward the peaks (0.72) —
   // the range must RISE OUT of the plain, not float on it (street A/B: a
   // uniform haze factor left white masses sitting on the horizon line).
   hz *= 1.32 - 0.78 * clamp(y / 260.0, 0.0, 1.0);
+  // s47b FOG PARITY: the exp haze saturates FASTER than scene fog, so from
+  // a high camera the ridge plain hit ~85-100% haze while the Lambert base
+  // plane beside it sat at 43% fogged warm tan — a crisp bright DISC whose
+  // edge was exactly the colour-convergence line (s47b aerial verdict; the
+  // "ocean" was this plus a blue fog colour). Above the city the ridge haze
+  // swaps to the scene fog's own linear factor (uFogNear/uFogFar are fed
+  // from applyFog, the one source of truth), so ridge and ground converge
+  // at the same rate to the same colour and no boundary can exist.
+  float fogF = clamp((dist - uFogNear) / max(uFogFar - uFogNear, 1.0), 0.0, 1.0);
+  hz = mix(fogF, hz, hbK);
   // s22 DIRECTIONAL FLIP: the s17 term THINNED haze looking toward the sun,
   // which rendered the sun-side headings (glance_ne) as dark crisp slate
   // walls — backwards physics. Forward-scatter (looking toward the sun)
   // is where airborne haze BRIGHTENS: sun-side headings now melt toward
   // the pale horizon tone, anti-sun headings keep their crispness.
   float dayClear = smoothstep(0.15, 0.55, uSunDir.y);
-  hz *= 1.0 + dayClear * 0.55 * flank * uDayK;
+  hz *= mix(1.0, 1.0 + dayClear * 0.55 * flank * uDayK, hbK);
   // Sun-side melt tint leans warm (the dust band the dome paints at the
   // horizon carries the same warmth).
   vec3 hazeTint = mix(uHazeColor, uHazeColor * vec3(1.06, 1.0, 0.88), flank * dayClear * uDayK);
   // Anti-sun headings: real aerial perspective goes BLUE (s21).
   hazeTint = mix(hazeTint, vec3(0.47, 0.60, 0.76), (1.0 - flank) * dayClear * uDayK * 0.55);
+  // s47b: the tints break colour parity with the fogged Lambert ground, so
+  // they fade out with hbK — the aerial plain melts to EXACT fog colour.
+  hazeTint = mix(uHazeColor, hazeTint, hbK);
   col = mix(col, hazeTint, clamp(hz, 0.0, 1.0));
 
   col *= uNightK;
@@ -712,6 +769,8 @@ export function buildRidgeField(scene) {
     uDayK: { value: 1 },
     uHazeK: { value: 1 / 560 },
     uHazeBase: { value: 235 },
+    uFogNear: { value: 70 },
+    uFogFar: { value: 470 },
   };
 
   const mat = new THREE.ShaderMaterial({

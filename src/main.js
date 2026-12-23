@@ -359,17 +359,28 @@ const m4 = new THREE.Matrix4();
   }
   const scrub = new THREE.InstancedMesh(scrubGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), N);
   const TAU = Math.PI * 2;
-  // s46: darker olive tones — the old sage/mint set caught the sun as pale
-  // gems on the tan plain.
-  const tones = [0x4c5238, 0x55573c, 0x5c5a40, 0x494838, 0x54523e, 0x42472f];
+  // s47b: the s46 dark-olive set resolved as BLACK crumpled-paper chips
+  // scattered over the tan plain (west eye: a near-black lump on the road
+  // shoulder). Bushes on dusty ground catch dust too — lighter olive-tan
+  // tones, a size cap (the 2.3-scale clumps were 4 m boulders), sunk
+  // deeper so no bush floats, and CLUSTERED placement: uniform scattering
+  // read as confetti; real scrub grows in thickets along field edges.
+  const tones = [0x5d6348, 0x66684a, 0x6d6b4e, 0x595846, 0x64624a, 0x52563c];
   const c = new THREE.Color();
+  const CLUMP = 92;
+  const clumpR = [], clumpA = [];
+  for (let i = 0; i < CLUMP; i++) {
+    clumpR.push(WORLD.half + 6 + Math.pow(Math.random(), 0.6) * 190);
+    clumpA.push(Math.random() * TAU);
+  }
   for (let k = 0; k < N; k++) {
-    const r = WORLD.half - 10 + Math.pow(Math.random(), 0.6) * 210;
-    const a = Math.random() * TAU;
-    const s = 0.7 + Math.random() * 1.6;
+    const ci = k % CLUMP;
+    const r = clumpR[ci] + (Math.random() - 0.5) * 22;
+    const a = clumpA[ci] + (Math.random() - 0.5) * 0.12;
+    const s = 0.55 + Math.random() * 1.0;
     // s44: bushes sit ON the paddy plain past the city corner, not under it
     // (terrain rises ~1.1m there — the old flat y buried the outer half).
-    const by = heightAt(a, r) + s * 0.42;
+    const by = heightAt(a, r) + s * 0.30;
     m4.compose(
       new THREE.Vector3(Math.cos(a) * r, by, Math.sin(a) * r),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * TAU, 0)),
@@ -990,6 +1001,8 @@ const clock = new THREE.Clock();
 const _tmp = new THREE.Vector3();
 const _tmpColor = new THREE.Color();
 const _rainSky = new THREE.Color(0x5d6e80);
+// s47b: high-camera valley haze — pale warm dust (see applyFog OCEAN FIX).
+const _fogDustHigh = new THREE.Color(0xded8c8);
 const _roadDryColor = new THREE.Color(0xd9d2c4);
 const _roadWetColor = new THREE.Color(0x575349);
 
@@ -1010,6 +1023,15 @@ function applyFog(dt) {
     const farT = THREE.MathUtils.smoothstep(camera.position.y, 30, 300);
     scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 70, 1 - Math.pow(0.3, dt));
     scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 470 + 430 * farT, 1 - Math.pow(0.3, dt));
+    // s47b OCEAN FIX: the aerial ring fix synced the haze COLORS, but noon
+    // fog is still sky-blue — so the fully-hazed ring beyond r~500 converged
+    // to saturated BLUE while everything inside stayed dusty tan, and the
+    // aerial read as a tan island in a blue sea (s47b aerial_high). From a
+    // high camera the whole valley floor sits under one pale dust veil
+    // (real valley haze is dust, not sky), so the fog colour goes dusty
+    // with the same height curve that stretches fog far. Street cams are
+    // untouched (farT = 0 down here).
+    scene.fog.color.lerp(_fogDustHigh, farT * 0.82 * (1 - Math.pow(0.3, dt)));
     // The ridgefield's haze anchor tracks the same curve — one source of
     // truth so high cameras see the plain converge on full haze.
     if (sky && sky.field) sky.field.uniforms.uHazeBase.value = 235 * (1 - farT);
@@ -1021,7 +1043,13 @@ function applyFog(dt) {
   // (s47 rim verdicts; the "disc edge" was this seam, not the mesh edge).
   // The ridge now hazes toward the SAME colour as everything else, and
   // applyFog is the one place the harness also steps.
-  if (sky && sky.field) sky.field.uniforms.uHazeColor.value.copy(scene.fog.color);
+  if (sky && sky.field) {
+    sky.field.uniforms.uHazeColor.value.copy(scene.fog.color);
+    // s47b FOG PARITY: the ridge plain melts with the scene fog's own
+    // near/far from high cameras (see FIELD_FRAG) — keep them in lockstep.
+    sky.field.uniforms.uFogNear.value = scene.fog.near;
+    sky.field.uniforms.uFogFar.value = scene.fog.far;
+  }
   // s47: the dome's below-horizon band paints the fog colour too (see
   // DOME_FRAG) so the sliver past the ridge apron never reads as an edge.
   if (sky && sky.domeUniforms) sky.domeUniforms.uFogColor.value.copy(scene.fog.color);
