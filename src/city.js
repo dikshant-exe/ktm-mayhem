@@ -53,6 +53,39 @@ function makeFacadeTexture({ wall, brick, trim, frame = null }) {
       ctx.fillRect(Math.random() * W, Math.random() * H, 2, 2);
     }
   }
+  // s55 weathering: clean pastel plaster read as painted plastic at noon —
+  // every wall gets patchy repaint/soot tone, a rising-damp base band and
+  // uneven rain runoff. Soft radial-gradient patches (canvas blur is not
+  // tileable across the seam); patch rects stay off the tile edges.
+  const patch = (cx, cy, rx, ry, dark) => {
+    const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(rx, ry));
+    g.addColorStop(0, dark ? 'rgba(28,26,30,0.13)' : 'rgba(255,250,238,0.10)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(rx / Math.max(rx, ry), ry / Math.max(rx, ry));
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(rx, ry), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+  for (let i = 0; i < 9; i++) {
+    patch(
+      10 + Math.random() * (W - 20),
+      10 + Math.random() * (H - 20),
+      18 + Math.random() * 34, 14 + Math.random() * 26,
+      Math.random() < 0.62
+    );
+  }
+  // Rising damp + street splash along the bottom of the tile
+  {
+    const g = ctx.createLinearGradient(0, H - 34, 0, H);
+    g.addColorStop(0, 'rgba(30,28,32,0)');
+    g.addColorStop(1, 'rgba(30,28,32,0.16)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, H - 34, W, 34);
+  }
   // Concrete frame: grey pilasters on the tile edges + slab bands between
   // storeys (unfinished-rebar Kathmandu apartment look)
   if (frame) {
@@ -128,11 +161,30 @@ function makeFacadeTexture({ wall, brick, trim, frame = null }) {
       wins.push([x + ww / 2, y + wh / 2, ww, wh]);
     }
   }
-  // Water-stain streaks from the slab edges (very Kathmandu)
-  for (let i = 0; i < 10; i++) {
-    const x = Math.random() * W;
+  // Water-stain streaks from the slab edges + under window sills (very
+  // Kathmandu). Uneven layered runs: a faint wide halo with a darker core
+  // tail — the single flat 2px line read as a scratch, not a stain.
+  for (let i = 0; i < 14; i++) {
+    const x = 6 + Math.random() * (W - 12);
+    const y0 = Math.floor(Math.random() * 2) * STORY + 10;
+    const len = 30 + Math.random() * 70;
+    const w = 3 + Math.random() * 5;
+    ctx.fillStyle = 'rgba(30,30,40,0.08)';
+    ctx.fillRect(x - w / 2, y0, w, len);
+    ctx.fillStyle = 'rgba(28,28,36,0.11)';
+    ctx.fillRect(x - 1.5, y0, 2 + Math.random() * 2, len * (0.5 + Math.random() * 0.5));
+    // drip blob where the run ends
+    ctx.fillStyle = 'rgba(26,26,34,0.10)';
+    ctx.beginPath();
+    ctx.ellipse(x, y0 + len, 2.5, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (const [sx, sy] of wins) {
+    if (Math.random() < 0.55) continue;
+    const len = 10 + Math.random() * 26;
     ctx.fillStyle = 'rgba(30,30,40,0.10)';
-    ctx.fillRect(x, Math.floor(Math.random() * 2) * STORY, 2 + Math.random() * 3, 24 + Math.random() * 50);
+    // wins carry the window CENTRE; the sill sits ~wh/2+2 below it
+    ctx.fillRect(sx - 2 + (Math.random() - 0.5) * 10, sy + 35, 2.5, len);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;

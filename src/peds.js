@@ -41,6 +41,21 @@ class Ped {
     // Window-shopping pause: road peds stop for a few seconds now and then
     // (a street where everyone marches nonstop reads as a conveyor belt)
     this.pause = 0;
+    // s55 night cloth lift (the s53 giver / s54 dog-cow class, people
+    // edition — the largest night population never got it): with the street
+    // lamps the only light, a ped's cloth read as a black lump away from a
+    // pool. Cloth mats carry their own colour as emissive, dialled in
+    // update() from the nightFactor. Skin/hair/eyes stay untouched — a lit
+    // face would read as a lamp.
+    this._cloth = [];
+    this.model.traverse((o) => {
+      if (!(o.isMesh || o.isSkinnedMesh)) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!/^(Shirt|Dress|Pants)/.test(m.name || '')) continue;
+        if (m.emissive) { m.emissive.copy(m.color); this._cloth.push(m); }
+      }
+    });
     this.rig.play('Walk', { fade: 0 });
   }
 
@@ -128,7 +143,7 @@ class Ped {
     this.fleeDir.copy(away.normalize());
   }
 
-  update(dt) {
+  update(dt, night = 0) {
     this.hitCd = Math.max(0, this.hitCd - dt);
     let vx, vz;
     if (this.fleeTimer > 0) {
@@ -214,6 +229,8 @@ class Ped {
     this.pos.z = THREE.MathUtils.clamp(this.pos.z, -lim, lim);
 
     this.rig.update(dt);
+    const k = 0.04 + night * 0.24;
+    for (const m of this._cloth) m.emissiveIntensity = k;
     this.model.position.copy(this.pos);
   }
 }
@@ -365,7 +382,7 @@ export class Peds {
       if (playerSpeed > 8 && d2 < 4.5 * 4.5 && p.fleeTimer <= 0) {
         p.scatterFrom(playerPos);
       }
-      p.update(dt);
+      p.update(dt, night);
     }
     for (const d of this.dogs) {
       const vis = d.pos.distanceToSquared(playerPos) < 100 * 100;
