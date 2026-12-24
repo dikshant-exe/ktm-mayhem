@@ -38,15 +38,20 @@ class Burst {
       positions[i * 3] = pos.x;
       positions[i * 3 + 1] = pos.y;
       positions[i * 3 + 2] = pos.z;
-      const c = base.clone().offsetHSL((Math.random() - 0.5) * 0.08, 0, (Math.random() - 0.5) * 0.2);
+      const c = base.clone().offsetHSL((Math.random() - 0.5) * 0.08, 0, (Math.random() - 0.5) * 0.12);
       colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
     }
     this.geo = new THREE.BufferGeometry();
     this.geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     this.geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    // s51: alpha-blended soft dots over the night sky read as pale pastel
+    // cotton pom-poms — real embers BURN. Additive blending makes overlaps
+    // go white-hot (like the trails, which were always additive) and the
+    // black sky stays black between sparks.
     this.mat = new THREE.PointsMaterial({
-      size: 1.9, vertexColors: true, transparent: true, opacity: 1,
+      size: 1.3, vertexColors: true, transparent: true, opacity: 1,
       map: dotTex, depthWrite: false, sizeAttenuation: true,
+      blending: THREE.AdditiveBlending,
     });
     this.points = new THREE.Points(this.geo, this.mat);
     this.points.frustumCulled = false;
@@ -122,7 +127,7 @@ class Burst {
     this.flashMat.size = 5.5 * (1 + this.life * 1.2);
     // shell particles shrink as they age: fat fuzzy dots at bloom age read
     // as bokeh blobs, not embers
-    this.mat.size = 1.9 * (1 - 0.45 * Math.min(1, this.life / this.maxLife));
+    this.mat.size = 1.3 * (1 - 0.45 * Math.min(1, this.life / this.maxLife));
     return this.life < this.maxLife;
   }
 

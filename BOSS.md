@@ -2456,6 +2456,61 @@ PASS golden_east for form (but it read noon-grey, not golden — same root cause
   than violet-amber (mild — form is back, palette could go warmer);
   real-device GPU profiling (still no device).
 
+## Session 51 (this env) — police chase was broken since creation (s29 bug
+## class), market stalls were cupboards, fireworks were cotton pom-poms
+Fresh-eyes batch (tools/s51evidence.mjs) over the LEAST-RECENTLY-JUDGED
+gameplay systems — sessions 44-50 had polished only sky/mountains/weather;
+police chase, race-in-progress, fireworks, market stalls, animals, crowds
+last got harsh judgment in s7-s11. Three real defects found and fixed, each
+verified in Playwright shots:
+- [x] POLICE CHASE NEVER CONVERGED (worst offender, gameplay-critical):
+      cruisers steered AWAY from the player. s29 fixed the inverted steer
+      sign for traffic/rivals (updatePlayer applies heading -= steer*rate)
+      but police._chase kept `clamp(+diff)`. Probe (tools/s51chaseprobe.mjs,
+      14s of sim, per-second census): cruisers crawled at ~8 m/s —
+      sharpTurn (|diff|>1.5, always true with the wrong sign) held them under
+      the brake line — orbited and beached on the world clamp x/z=±150,
+      closest cruiser 90-150m from the player after the whole probe. THE
+      flagship phase-5 feature had never once worked. With -diff they close
+      from 85m in ~5s at 25-30 m/s and pile up on the target; chase close-ups
+      (cruiser on the player's tail, more converging behind) re-shot day.
+- [x] MARKET STALL ROW READ AS DARK CUPBOARDS (3 shots confirmed): stall
+      backs were four near-black tarp tones (~0.25 albedo) over a 2m slab
+      behind every table, wares only at table height — a continuous dark
+      band per stall. BACK_CLOTHS now six sun-bleached mid-tones; a wood
+      shelf rack between table and canopy carries rolled cloth + stock
+      boxes in goods colours (all merged, free). Day/night re-judged: backs
+      read as patched canvas bazaar tarps. NOTE: two re-shots were engulfed
+      by randomly-parked vehicles (s4 gotcha) — s51e clears parked vehicles
+      from the camera radius first.
+- [x] FIREWORKS READ AS COTTON POM-POMS: burst particles were alpha-blended
+      soft blobs (trails were already additive, particles weren't) — pale
+      pastel puffs over the night sky. Particles now AdditiveBlending, size
+      1.9 -> 1.3 (update ramp matched), lightness offset halved. Fresh
+      shells read as white-hot radiating sparks; mid-life bursts read as
+      ember fields.
+- Verified PASS (no change needed): nakabandi roadblock (spawns as a
+  spike-strip + warning boards across the road ahead — first time ever
+  captured; the harness gate checks vel.length()>6, so set vel inside the
+  step loop, and the initial rbCooldown is 12s of sim), cow close-up,
+  pedestrian close-ups, cruiser livery/lightbar close-up (s37 fix holds),
+  race circuit + rivals on track, night chase mood.
+- Gates: build passes; bughunt 40s clean (bad:[], ERRORS none, all finite,
+  117 vehicles); story end-to-end 7/7, Rs 3350, posOk; perf phone 2599
+  calls / 3.90M tris, desktop 8597 / 8.60M — s50 band, no regression.
+- Harness: (1) setInterval cannot fire inside a synchronous __stepOnce loop
+  — maintain vehicle.vel inside the loop (tools/s51e.mjs stepDrive); the
+  roadblock gate needs vel.length()>6 DURING steps, speed-scalar alone does
+  nothing (vel is the real state; .speed is derived). (2) police cruisers
+  teleport back to the spawn ring if you place them manually then step —
+  evidence shots must let them converge. (3) nearest-ped/cow probes: fields
+  are g.peds.peds[].model and g.cows.cows[] (.group/.mesh).
+- Carried forward: fireworks ember field slightly gold-dominant from bloom
+  (acceptable); parked-vehicle camera engulfs remain a shot-harness hazard;
+  traffic-light lens discs read flat pastel at <3m (close-up only, s7
+  housing reads fine at gameplay distance); real-device GPU profiling
+  (still no device in this env).
+
 ## Session 50 (this env) — weatherfx judged for the first time in 49 sessions;
 ## road-wet tug-of-war found, puddle sticker fixed, morning mist un-invisible
 Fresh-eyes batch (tools/s50evidence.mjs) over the ONE system no session had ever
