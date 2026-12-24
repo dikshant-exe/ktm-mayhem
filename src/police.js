@@ -177,7 +177,11 @@ export class PoliceSystem {
     // overshoot into giant orbit loops.
     const wantSpeed = dist < 16 ? 5 : dist < 45 ? 15 : 32;
     const sharpTurn = Math.abs(diff) > 1.5;
-    const steer = THREE.MathUtils.clamp(diff * 2.2, -1, 1);
+    // s51: steer sign was INVERTED (same bug class as the s29 traffic fix) —
+    // updatePlayer applies heading -= steer*rate, so +diff steered AWAY from
+    // the target. Cruisers crawled at 8 m/s (sharpTurn brake), orbited and
+    // beached on the world clamp at x/z=±150: the chase never converged.
+    const steer = THREE.MathUtils.clamp(-diff * 2.2, -1, 1);
     const throttle = dist > 5 && v.speed < wantSpeed ? 1 : 0;
     const brake = v.speed > wantSpeed + 2 || (sharpTurn && v.speed > 8) ? 1 : 0;
     const drift = sharpTurn && v.speed > 11;
