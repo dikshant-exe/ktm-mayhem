@@ -3086,7 +3086,10 @@ export function buildCity(scene) {
           // sill and a drainpipe running to the roof break the planes up.
           // (Merged into the static buckets, so the dressing is free.)
           if (!plain && h > 3.5) {
-            const glassMat = clutterMatFor(0x262b33);
+            // s56: the pane read as a floating black hole from cross streets
+            // (#262b33 on cream walls, no frame to explain it). Lighter glass
+            // + a pale lintel and jamb pair make it read as a framed window.
+            const glassMat = clutterMatFor(0x3a4046);
             const trimMat = clutterMatFor(0x9d968a);
             const pipeMat = clutterMatFor(0x3b3e42);
             const endSgn = rng() < 0.5 ? 1 : -1;
@@ -3096,6 +3099,9 @@ export function buildCity(scene) {
                 const wy = 2.6 + rng() * (h - 4.2);
                 addBox(glassMat, ex, wy, z, 0.08, 1.15, 0.95);
                 addBox(trimMat, ex, wy - 0.65, z, 0.1, 0.1, 1.15);
+                addBox(trimMat, ex, wy + 0.65, z, 0.1, 0.12, 1.15);
+                addBox(trimMat, ex, wy, z + 0.52, 0.1, 1.42, 0.1);
+                addBox(trimMat, ex, wy, z - 0.52, 0.1, 1.42, 0.1);
               }
               if (rng() < 0.55) {
                 const pz = z + (rng() < 0.5 ? 1 : -1) * (d / 2 - 0.16);
@@ -3107,6 +3113,9 @@ export function buildCity(scene) {
                 const wy = 2.6 + rng() * (h - 4.2);
                 addBox(glassMat, x, wy, ez, 0.95, 1.15, 0.08);
                 addBox(trimMat, x, wy - 0.65, ez, 1.15, 0.1, 0.1);
+                addBox(trimMat, x, wy + 0.65, ez, 1.15, 0.12, 0.1);
+                addBox(trimMat, x + 0.52, wy, ez, 0.1, 1.42, 0.1);
+                addBox(trimMat, x - 0.52, wy, ez, 0.1, 1.42, 0.1);
               }
               if (rng() < 0.55) {
                 const px = x + (rng() < 0.5 ? 1 : -1) * (w / 2 - 0.16);

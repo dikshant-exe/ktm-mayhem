@@ -309,6 +309,13 @@ export class StreetMarket {
       { x: 8, z0: ROAD_HALF + 1.6, z1: 38, side: -1, horiz: true },
       // West quarter market street
       { x: roads[GRID_N - 1] - ROAD_HALF - 1.6, z0: roads[GRID_N - 1] + 8, z1: roads[GRID_N - 1] + 36, side: -1 },
+      // s56: outer-tile market rows — the legal-camera edge census read the
+      // outer districts dead; a footpath of stalls at the ped-tile centres
+      // (±115/±69 in peds.js) gives the outer streets an anchor of life.
+      // Whole groups distance-hide (update), so this costs draws only near.
+      { x: roads[1] + ROAD_HALF + 1.6, z0: 101, z1: 129, side: -1 },
+      { x: roads[roads.length - 2] - ROAD_HALF - 1.6, z0: 101, z1: 129, side: 1 },
+      { x: roads[1] + ROAD_HALF + 1.6, z0: -129, z1: -101, side: -1, horiz: true },
     ];
 
     for (let rowIdx = 0; rowIdx < rows.length; rowIdx++) {

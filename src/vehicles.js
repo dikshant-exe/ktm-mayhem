@@ -1578,13 +1578,23 @@ export class VehicleSystem {
     // s44: guaranteed kerb rows on two outer roads too (census + street
     // shots: outer kerbs read bare while every centre kerb is lined) —
     // parked bikes/cars are what make a street read lived-in.
+    // s56: rows at ±26 only covered a 52m stretch at each road's midpoint
+    // while the ped tiles sit at ±69/±115 — a legal street view down an
+    // outer road caught zero parked cars. Rows now sit AT the tile centres
+    // (±115, ±69) with both orientations served, so every outer-street
+    // view shares its frame with parked kerbs. Vehicles distance-cull at
+    // 150m, so the extra rows cost draws only near the player.
     const outerLines = [roads[1], roads[roads.length - 2]];
-    for (const [vi, line] of [[true, outerLines[0]], [false, outerLines[1]]]) {
-      for (const side of [-1, 1]) {
-        for (let a = -26; a <= 26; a += 10.5) {
-          if (Math.abs(a) < 5) continue;
-          if (Math.random() < 0.45) continue;
-          spawnOne(vi, line, a + (Math.random() - 0.5) * 3, side);
+    for (const line of outerLines) {
+      for (const vertical of [true, false]) {
+        for (const c of [-115, -69, 69, 115]) {
+          for (const side of [-1, 1]) {
+            for (let a = -13; a <= 13; a += 10.5) {
+              if (Math.abs(a) < 5) continue;
+              if (Math.random() < 0.45) continue;
+              spawnOne(vertical, vertical ? line : c, vertical ? c + a : line, side);
+            }
+          }
         }
       }
     }

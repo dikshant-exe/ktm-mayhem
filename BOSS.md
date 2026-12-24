@@ -2718,3 +2718,69 @@ plus day/night/close/wide Playwright shots (s54v_*, s54n_*, tools/s54verify.mjs
   PI walks -z, so the camera must sit on the -z side; the side-profile shot
   carried the face judgment instead.
 - Carried forward: none new; real-device GPU profiling (still no device).
+
+## Session 55 (this env, completed late) — generic peds: night cloth lift +
+## facade weathering, verified
+The s55 tools were written and the fixes landed in src/, but the log entry
+never got written (env died before verification). Finished here.
+- [x] NIGHT PED CLOTH LIFT (the s53 giver / s54 animal class, people
+      edition): Ped.update never received nightFactor — the largest night
+      population read as black lumps away from the lamps. Named cloth mats
+      (Shirt|Dress|Pants) carry their own colour as emissive, dialled in
+      update(); skin/hair/eyes untouched. Verify: 0.28 dials live on every
+      sampled ped; night close-up reads as a lit person, not a lump.
+- [x] FACADE WEATHERING (sill/drip stains, grime washes in city.js): day
+      central shots unchanged (no muddying), signs still legible.
+- Gates (run this env): build passes; bughunt 40s bad:[] / ERRORS none;
+  story 7/7 Rs 3350.
+- HARNESS TRAP FOUND: s55v_day_edge_junction / day_edge_close were shot from
+  MID-BLOCK cameras ((-160,24) etc.) — the wall-to-wall blocks make any
+  off-corridor camera spawn inside a courtyard or a wall. The "dead black
+  junction" verdict those shots produced was a HARNESS error: the black
+  lumps are courtyard clutter (Sintex water tanks + brick stacks, city.js
+  ~3206) that legal street views never frame. Corridor rule re-confirmed:
+  cameras on road centrelines (roads = k*46) or within ~5m.
+- Second trap: snapping without freezing the raf loop lets the gameplay
+  camera overwrite the probe camera between evaluate and screenshot —
+  every unfrozen "my camera" shot is actually the chase cam. Freeze first.
+
+## Session 56 (this env) — the outer districts: legal-camera census, life
+## pass, gable-window fix
+The s55 "dead junction" shots were re-taken from LEGAL cameras; the outer
+streets still read dead for real: census 10 peds within 60m of an edge road
+vs 88 central, zero parked cars in view (the s44 outer rows sit at ±26m of
+each road midpoint while the ped tiles sit at ±115/±69 — they never share a
+frame), no stalls, and gable-end windows reading as floating black holes.
+Fixes, each verified with fresh corridor shots (s56w_*):
+- [x] PED TILES x3 + tighter clusters: 3 crowd centres per outer road (was
+      2), core share 0.42 -> 0.38, tile span 55-85 -> 38-64 around a ±12m
+      jitter. Desktop crowd 340 -> 420 (peds skin/render only within 100m —
+      memory, not frames). Tile-centre census 13 within 50m; a street view
+      catches a walking group instead of one straggler.
+- [x] PARKED ROWS AT THE TILE CENTRES: outer guaranteed rows now sit at
+      ±115/±69 (both orientations, both kerbs) instead of a 52m stretch at
+      the midpoint. West-edge census within 80m: 10 -> 20 vehicles. Whole
+      fleet 114 -> 132; vehicles cull at 150m so phone draws unchanged.
+- [x] OUTER MARKET ROWS: three stall rows at outer tile centres (west x=-184
+      z=115, east x=184 z=115, south z=-184 x=-115). Stalls distance-hide as
+      whole groups — free until approached. The west_market shot reads as a
+      lived-in neighbourhood street: stall row + sacks, peds on the
+      footpath, parked taxi/SUV, traffic behind.
+- [x] GABLE WINDOW BLACK HOLES: the cross-street dressing pane (#262b33 on
+      cream walls, no frame) read as missing-texture voids. Lighter glass
+      (#3a4046) + pale lintel and jamb pair — the rim shot now reads framed
+      windows.
+- PASS (no change): night ped close-up (s55 fix), central street regression
+  (signs/flags/stalls/temple spire all unchanged), zebra grime, mountains.
+- Gates: build passes; bughunt 40s on the FINAL build (bad:[], ERRORS none,
+  132 vehicles); story end-to-end 7/7, Rs 3350, posOk; perf2 phone 2289
+  calls / 3.88M tris (in the s50-55 band), desktop 9279 / 9.15M (+~8%
+  calls from parked rows + 80 peds, desktop-only — phone untouched).
+- Harness notes: probe cameras must freeze the loop BEFORE every shot and
+  sit on road centrelines (roads = k*46); teleported shots should hide the
+  player's scooter + model (it follows the player and photobombs the frame);
+  raycast + describe must run in ONE evaluate (uuids die between boots).
+- Carried forward: real-device GPU profiling (still no device); outer
+  streets still ~4x sparser than central by design (quiet-blocks rhythm —
+  judged acceptable at the tile centres, gaps between them read as quiet
+  blocks, not abandonment).

@@ -493,7 +493,7 @@ const stunts = new Stunts(scene);
 const vehicles = new VehicleSystem(scene, { count: isCoarse ? 18 : 38, parked: isCoarse ? 20 : 44, lights: trafficLights, smoke, ramps: stunts.obstacles });
 const explosions = new ExplosionPool(scene);
 const cows = new Cows(scene, city.obstacles, isCoarse ? 8 : 16);
-const peds = new Peds(scene, city.obstacles, isCoarse ? 50 : 340, isCoarse ? 8 : 16);
+const peds = new Peds(scene, city.obstacles, isCoarse ? 50 : 420, isCoarse ? 8 : 16);
 const races = new Races(scene, vehicles, city.obstacles);
 
 stunts.onStunt = (airTime, dist, score) => {

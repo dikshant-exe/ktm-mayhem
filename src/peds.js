@@ -105,8 +105,11 @@ class Ped {
         this.anchor = {
           line: this.tile.line,
           vertical: this.tile.vertical,
-          along: this.tile.along + (Math.random() - 0.5) * 50,
-          span: 55 + Math.random() * 30,
+          along: this.tile.along + (Math.random() - 0.5) * 24,
+          // s56: span 38-64 (was 55-85 over a 153m third) — a 100m street
+          // view must actually catch the cluster; too-wide spans put 1 ped
+          // in frame and read as nobody home.
+          span: 38 + Math.random() * 26,
         };
       } else {
         this.anchor = {
@@ -335,19 +338,24 @@ export class Peds {
     const A0 = roads[0], A1 = roads[roads.length - 1];
     for (let ri = 0; ri < roads.length; ri++) {
       if (ri < GRID_N - 1 || ri > GRID_N + 1) {
-        for (let k = 0; k < 2; k++) {
+        // s56: 3 crowd centres per outer road (was 2) — the legal-camera
+        // census still read the outer streets dead (10 peds within 60m of an
+        // edge road vs 88 central; the whole street view caught nobody).
+        for (let k = 0; k < 3; k++) {
           // orientation FIXED per tile: a tile is a segment of ONE road
           // (vertical x=line or horizontal z=line). v1 let each ped choose
           // an orientation, so half of every tile's crowd walked off across
           // town perpendicular to the road the tile lives on — the corridor
           // census halved.
-          const c = A0 + (A1 - A0) * ((k + 0.5) / 2);
+          const c = A0 + (A1 - A0) * ((k + 0.5) / 3);
           tiles.push({ line: roads[ri], along: c, vertical: true });
           tiles.push({ line: roads[ri], along: c, vertical: false });
         }
       }
     }
-    const coreCount = Math.max(4, Math.round((count - plazaCount) * 0.42));
+    // s56: core share 0.42 -> 0.38 — the extra tile peds come out of the
+    // centre crowd, which reads busy at 88-near vs the edge's 10.
+    const coreCount = Math.max(4, Math.round((count - plazaCount) * 0.38));
     let ti = 0;
     for (let i = 0; i < count; i++) {
       const plaza = i < plazaCount;
