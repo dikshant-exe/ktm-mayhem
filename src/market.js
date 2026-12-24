@@ -26,7 +26,11 @@ const STALL_HUES = [
 // patch rectangles and hanging odds-and-ends. The old back shared the pale
 // striped canopy material and read as a blank white hoarding board propped
 // on poles (s32 evidence, 3 shots).
-const BACK_CLOTHS = ['#4a4438', '#3f4450', '#57493a', '#54443c']; // warmed olive — dark olive + dark patches read army camo
+// s51: the old near-black tarp palette (#4a4438..#54443c, ~0.25 albedo) made
+// a continuous 2m dark band behind every table — a whole row read as a line
+// of dark wooden cupboards. Sun-bleached mid-tones (tarps fade hard in KTM
+// sun) keep the worn-cloth read without the hoarding mass.
+const BACK_CLOTHS = ['#8a7756', '#7d6448', '#6e7a68', '#96604a', '#7b7f88', '#93805a'];
 
 // Grayscale wrinkle map for hanging cloth: folds across the width, soft
 // shading, darkened hem. Tinted by the material colour — one map serves all.
@@ -478,6 +482,27 @@ export class StreetMarket {
       }
       hg.translate(hi === 0 ? -1.05 : 1.15, 0, 0);
       add(this._hangMats.get(hc), hg, 0, 1.72 - hi * 0.3, -1.22, 0, 1, 1, 1);
+    }
+    // Shelf rack between table top and canopy: rolled cloth + small stock
+    // boxes on a plank. The band from table (y~0.9) to canopy (y~2.4) used
+    // to be bare dark tarp — one continuous dark slab per stall; a row of
+    // them read as dark cupboards (s51). Rolls are bright cloth colours so
+    // the back wall carries wares, not just shade.
+    const ROLL_COLS = [0xc9503e, 0x3f7fae, 0xd9a441, 0x4e8a5a, 0x8a4e7d];
+    add(wood2, new THREE.BoxGeometry(2.6, 0.07, 0.34), 0, 1.42, -0.98);
+    for (const bx of [-1.15, 1.15]) {
+      add(wood, new THREE.BoxGeometry(0.06, 0.16, 0.3), bx, 1.32, -0.95);
+    }
+    for (let ri = 0; ri < 4; ri++) {
+      const rc = this._goodsMat(ROLL_COLS[(hue * 2 + ri) % ROLL_COLS.length]);
+      const roll = new THREE.CylinderGeometry(0.095 + (ri % 2) * 0.02, 0.095 + (ri % 2) * 0.02, 0.52, 8);
+      roll.rotateZ(Math.PI / 2);
+      add(rc, roll, -0.85 + ri * 0.55 + (Math.random() - 0.5) * 0.06, 1.56, -0.98);
+    }
+    // A couple of stock boxes on the shelf ends (goods colours, merged)
+    for (let bi = 0; bi < 2; bi++) {
+      const bc = this._goodsMat(ROLL_COLS[(hue + bi * 3 + 2) % ROLL_COLS.length]);
+      add(bc, new THREE.BoxGeometry(0.34, 0.22, 0.26), bi === 0 ? -1.15 : 1.15, 1.58, -0.98);
     }
     for (const [px, pz] of [[-1.8, -1.0], [1.8, -1.0], [-1.8, 1.05], [1.8, 1.05]]) {
       add(wood, new THREE.CylinderGeometry(0.05, 0.06, 2.5, 6), px, 1.25, pz);
