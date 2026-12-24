@@ -2619,3 +2619,55 @@ defect); moon close-up PASS.
   night — findable via the beam, but a faint rim/light would help (mild);
   parcel box is small against the 3m ring at range (mild); real-device GPU
   profiling (still no device).
+
+## Session 53 (this env) — the giver mannequin (s52's own fix was tinting
+## skin), givers stood in the traffic lane, night silhouette closed
+Fresh-eyes batch (tools/s53evidence.mjs) over the s52 carried-forward items
+judged AS EVIDENCE (not memory) plus the least-recently-judged scenes: the
+shop purchase bay (last judged s7 for the old torus) and the on-foot PLAYER
+character (last judged s23). Verdicts and fixes, each verified in
+Playwright shots (s53v_*, tools/s53verify.mjs + s53ratna.mjs):
+- [x] GIVER KERB OVERFLOW CONFIRMED BY PROBE, FIXED: the s52 note said
+      "0.8m over the kerb (Ratna)" — the probe showed worse: giver road
+      offsets 4.70 (Ratna, INSIDE the 5m half-width = standing in the
+      traffic lane) and 5.20 (Baa, on the kerb edge). New _clampKerb():
+      marker clamped to offset 5.2-7.4, giver to 5.95-7.4 (footpath) on
+      the road-offset axis, applied after _clearSpot AND after the LOS
+      slide. Post-fix probes: 5.95 / 6.40 / 6.70.
+- [x] THE RED MANNEQUIN (worst offender — s52's OWN look fix was broken):
+      Ratna Dai read as a glossy saturated-red action figure, face
+      included. Root cause (tools/s53matprobe.mjs): the s24 warm-colour
+      heuristic (r>g>b && r>0.35) fails Female_Casual's SKIN material
+      (0.17,0.11,0.06 — warm by ratio, too dark by the r gate), so the
+      face was tinted maroon with the cloth; Male_Shirt's skin
+      (0.50,0.32,0.17) passes, which is why only Baa kept a face. The
+      Quaternius materials are NAMED (Skin/Eyes/Hair/Shirt/Pants/Socks/
+      Shoes) — the tint is now BY NAME: Shirt|Dress|Pants only, skin +
+      hair + eyes untouched; per-garment brightness variance (x0.84-1.14)
+      kills the one-flat-shell plastic read; roughness floored at 0.85
+      (gloss kill). Ratna frontal + Baa/Bhimsen close-ups read as people.
+- [x] NIGHT SILHOUETTE: Baa was a black lump on a night street (carried
+      s52). The giver's cloth mats now carry a cloth-coloured emissive
+      dialled in update(): 0.035 + night*0.26 — lifted just above the
+      street, not a lamp. Night close-up reads as a lit figure waiting.
+- PASS (no change): shop purchase flow (paint shop dwell fired
+      "Need Rs120 for paint!" — the full drive-in buy path works),
+      workshop/sign/mechanic scene, parcel at 14m (28m is a smudge but
+      the beam/ring/diamond carry wayfinding — carried nit stays),
+      on-foot player character (green shirt/jeans, warm skin — the first
+      evidence shots MISSED the player entirely: freeze-before-update
+      trap, mesh never moved with pos; corrected shots move player.model
+      directly).
+- Gates: build passes; bughunt 40s clean (bad:[], ERRORS none); story
+  end-to-end 7/7, Rs 3350, posOk; perf2 phone 2278 calls / 3.84M tris,
+  desktop 9089 / 9.14M — in the s50-52 band, no regression.
+- Harness notes: __game.focus is the focus() FUNCTION — the driven
+  vehicle is state.vehicle; player mesh is player.model (not .mesh);
+  a close-up camera at 8.5m off the road line spawns INSIDE the facade
+  (the wall-to-wall trap again) — verification cameras must stay inside
+  the road corridor (<~5m off the centreline).
+- Carried forward: parcel small at range (mild); Ratna's maroon reads
+  brighter than every ped outfit at noon (identity colour — accepted);
+  story marker ring reads near-white cream under the 2.55 noon sun
+  (accepted affordance, s23-dialled); real-device GPU profiling (still
+  no device).

@@ -165,6 +165,7 @@ export class Story {
     this._raceIdx = 0;
     this._rigs = [];              // giver Idle rigs, ticked in update()
     this._giverModel = null;
+    this._giverCloth = [];        // cloth mats — night emissive dial in update()
     this._placeGiver();
     this._time = 0;
   }
@@ -257,6 +258,10 @@ export class Story {
         if (this._losClear(cx, cz, ap)) { mx = cx; mz = cz; break; }
       }
     }
+    // s53: the resolved spot could sit at road offset 4.7 — the ring half in
+    // the lane and the giver standing IN traffic. Kerb clamp: marker stays
+    // at/behind the kerb line, giver fully on the footpath.
+    [mx, mz] = this._clampKerb(mx, mz, 5.2, 7.4);
     this._spot = { x: mx, z: mz }; // arrival check + minimap target follow the marker
     this.markerGiver.position.set(mx, 0, mz);
     this.markerGiver.visible = true;
@@ -266,7 +271,24 @@ export class Story {
     // from most approaches (s52 verify: Lakpa washed pale behind the beam).
     // He faces the road, where the player arrives.
     const lx = rdz !== 0 ? 1 : 0, lz = rdx !== 0 ? 1 : 0;
-    this._spawnGiver(def, mx - rdx * 1.2 + lx * 1.3, mz - rdz * 1.2 + lz * 1.3, rdx, rdz);
+    let [gx, gz] = [mx - rdx * 1.2 + lx * 1.3, mz - rdz * 1.2 + lz * 1.3];
+    [gx, gz] = this._clampKerb(gx, gz, 5.95, 7.4);
+    this._spawnGiver(def, gx, gz, rdx, rdz);
+  }
+
+  // Clamp a point AWAY from the traffic lane: push its road-offset-axis
+  // distance from the nearest road centreline into [minOff, maxOff].
+  // s53: _clearSpot/_losClear slides could leave the giver at offset 4.7
+  // (ROAD_HALF is 5) — standing in the lane next to moving cars.
+  _clampKerb(x, z, minOff, maxOff) {
+    let best = { d: Infinity, ax: 'x', r: 0 };
+    for (const r of roads) {
+      if (Math.abs(x - r) < best.d) best = { d: Math.abs(x - r), ax: 'x', r };
+      if (Math.abs(z - r) < best.d) best = { d: Math.abs(z - r), ax: 'z', r };
+    }
+    const s = best.ax === 'x' ? (Math.sign(x - best.r) || 1) : (Math.sign(z - best.r) || 1);
+    const off = THREE.MathUtils.clamp(best.d, minOff, maxOff);
+    return best.ax === 'x' ? [best.r + s * off, z] : [x, best.r + s * off];
   }
 
   _spawnGiver(def, gx, gz, rdx, rdz) {
@@ -278,20 +300,34 @@ export class Story {
     if (this.idx >= STORY.length) return; // campaign done — nobody waits
     const look = GIVER_LOOKS[def.giver] || GIVER_LOOKS['Baa'];
     const { scene: model, rig } = Assets.cloneCharNamed(look.template);
+    // s53 rewrite of the s24 "constable trick": the old warm-colour heuristic
+    // tinted Female_Casual's SKIN (0.17,0.11,0.06 fails the r>0.35 test), so
+    // Ratna Dai read as a glossy red mannequin — face included. The Quaternius
+    // materials are NAMED (Skin/Eyes/Hair/Shirt/Pants/Socks/Shoes), so tint
+    // cloth BY NAME, keep skin + hair + eyes, add per-garment tone variance
+    // (one flat shell reads as plastic) and raise roughness (gloss kill).
+    this._giverCloth = [];
+    const cloth = new THREE.Color(look.cloth);
+    let gi = 0;
     model.traverse((o) => {
       if (o.isMesh || o.isSkinnedMesh) {
         o.castShadow = true;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of mats) {
-          const c = m.color;
-          // the s24 constable trick: warm skin (r>g>b, bright enough) survives
-          if (c && !(c.r > c.g && c.g > c.b && c.r > 0.35)) c.setHex(look.cloth);
+          if (!/^(Shirt|Dress|Pants)/.test(m.name || '')) continue;
+          const v = 0.84 + ((gi * 0.41) % 1) * 0.3; // per-garment brightness variance
+          m.color.copy(cloth).multiplyScalar(v);
+          if ('roughness' in m) m.roughness = Math.max(0.85, m.roughness);
+          if (m.emissive) m.emissive.copy(cloth);
+          this._giverCloth.push(m);
+          gi += 1;
         }
       }
     });
     rig.play('Idle', { fade: 0 });
     // stand on the footpath beside the marker, facing the passing player
-    const [cx, cz] = this._clearSpot(gx, gz, rdx, rdz);
+    let [cx, cz] = this._clearSpot(gx, gz, rdx, rdz);
+    [cx, cz] = this._clampKerb(cx, cz, 5.95, 7.4);
     model.position.set(cx, 0, cz);
     model.rotation.y = Math.atan2(rdx, rdz); // face the road
     this._giverModel = model;
@@ -302,6 +338,7 @@ export class Story {
   _hideGiver() {
     if (this._giverModel) { this.scene.remove(this._giverModel); this._giverModel = null; }
     this._rigs.length = 0;
+    this._giverCloth = [];
   }
 
   get done() { return this.idx >= STORY.length; }
@@ -414,11 +451,18 @@ export class Story {
   update(dt, pos, { driving, vehicleKmh, stars }) {
     this._time += dt;
     for (const rig of this._rigs) rig.update(dt);
+    // s53: the giver read as a black silhouette on night streets (dark cloth
+    // under dim ambient). A faint cloth-colour emissive lifts him just above
+    // the street without turning him into a lamp.
+    const night = this.nightFactor || 0;
+    if (this._giverCloth.length) {
+      const k = 0.035 + night * 0.26;
+      for (const m of this._giverCloth) m.emissiveIntensity = k;
+    }
     // Markers sat dark in daylight (main.js sets nightFactor) — the s25
     // evidence batch showed a goal past 30m was unfindable (ring ×0.16,
     // dark icon). New split as in missions.js: disc + ring + painted icon
     // carry DAY, beam + emissive carry NIGHT.
-    const night = this.nightFactor || 0;
     // marker bob + distance-faded beam
     for (const m of [this.markerGiver, this.markerGoal]) {
       if (!m.visible) continue;
