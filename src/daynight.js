@@ -41,7 +41,13 @@ export class DayNight {
     if (this._night > 0.3) {
       // sunHeight > 0 covers BOTH morning and evening — the old check
       // labelled 8am "Evening" (s11 evidence). Use the day fraction.
-      return this.time < 0.5 ? '🌅 Dawn' : '🌇 Evening';
+      if (this.time < 0.5) {
+        return '🌅 Dawn';
+      }
+      // s49: the golden-hour band (sun grazing the rim, warm fog) used to
+      // read "Evening" while the world was visibly gold — the harness ?time
+      // shots looked mislabelled. Sun < 0.3 up in the evening half = gold.
+      return this.sunHeight < 0.3 ? '🌇 Golden hour' : '🌇 Evening';
     }
     return '☀️ Day';
   }

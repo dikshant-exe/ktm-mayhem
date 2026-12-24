@@ -686,6 +686,19 @@ void main() {
   vec3 duskMult = mix(vec3(0.60, 0.55, 0.85), vec3(1.35, 1.00, 0.82), flank);
   col *= mix(vec3(1.0), duskMult, uGlowK * (0.55 + 0.30 * clamp(y / 200.0, 0.0, 1.0)));
 
+  // s49 low-sun key, shared by the backlit shadow lift below and the
+  // golden-hour haze regime further down. Peaks as the sun grazes the rim,
+  // dies with uDayK at night (dayClear switches off above sun 0.15-0.55).
+  float lowSun = smoothstep(0.45, 0.08, uSunDir.y) * uDayK;
+
+  // s49 BACKLIT SHADOW LIFT: ambI*alb*nightK crushes the anti-sun flanks to
+  // ~0.06-0.11 raw at low sun — below the visual floor, so every shading cue
+  // dies and the foothill band reads as one flat cutout shape (s49
+  // golden_west). A low-sun-gated gamma lift pulls the wrap/shading
+  // variation back above that floor (0.06 -> ~0.14) without touching noon,
+  // where dayClear contrast is already correct.
+  col = mix(col, pow(col, vec3(0.68)), lowSun * 0.85);
+
   // Aerial perspective from REAL distance: near foothills stay crisp, far
   // giants melt into the horizon tone. The distance term starts at the
   // city edge (~230 m) — the s19 first bake ran 1-exp(-d/520) from the
@@ -722,18 +735,31 @@ void main() {
   // is where airborne haze BRIGHTENS: sun-side headings now melt toward
   // the pale horizon tone, anti-sun headings keep their crispness.
   float dayClear = smoothstep(0.15, 0.55, uSunDir.y);
-  hz *= mix(1.0, 1.0 + dayClear * 0.55 * flank * uDayK, hbK);
+  // s49 GOLDEN-HOUR AIRLIGHT: dayClear dies below sun ~0.2 elevation, so at
+  // low sun every directional haze term switched OFF and the backlit flanks
+  // rendered as near-black paper cutouts (s49 golden_west verdict: one flat
+  // 15-RGB shape, no texture, no lift, full frame width). Backwards physics —
+  // low sun is when dust forward-scatters HARDEST. lowSun (defined above the
+  // alpenglow block) peaks as the sun grazes the rim, dies with uDayK.
+  float airK = max(dayClear, lowSun);
+  hz *= mix(1.0, 1.0 + airK * (0.55 + 0.30 * lowSun) * flank * uDayK, hbK);
   // Sun-side melt tint leans warm (the dust band the dome paints at the
-  // horizon carries the same warmth).
-  vec3 hazeTint = mix(uHazeColor, uHazeColor * vec3(1.06, 1.0, 0.88), flank * dayClear * uDayK);
+  // horizon carries the same warmth). At low sun the lean goes full amber —
+  // the melt tone has to match the FOG_SUNSET veil the ground beside it wears.
+  vec3 warmLean = mix(vec3(1.06, 1.0, 0.88), vec3(1.30, 0.94, 0.66), lowSun);
+  vec3 hazeTint = mix(uHazeColor, uHazeColor * warmLean, flank * airK * uDayK);
   // Anti-sun headings: real aerial perspective goes BLUE (s21).
   // s48 DARK-WALL FIX: the east-heading midband read as one dark slate wall —
   // anti-sun flanks get grazing sun only, sit on ~0.4-0.7 albedo x low light,
   // and the s22 flip deliberately kept them crisp. A shadowed valley wall in
   // hazy air is BLUE-GREY and pale, not slate: the blue tint doubles and the
-  // haze factor itself gains a mild anti-sun lift.
+  // haze factor itself gains a mild anti-sun lift. Day-gated: at low sun the
+  // anti-sun airlight is warm dust, not blue — see the lowSun lift below.
   hazeTint = mix(hazeTint, vec3(0.47, 0.60, 0.76), (1.0 - flank) * dayClear * uDayK * 0.9);
-  hz *= mix(1.0, 1.0 + dayClear * 0.35 * (1.0 - flank) * uDayK, hbK);
+  // s49: golden-hour anti-sun lift, stronger than the noon one — at sunset
+  // the whole air volume between camera and ridge glows, not just the
+  // sun-side line of sight.
+  hz *= mix(1.0, 1.0 + dayClear * 0.35 * (1.0 - flank) * uDayK + lowSun * 0.85 * (1.0 - flank) * uDayK, hbK);
   // s47b: the tints break colour parity with the fogged Lambert ground, so
   // they fade out with hbK — the aerial plain melts to EXACT fog colour.
   hazeTint = mix(uHazeColor, hazeTint, hbK);

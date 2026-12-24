@@ -2416,3 +2416,42 @@ round niche). PASS: east/north giants, aerial city.
   real-device GPU profiling (still no device); harness nit ?time=0.72 shows
   "Evening" not gold on the HUD label; closeup_n very-near band (r<420
   flat zone) still smooth by design — it is the city-protection flat ring.
+
+## Session 49 (this env) — golden-hour anti-sun silhouettes lifted; HUD label nit fixed
+The two remaining carried-forward items that could be worked in this env (real-device
+GPU profiling still has no device; the closeup_n very-near flat ring is by design).
+Ran tools/s49_golden.mjs and judged the ?time=0.72 headings first:
+FAIL golden_west (sun-side heading — the visible flanks ARE anti-sun): the foothill
+band was a near-black paper cutout — one flat ~15-RGB shape, zero texture, zero haze
+lift, full frame width. Root cause: every directional haze term is gated by
+dayClear = smoothstep(0.15, 0.55, uSunDir.y), which is ~0.03 at a 0.19-elevation
+sun — at low sun the range got NO airlight, just nightK 0.59 x dim ambient on
+0.4-0.7 albedo. Backwards physics: low sun is when dust forward-scatters hardest.
+PASS golden_east for form (but it read noon-grey, not golden — same root cause).
+- [x] GOLDEN-HOUR AIRLIGHT (ridgefield FIELD_FRAG): new lowSun key
+      (smoothstep 0.45->0.08 on sun elevation x uDayK, defined above the
+      alpenglow block, shared). airK = max(dayClear, lowSun) drives the
+      sun-side haze melt with a low-sun-boosted coefficient; the sun-side
+      tint lean goes full amber (1.30, 0.94, 0.66) at low sun to match the
+      FOG_SUNSET veil the ground wears; the anti-sun haze factor gains a
+      strong golden-hour lift (0.85, vs 0.35 at noon) while the BLUE
+      anti-sun tint stays dayClear-gated — low-sun anti-sun airlight is
+      warm dust, not blue.
+- [x] BACKLIT SHADOW LIFT: ambI*alb*nightK crushed anti-sun flanks to
+      ~0.06-0.11 raw — below the visual floor, so every shading cue died
+      even where geometry existed. Low-sun-gated gamma lift
+      (mix col -> pow(col, 0.68), lowSun*0.85) pulls wrap/shading variation
+      back above the floor (~0.06 -> ~0.14); noon untouched.
+- [x] HUD LABEL NIT: daynight label returns "Golden hour" for the evening
+      half when the sun is under 0.3 elevation — ?time=0.72 shots no longer
+      mislabelled "Evening" (verified: HUD now reads "Golden hour").
+- Gates: build passes; bughunt bad:[] / ERRORS none, all finite, 107
+  vehicles; story 7/7, cash 3350, posOk; perf2 desktop 8752 calls / 8.97M
+  tris, phone 2303 / 3.89M (shader-only change, within variance; phone
+  improved vs s48). Re-shot golden_east/golden_west/golden_north_mid +
+  noon_east_ref: cutout gone — facets and scrub read through the backlit
+  band with mild warmth near the horizon; noon east unchanged (s48
+  dark-wall fix intact).
+- Carried forward: golden-hour backlit flanks still read grey-olive rather
+  than violet-amber (mild — form is back, palette could go warmer);
+  real-device GPU profiling (still no device).
