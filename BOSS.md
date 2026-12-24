@@ -2557,3 +2557,65 @@ sun, rain-cut to ~0.04 — no specular source; the void is physically true).
 - Carried forward: puddle edges read slightly soft/flat at <5m (mild); splash
   rings read slightly game-y head-on at night (transient, acceptable);
   real-device GPU profiling (still no device).
+
+## Session 52 (this env) — the mission layer was UI with nobody in it: no
+## giver NPCs existed, "Grab the parcel!" had no parcel
+Fresh-eyes batch (tools/s52evidence.mjs) over the LEAST-RECENTLY-JUDGED layer
+as itself: the story/mission scenes — giver spots day/night, the parcel
+pickup, the dialog moment, minimap, guide arrow. Last judged only as
+sub-elements (markers s13/s25 findability, dialog position s43).
+FAIL: (1) "Meet Baa" spawns a bare golden ring — NO giver NPC exists anywhere
+in story.js; the dialog speaks from the void (a random ped wandered through
+the evidence shot and accidentally played Baa). (2) "Grab the parcel!" was an
+EMPTY ring — nothing to pick up. (3) chapter-0's giver marker sat 11m behind
+Baa's chai stall from the north road approach — ring AND 2.1m diamond hidden
+by the stall's roofline from that whole side. PASS: marker legibility at
+distance, dialog bar, minimap content, arrow-over-player (the evidence
+"missing arrow" was the freeze-before-update harness trap — stepped probe
+shows it hovers correctly above the player). Probes: the night-sky "white
+square" was a streetlamp head seen from directly under its arm (retired, no
+defect); moon close-up PASS.
+- [x] GIVER NPCs (story.js): each chapter spawns its giver on the Idle rig at
+      the marker — Baa (Male_Shirt, kurta brown), Ratna Dai (Female_Casual,
+      momo-maroon), Lakpa (Male_Casual, trekking orange), Bhimsen (Male_Casual,
+      slate 0x51606e after 0x37414c read as a black lump). Cloth tinted with
+      the s24 constable trick; rig ticked in story.update; hidden when the
+      objective starts, respawned per chapter. Verified: dialog moment shows
+      Baa centre-frame delivering his line; four giver close-ups read as
+      distinct people waiting at their rings.
+- [x] GIVER SPOT VISIBILITY (the buried-marker class): _placeGiver now
+      resolves the marker out of obstacle footprints (_clearSpot) and then
+      checks footprint LOS from BOTH nearest road approaches (_roadApproaches
+      + _losClear, s39vantage method, pad 1.4 — 0.9 let the stall "clear" by
+      5cm while still visually blocking), sliding the marker along each
+      road's own axis until visible. Arrival check, currentTarget and the
+      minimap target follow the RESOLVED spot (_spot), not the raw def.spot.
+      Verified: north approach now shows ring + diamond + Baa, day and night.
+- [x] THE PARCEL (missions.js): a taped cardboard box (kraft canvas, tape
+      band, marker scrawl; one shared Lambert material) sits in the pickup
+      ring as a child of the marker. ROOT CAUSE of round 1's invisibility:
+      the texture was passed AS the material (Mesh(geo, texture)) — three
+      renders nothing and there was no error. Wrap in MeshLambertMaterial.
+      Verified at road-centre vantage: box reads inside the ring.
+- [x] Giver placement nits found in verify: pure radial offset lined the
+      giver up inside the marker beam column (Lakpa washed pale) -> giver
+      stands behind the kerb-side marker (footpath side) AND 1.3m along the
+      road, facing the road (rotation was facing the buildings). Carried
+      forward nit: _clearSpot's escape slide can leave the giver 0.8m over
+      the kerb on the asphalt (Ratna) — vehicles don't avoid NPCs.
+- HARNESS (cost three verify rounds, all the known wall-to-wall trap in new
+  disguises): (a) "20m back from the road centre" crosses the whole block —
+  approach cameras must sit INSIDE the road corridor (±8-11m of the road
+  line); (b) parked-vehicle clearing must cover the CAMERA position too, and
+  moving traffic freezes into engulfs — clear ALL non-player vehicles within
+  30m of the camera; (c) footprint-LOS camera selection
+  (tools/s52final.mjs losCam) is the reliable pattern now.
+- Gates: build passes; bughunt 40s clean (bad:[], ERRORS none, all finite);
+  story end-to-end 7/7, Rs 3350, posOk (re-run after the placement changes);
+  perf2 desktop 8627 calls / 9.05M tris, phone 2633 / 3.85M (one visible
+  giver rig; desktop +0.4% calls vs s51, in band; perf2 teardown crash is
+  the known non-fatal one).
+- Carried forward: giver kerb overflow (above); giver cloth reads dark at
+  night — findable via the beam, but a faint rim/light would help (mild);
+  parcel box is small against the 3m ring at range (mild); real-device GPU
+  profiling (still no device).

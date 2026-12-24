@@ -33,6 +33,45 @@ function beamAlphaTexture() {
 
 let beamAlpha = null;
 
+// Taped cardboard parcel (s52): tan kraft faces, packing-tape band, a
+// marker-pen address scrawl. One shared material for every pickup ever
+// spawned — zero per-instance cost.
+let _parcelTex = null;
+function parcelTexture() {
+  if (_parcelTex) return _parcelTex;
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#a8845c';
+  ctx.fillRect(0, 0, 128, 128);
+  // flap seam + edge wear
+  ctx.fillStyle = 'rgba(70,48,26,0.55)';
+  ctx.fillRect(62, 0, 4, 128);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillRect(0, 0, 128, 4);
+  ctx.fillRect(0, 124, 128, 4);
+  for (let i = 0; i < 40; i++) {
+    ctx.fillStyle = `rgba(70,50,30,${Math.random() * 0.16})`;
+    ctx.fillRect(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 5, 1 + Math.random() * 3);
+  }
+  // packing tape, slightly off-straight
+  ctx.fillStyle = 'rgba(214,198,150,0.92)';
+  ctx.fillRect(20, 0, 16, 128);
+  ctx.fillStyle = 'rgba(150,134,92,0.7)';
+  ctx.fillRect(20, 62, 16, 3);
+  // marker-pen scrawl
+  ctx.strokeStyle = 'rgba(40,36,60,0.85)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(52, 92);
+  for (let x = 52; x < 108; x += 7) ctx.lineTo(x, 90 + Math.sin(x) * 4);
+  ctx.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  _parcelTex = t;
+  return t;
+}
+
 // Worn painted target disc under a marker (s25): bold outer band, thin
 // inner ring, centre dot — drawn white and tinted by the material colour.
 // Dust washes + scuffs keep it from reading as a candy decal in full sun.
@@ -137,6 +176,18 @@ export class Missions {
     this.pickup = buildMarker(0xffc94d);
     this.dropoff = buildMarker(0x4caf50);
     scene.add(this.pickup, this.dropoff);
+
+    // The parcel itself (s52): "Grab the parcel!" pointed at an EMPTY ring —
+    // nothing existed to pick up. A taped cardboard box now sits in the
+    // ring (child of the pickup marker, so it hides when the job moves on).
+    const parcel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.52, 0.4, 0.42),
+      new THREE.MeshLambertMaterial({ map: parcelTexture() })
+    );
+    parcel.position.y = 0.46; // on the marker disc (y 0.24)
+    parcel.rotation.y = 0.5;
+    parcel.castShadow = true;
+    this.pickup.add(parcel);
 
     // Guide arrow above the player — a slim tapered dart, not a billboard.
     this.arrow = new THREE.Group();

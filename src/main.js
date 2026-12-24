@@ -923,7 +923,7 @@ elRadio.addEventListener('pointerdown', (e) => { e.preventDefault(); flipRadio()
 if (IS_TOUCH) elRadio.textContent = '📻 Radio off (tap)';
 
 // ---------- Story campaign ----------
-const story = new Story(scene);
+const story = new Story(scene, city.obstacles);
 const elStory = {
   panel: document.getElementById('story'),
   text: document.getElementById('storyText'),

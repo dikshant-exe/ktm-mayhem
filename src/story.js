@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { roads, SPACING, ROAD_HALF } from './city.js';
 import { markerDiscTexture } from './missions.js';
+import { Assets } from './assets.js';
 
 // Story mode: an original comedy-crime campaign.
 //
@@ -131,9 +132,22 @@ const STORY = [
   },
 ];
 
+// Giver identities (s52): "Meet Baa" used to spawn a bare marker ring —
+// the dialog spoke from the void, no NPC existed anywhere. Each giver now
+// stands at their spot on the Idle rig, cloth-tinted to a signature colour
+// (the s24 constable trick: warm skin survives the filter, everything
+// else is forced to the cloth colour).
+const GIVER_LOOKS = {
+  'Baa':        { template: 'Male_Shirt',    cloth: 0x6e4f30 }, // kurta brown
+  'Ratna Dai':  { template: 'Female_Casual', cloth: 0x8a2f2f }, // momo-maroon sari
+  'Lakpa':      { template: 'Male_Casual',   cloth: 0xc9681f }, // trekking orange
+  'Bhimsen':    { template: 'Male_Casual',   cloth: 0x51606e }, // scrap-king slate (0x37414c read as a black lump)
+};
+
 export class Story {
-  constructor(scene) {
+  constructor(scene, obstacles = []) {
     this.scene = scene;
+    this.obstacles = obstacles;   // city footprints {x, z, hw, hz} — s52
     this.idx = 0;                 // story progress
     this.state = 'to-giver';      // to-giver | dialog | active | done
     this.markerGiver = marker(0xffc94d);
@@ -149,16 +163,145 @@ export class Story {
     this._surviveTimer = 0;
     this._racePts = [];
     this._raceIdx = 0;
+    this._rigs = [];              // giver Idle rigs, ticked in update()
+    this._giverModel = null;
     this._placeGiver();
     this._time = 0;
   }
 
   _def() { return STORY[Math.min(this.idx, STORY.length - 1)]; }
 
+  // True if (x,z) sits inside an obstacle footprint with pad clearance.
+  _inObstacle(x, z, pad) {
+    for (const o of this.obstacles) {
+      if (Math.abs(x - o.x) < o.hw + pad && Math.abs(z - o.z) < o.hz + pad) return true;
+    }
+    return false;
+  }
+
+  // Slide a blocked spot toward the road (then ring-search) until clear —
+  // s52: chapter 0's giver marker spawned INSIDE Baa's chai stall (day and
+  // night shots showed zero gold; the spot formula ignores occupied ground).
+  _clearSpot(x, z, dirx, dirz) {
+    if (!this._inObstacle(x, z, 1.6)) return [x, z];
+    for (let d = 0.75; d <= 14; d += 0.75) {
+      if (!this._inObstacle(x + dirx * d, z + dirz * d, 1.6)) return [x + dirx * d, z + dirz * d];
+      if (!this._inObstacle(x - dirx * d, z - dirz * d, 1.6)) return [x - dirx * d, z - dirz * d];
+    }
+    for (let a = 0; a < 16; a++) {
+      const ang = (a / 16) * Math.PI * 2;
+      const px = x + Math.cos(ang) * 4, pz = z + Math.sin(ang) * 4;
+      if (!this._inObstacle(px, pz, 1.6)) return [px, pz];
+    }
+    return [x, z]; // give up — better a buried marker than a crash
+  }
+
+  // Unit vector from a spot toward its nearest road centreline (the axis
+  // that ISN'T on the road line is the offset axis).
+  _roadDir(x, z) {
+    let best = { d: Infinity, ax: 'x', s: 1 };
+    for (const r of roads) {
+      const dx = Math.abs(x - r);
+      if (dx < best.d) best = { d: dx, ax: 'x', s: Math.sign(x - r) || 1 };
+      const dz = Math.abs(z - r);
+      if (dz < best.d) best = { d: dz, ax: 'z', s: Math.sign(z - r) || 1 };
+    }
+    return best.ax === 'x' ? [-best.s, 0] : [0, -best.s];
+  }
+
+  // Nearest vertical + horizontal road approaches to a marker: the marker
+  // can be occluded along EITHER road line, not just the one it is offset
+  // from (s52: chapter 0's marker sat 11m behind Baa's chai stall from the
+  // north approach — the road it wasn't offset from).
+  _roadApproaches(x, z) {
+    let bx = roads[0], bz = roads[0];
+    for (const r of roads) {
+      if (Math.abs(x - r) < Math.abs(x - bx)) bx = r;
+      if (Math.abs(z - r) < Math.abs(z - bz)) bz = r;
+    }
+    return [
+      { x0: bx, z0: z, ax: 'z' }, // along the vertical road, shift on z
+      { x0: x, z0: bz, ax: 'x' }, // along the horizontal road, shift on x
+    ];
+  }
+
+  // Footprint LOS from a road approach point to the marker (s39vantage
+  // method). Samples within 2.4m of the marker end are exempt — the
+  // marker's own doorstep may touch a wall.
+  _losClear(mx, mz, ap) {
+    const dist = ap.ax === 'z' ? Math.abs(mx - ap.x0) : Math.abs(mz - ap.z0);
+    const n = Math.max(2, Math.ceil(dist / 0.5));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const x = ap.ax === 'z' ? ap.x0 + (mx - ap.x0) * t : mx;
+      const z = ap.ax === 'z' ? mz : ap.z0 + (mz - ap.z0) * t;
+      if (Math.hypot(x - mx, z - mz) < 2.4) continue;
+      if (this._inObstacle(x, z, 1.4)) return false;
+    }
+    return true;
+  }
+
   _placeGiver() {
     const def = this._def();
-    this.markerGiver.position.set(def.spot.x, 0, def.spot.z);
+    // Marker on a clear spot (s52 obstacle resolution)
+    const [rdx, rdz] = this._roadDir(def.spot.x, def.spot.z);
+    let [mx, mz] = this._clearSpot(def.spot.x, def.spot.z, rdx, rdz);
+    // Slide along each road's own axis until both road approaches can SEE
+    // the marker (a buried marker reads as "Meet Baa" pointing at a wall).
+    for (const ap of this._roadApproaches(mx, mz)) {
+      if (this._losClear(mx, mz, ap)) continue;
+      for (const off of [2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12, 14, -14]) {
+        const cx = ap.ax === 'x' ? mx + off : mx;
+        const cz = ap.ax === 'z' ? mz + off : mz;
+        if (this._inObstacle(cx, cz, 1.6)) continue;
+        if (this._losClear(cx, cz, ap)) { mx = cx; mz = cz; break; }
+      }
+    }
+    this._spot = { x: mx, z: mz }; // arrival check + minimap target follow the marker
+    this.markerGiver.position.set(mx, 0, mz);
     this.markerGiver.visible = true;
+    // Giver stands ON THE FOOTPATH behind the marker (the marker sits at the
+    // kerb — a road-side offset put Ratna Dai standing in the traffic lane)
+    // AND 1.3m along the road, so the marker beam doesn't cut through him
+    // from most approaches (s52 verify: Lakpa washed pale behind the beam).
+    // He faces the road, where the player arrives.
+    const lx = rdz !== 0 ? 1 : 0, lz = rdx !== 0 ? 1 : 0;
+    this._spawnGiver(def, mx - rdx * 1.2 + lx * 1.3, mz - rdz * 1.2 + lz * 1.3, rdx, rdz);
+  }
+
+  _spawnGiver(def, gx, gz, rdx, rdz) {
+    if (this._giverModel) {
+      this.scene.remove(this._giverModel);
+      this._giverModel = null;
+      this._rigs.length = 0;
+    }
+    if (this.idx >= STORY.length) return; // campaign done — nobody waits
+    const look = GIVER_LOOKS[def.giver] || GIVER_LOOKS['Baa'];
+    const { scene: model, rig } = Assets.cloneCharNamed(look.template);
+    model.traverse((o) => {
+      if (o.isMesh || o.isSkinnedMesh) {
+        o.castShadow = true;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          const c = m.color;
+          // the s24 constable trick: warm skin (r>g>b, bright enough) survives
+          if (c && !(c.r > c.g && c.g > c.b && c.r > 0.35)) c.setHex(look.cloth);
+        }
+      }
+    });
+    rig.play('Idle', { fade: 0 });
+    // stand on the footpath beside the marker, facing the passing player
+    const [cx, cz] = this._clearSpot(gx, gz, rdx, rdz);
+    model.position.set(cx, 0, cz);
+    model.rotation.y = Math.atan2(rdx, rdz); // face the road
+    this._giverModel = model;
+    this._rigs.push(rig);
+    this.scene.add(model);
+  }
+
+  _hideGiver() {
+    if (this._giverModel) { this.scene.remove(this._giverModel); this._giverModel = null; }
+    this._rigs.length = 0;
   }
 
   get done() { return this.idx >= STORY.length; }
@@ -174,6 +317,7 @@ export class Story {
   _startObjective() {
     const def = this._def();
     this.state = 'active';
+    this._hideGiver(); // the job is taken — the giver walks back into the crowd
     if (this.onDialogEnd) this.onDialogEnd();
     switch (def.type) {
       case 'goto': {
@@ -238,6 +382,7 @@ export class Story {
     this.idx += 1;
     if (this.done) {
       this.markerGiver.visible = false;
+      this._hideGiver();
       if (this.onObjective) this.onObjective('');
       if (this.onReward) this.onReward(0, 'ALL-DONE');
       this.state = 'done';
@@ -268,6 +413,7 @@ export class Story {
 
   update(dt, pos, { driving, vehicleKmh, stars }) {
     this._time += dt;
+    for (const rig of this._rigs) rig.update(dt);
     // Markers sat dark in daylight (main.js sets nightFactor) — the s25
     // evidence batch showed a goal past 30m was unfindable (ring ×0.16,
     // dark icon). New split as in missions.js: disc + ring + painted icon
@@ -286,8 +432,7 @@ export class Story {
     }
 
     if (this.state === 'to-giver') {
-      const def = this._def();
-      const d = Math.hypot(pos.x - def.spot.x, pos.z - def.spot.z);
+      const d = Math.hypot(pos.x - this._spot.x, pos.z - this._spot.z);
       if (d < 4) this._showDialog();
       return;
     }
@@ -346,8 +491,7 @@ export class Story {
   // Point the marker the player should currently head to (for minimap/arrow)
   currentTarget() {
     if (this.state === 'to-giver') {
-      const def = this._def();
-      return this.idx < STORY.length ? new THREE.Vector3(def.spot.x, 0, def.spot.z) : null;
+      return this.idx < STORY.length ? new THREE.Vector3(this._spot.x, 0, this._spot.z) : null;
     }
     if (this.state === 'active') return this._goal;
     return null;
