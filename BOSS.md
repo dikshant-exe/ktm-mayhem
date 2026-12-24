@@ -2671,3 +2671,50 @@ Playwright shots (s53v_*, tools/s53verify.mjs + s53ratna.mjs):
   story marker ring reads near-white cream under the 2.55 noon sun
   (accepted affordance, s23-dialled); real-device GPU profiling (still
   no device).
+
+## Session 54 (this env) — the animals, judged for the first time in ~40
+## sessions: a twitching cow, a wall-walking dog, night lumps, stale spawn
+Fresh-eyes batch (tools/s54evidence.mjs) over the least-recently-judged layer
+as itself: cows + street dogs (close-ups last judged s13/s24). Code probes
+plus day/night/close/wide Playwright shots (s54v_*, s54n_*, tools/s54verify.mjs
++ s54night.mjs + s54spawn.mjs). Verdicts and fixes, each verified:
+- [x] TWITCHING IDLE COW (probe-confirmed): the idle state re-rolled
+      Math.random()<0.4 ? 'Eating' : 'Idle' EVERY FRAME — rig.play only
+      switches on a name change, so the cow cross-faded the two clips ~8x/s
+      (measured: 49 switches in 6s of pinned idle). Fix: the clip is chosen
+      ONCE per idle stretch (_idleClip, cleared on entering walk/startle).
+      Post-fix: 0 switches in 6s. (Same pattern in Dog.update is safe — it
+      plays a stable 'Idle' name.)
+- [x] COW NOSE IN THE FACADE: wander push-out was collideCircle(pos, 0.6)
+      but the cow is ~2.3m long — the walk shot showed the head sunk into a
+      shopfront while the body centre stayed "legal". Wander radius 0.6 ->
+      1.05. 10s wander probe keeps the nose box clear of every footprint
+      (min 3.7m in the corridor run).
+- [x] DOGS WALKED THROUGH WALLS: Dog.update never called collideCircle at
+      all (only peds do) — a dog could stroll straight through a building.
+      Peds now pass obstacles into the Dog; push radius 0.45. Probe over
+      10s of wandering: worst penetration 0.0m.
+- [x] NIGHT LUMPS (the s53 giver class, animal edition): the night dog was
+      an unreadable black blob (night close-up FAIL). The named coat mats
+      (Main/Main_Light/Muzzle/Hooves/...) now carry a coat-colour emissive
+      dialled 0.03 + night*0.2 in update(); nightFactor wired from main.js
+      into cows.update and peds.update. Night dog + cow read as lit-coat
+      animals; day A/B unchanged (no glow).
+- [x] DOG SPAWN WAS STILL PRE-EXPANSION: s44 fixed the dog CLAMP but left
+      the SPAWN at +/-120, so outer-ring streets (+/-215) never had a dog
+      (s44's own "edge tiles read DEAD" finding, dogs edition). Dogs now
+      spawn on road lines across the whole city like cows. Census: 10/16
+      beyond 120 (was 0 possible), 16/16 on road lines.
+- PASS (no change): cow close-ups day (read as a real cow, good scale vs
+  4.2m cars), gallop pose, eating/idle pose, dog side profile (clean shiba
+  read), night cow silhouette, cows-in-street wide shot.
+- Gates: build passes; bughunt 40s on the FINAL build (bad:[], ERRORS none,
+  all finite, 110 vehicles); story end-to-end 7/7, Rs 3350, posOk; perf2
+  desktop 8589 calls / 8.84M tris, phone 2320 / 3.71M — in the s50-53 band
+  (one emissive dial per animal, no draw added).
+- Harness notes: two wide shots lost to the camera-inside-facade trap
+  (animals sit anywhere; offset cameras must be re-anchored to the nearest
+  road centreline) — re-shot corridor-safe. Dog "face front" shot: heading
+  PI walks -z, so the camera must sit on the -z side; the side-profile shot
+  carried the face judgment instead.
+- Carried forward: none new; real-device GPU profiling (still no device).

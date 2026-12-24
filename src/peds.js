@@ -221,13 +221,33 @@ class Ped {
 // The classic Kathmandu street dog — animated Quaternius dog, wandering,
 // napping, and bolting when you bear down on it.
 class Dog {
-  constructor(scene) {
+  constructor(scene, obstacles = null) {
     const { scene: model, rig } = Assets.cloneAnimal('Dog');
     this.model = model;
     this.rig = rig;
+    this.obstacles = obstacles; // s54: dogs now get facade push-out (they
+    // never collided with anything — walked straight through buildings)
+    // s54 night lift (s53 giver fix class): the dog read as a black lump on
+    // night streets. Coat-colour emissive, dialled in update().
+    this._coat = [];
+    this.model.traverse((o) => {
+      if (!(o.isMesh || o.isSkinnedMesh)) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!/^(Main|Main_Light|Muzzle|Hooves|Nose|Ear)/.test(m.name || '')) continue;
+        if (m.emissive) { m.emissive.copy(m.color); this._coat.push(m); }
+      }
+    });
     this.model.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = true; });
     scene.add(model);
-    this.pos = new THREE.Vector3((Math.random() - 0.5) * 240, 0, (Math.random() - 0.5) * 240);
+    // s54: spawn on ROAD LINES across the whole city — the s44 pass fixed
+    // this class for cows (and the dog clamp) but left the dog spawn at the
+    // pre-expansion ±120, so outer-ring streets (±215) never had a dog.
+    const _lim = roads[roads.length - 1];
+    const _line = roads[Math.floor(Math.random() * roads.length)] + (Math.random() - 0.5) * ROAD_HALF;
+    const _along = (Math.random() - 0.5) * 2 * (_lim - 10);
+    const _vert = Math.random() < 0.5;
+    this.pos = new THREE.Vector3(_vert ? _line : _along, 0, _vert ? _along : _line);
     this.heading = Math.random() * Math.PI * 2;
     this.speed = 0;
     this.idleTimer = Math.random() * 4;
@@ -242,7 +262,7 @@ class Dog {
     if (away.lengthSq() > 0.01) this.heading = Math.atan2(away.x, away.z);
   }
 
-  update(dt) {
+  update(dt, night = 0) {
     if (this.fleeTimer > 0) {
       this.fleeTimer -= dt;
       this.speed = 5.5;
@@ -259,6 +279,7 @@ class Dog {
     }
     this.pos.x += Math.sin(this.heading) * this.speed * dt;
     this.pos.z += Math.cos(this.heading) * this.speed * dt;
+    if (this.obstacles) collideCircle(this.pos, 0.45, this.obstacles);
     // s44: ±140 clamp was stale after the 11x11 growth — dogs never reached
     // the outer ring.
     const dl = roads[roads.length - 1] - 6;
@@ -266,6 +287,8 @@ class Dog {
     this.pos.z = THREE.MathUtils.clamp(this.pos.z, -dl, dl);
 
     this.rig.update(dt);
+    const k = 0.03 + night * 0.2;
+    for (const m of this._coat) m.emissiveIntensity = k;
     this.model.position.copy(this.pos);
     this.model.rotation.y = this.heading;
   }
@@ -316,7 +339,7 @@ export class Peds {
       const tile = (!plaza && !core) ? tiles[ti++ % tiles.length] : null;
       this.peds.push(new Ped(scene, obstacles, core, plaza, kora, tile));
     }
-    for (let i = 0; i < dogs; i++) this.dogs.push(new Dog(scene));
+    for (let i = 0; i < dogs; i++) this.dogs.push(new Dog(scene, obstacles));
     this.onPedBump = null; // () => void
   }
 
@@ -330,7 +353,7 @@ export class Peds {
     }
   }
 
-  update(dt, time, playerPos, playerSpeed) {
+  update(dt, time, playerPos, playerSpeed, night = 0) {
     for (const p of this.peds) {
       const d2 = (p.pos.x - playerPos.x) ** 2 + (p.pos.z - playerPos.z) ** 2;
       // Far peds: skip skinning + rendering entirely (walk continues on
@@ -349,7 +372,7 @@ export class Peds {
       if (d.model.visible !== vis) d.model.visible = vis;
       if (!vis) continue;
       if (playerSpeed > 10 && d.pos.distanceTo(playerPos) < 4) d.scatterFrom(playerPos);
-      d.update(dt);
+      d.update(dt, night);
     }
   }
 

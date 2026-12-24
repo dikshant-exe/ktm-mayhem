@@ -1197,7 +1197,7 @@ function step(dt) {
     trafficLights.update(dt, dayNight.nightFactor);
     vehicles.update(dt, f.pos, state.vehicle);
     swarm.update(dt, f.pos, vehicles.vehicles);
-    cows.update(dt, clock.elapsedTime);
+    cows.update(dt, clock.elapsedTime, dayNight.nightFactor);
 
     // Vehicle collisions with the focus
     const tv = vehicles.collidePlayer(f.pos, state.driving ? state.vehicle.mesh.userData.radius * 0.75 : 0.5, state.vehicle);
@@ -1254,7 +1254,7 @@ function step(dt) {
       vehicleKmh: state.driving ? state.vehicle.speed * 3.6 : 0,
       stars: police.stars,
     });
-    peds.update(dt, clock.elapsedTime, f.pos, state.driving ? state.vehicle.speed : 0);
+    peds.update(dt, clock.elapsedTime, f.pos, state.driving ? state.vehicle.speed : 0, dayNight.nightFactor);
     const bumped = peds.collidePlayer(f.pos, state.driving ? state.vehicle.mesh.userData.radius * 0.75 : 0.5);
     if (bumped && bumped.hitCd === 1.2) {
       if (state.driving) {
