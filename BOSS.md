@@ -2455,3 +2455,50 @@ PASS golden_east for form (but it read noon-grey, not golden — same root cause
 - Carried forward: golden-hour backlit flanks still read grey-olive rather
   than violet-amber (mild — form is back, palette could go warmer);
   real-device GPU profiling (still no device).
+
+## Session 50 (this env) — weatherfx judged for the first time in 49 sessions;
+## road-wet tug-of-war found, puddle sticker fixed, morning mist un-invisible
+Fresh-eyes batch (tools/s50evidence.mjs) over the ONE system no session had ever
+judged: weatherfx.js (puddle sheen, fog banks, morning mist, rain splash rings).
+FAIL: day rain read as a textureless BLACK slab road; puddles read as dark
+stickers INVISIBLE against it (albedo 0x39485a, darker than the road they sit
+on); splash rings sub-pixel, never once visible; morning mist budgeted to
+0.02-0.05 bank opacity — literally invisible in the dawn shots. Night rain had
+zero wet signature (only real night light on a dark street is the 0.15-floor
+sun, rain-cut to ~0.04 — no specular source; the void is physically true).
+- [x] ROAD-WET TUG-OF-WAR (code-level, the biggest find): main.js's s31 block
+      set roadMats color every frame, then weatherFX.update — called AFTER it
+      — re-lerped the SAME materials toward its own bluish 0x707a86 with its
+      own _wet accumulator. Two owners, the s31 dusty tone never survived.
+      main.js is now the sole owner (weatherfx keeps only puddle/bank/splash);
+      wet target lifted 0x575349 -> 0x6e6a5f and lerp eased 0.72 -> 0.66 so
+      the aggregate texture survives the damp look (evidence: black slab ->
+      damp asphalt with visible surface).
+- [x] PUDDLES ARE SKY MIRRORS: day albedo 0x97a2ab (LIGHTER than wet road —
+      they read as bright sky reflectors now, aimed at a REAL puddle mesh via
+      the s50verify2 scene probe). Night: albedo lerps down to 0x39424e + a
+      faint cool emissive 0x161d29 — the first night version read as a PALE
+      GREY STICKER with a donut bite (alphaMap erosion punched holes at r
+      26-42 of a 34 blob; erosion now rim-band only r 31-41). nightFactor
+      wired from main.js for the split.
+- [x] MORNING MIST: budget 0.28 -> 0.62, window |sunHeight-0.22|*6 -> *4.5,
+      bank opacity 0.4+0.16sin capped 0.5. Dawn street now wears a visible
+      haze veil (s50v_mist_morning).
+- [x] SPLASH RINGS: spawn band 3-17m -> 2-12m around the player, start scale
+      0.5-1.3 -> 0.8-1.8, growth 3.4 -> 4.2/s, opacity 0.5 -> 0.62*rain,
+      cadence 0.05-0.11 -> 0.04-0.09. Now visible at gameplay distance.
+- Verified: tools/s50verify2.mjs (puddle-anchored day/night) + s50v_* batch.
+      Day puddle reads as a mirror; night reads moody dark with lamp pools;
+      splash rings visible mid-life; morning mist present; dry day unchanged
+      (s50v_dry_street_ref). Night drive shows the headlight pool on wet
+      asphalt (roughness 0.38 streak — carried free from s31).
+- Gates: build passes; bughunt 40s clean (bad:[], ERRORS none, all finite,
+      114 vehicles); story end-to-end 7/7, Rs 3350, posOk; perf2 phone 2162
+      calls / 3.75M tris, desktop 7830 / 8.41M — in the s47b-s49 band, no
+      regression (material-only changes).
+- Harness: puddles findable in-scene as mesh+alphaMap+y~0.03 (no registry on
+  __game — weatherFX still isn't exposed; probe by shape). ?rain=1 pins the
+  monsoon for deterministic wet shots.
+- Carried forward: puddle edges read slightly soft/flat at <5m (mild); splash
+  rings read slightly game-y head-on at night (transient, acceptable);
+  real-device GPU profiling (still no device).

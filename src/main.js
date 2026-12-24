@@ -818,7 +818,7 @@ if (urlTime) dayNight.time = parseFloat(urlTime) || 0;
 
 // ---------- Monsoon + weather polish ----------
 const monsoon = new Monsoon(scene);
-const weatherFX = new WeatherFX(scene, { roadMats: city.roadMats, roads, roadHalf: ROAD_HALF });
+const weatherFX = new WeatherFX(scene, { roads, roadHalf: ROAD_HALF });
 const urlRain = new URLSearchParams(location.search).get('rain');
 if (urlRain === '1') { monsoon.state = 'rain'; monsoon.timer = 9999; monsoon.rain = 0.9; }
 
@@ -1004,7 +1004,12 @@ const _rainSky = new THREE.Color(0x5d6e80);
 // s47b: high-camera valley haze — pale warm dust (see applyFog OCEAN FIX).
 const _fogDustHigh = new THREE.Color(0xded8c8);
 const _roadDryColor = new THREE.Color(0xd9d2c4);
-const _roadWetColor = new THREE.Color(0x575349);
+// s50: weatherfx used to re-lerp this same material color toward its own
+// 0x707a86 after this block every frame — two owners, tug-of-war tone; the
+// old 0x575349 target also read as a textureless BLACK slab in the s50
+// evidence (aggregate gone). Wet asphalt keeps ~half its albedo and its
+// surface pattern, so the target lifts and the lerp eases.
+const _roadWetColor = new THREE.Color(0x6e6a5f);
 
 // s46: fog targets extracted so the screenshot harness can step fog against
 // an arbitrary camera placement (window.__applyFog) without a live tick.
@@ -1285,11 +1290,12 @@ function step(dt) {
       const k = monsoon.rain;
       const dry = _roadDryColor, wet = _roadWetColor;
       for (const m of city.roadMats) {
-        m.color.copy(dry).lerp(wet, k * 0.72);
+        m.color.copy(dry).lerp(wet, k * 0.66);
         m.roughness = 1.0 - k * 0.62;
       }
     }
     dayNight.update(dt);
+    weatherFX.nightFactor = dayNight.nightFactor;
     weatherFX.update(dt, f.pos, monsoon.rain, dayNight.sunHeight);
     {
       const wEl = document.getElementById('weather');
