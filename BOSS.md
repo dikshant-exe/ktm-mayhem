@@ -3040,3 +3040,29 @@ ambulance bodies are slab toys. Phase rule says finish 1 first.
   pass lands. (3) Quaternius Public Transport retry (quota resets) could
   still upgrade the ambulance; composed one passes today. (4) Real-device
   GPU profiling still pending.
+
+## Session 62 part 2 — noon snow peaks: the "pasted cardboard" verdict, closed
+- AUDIT FIRST (tools/s62mt.mjs, rain-pinned): street-gap + rooftop views of
+  the noon range. The mid-ground rock hills PASS; the failure is ONLY the
+  snowcaps: flat white blankets, pencil-line ribs running straight down the
+  face, silhouettes that are clean Bézier triangles. Diagnosis: the rib field
+  was 1D along azimuth (ribs can't meander if their domain has no elevation),
+  and the crest jag's low-freq mask left the two dominant peaks in smooth
+  zones.
+- FIX (sky.js RIDGE_FRAG): snowShade = big-scale 2D (az,elev) light/shadow on
+  the cap (does NOT fade with structFade — that fade was exactly what
+  flattened the far peaks); snow thins in irregular 2D patches over steep
+  faces (rock shows through); rib domain warped by elevation (meandering
+  couloirs); in-snow couloirs shadow COLD BLUE (cap*vec3(.52,.58,.72))
+  instead of bare mid rock. Crest jag: mask 0.35->0.22, amp 0.05->0.062,
+  tall-peak boost 1.5->2.0, + a second 90-lattice jag octave gated to high
+  crests. s14's "uniform sawtooth" verdict respected — still mask-localised.
+- PASS (street + rooftop views): jagged multi-point silhouettes, snowfields
+  with lit bowls and blue-shadow couloirs; the range reads as mountains in
+  every gap. Carried: at fov 13 flank zooms the snowShade reads as soft
+  satin swirls — invisible at play distances, leave unless a photo mode
+  lands.
+- Gates: bughunt clean; story 7/7, Rs 3350, posOk; perf phone 2564/3.83M,
+  desktop 8887/9.13M — in band. NEW HARNESS NOTE: perf2's context-dispose
+  flake was self-inflicted — stray probe vite servers from earlier tools
+  starved the rerun; pkill vite preview before perf gates.
