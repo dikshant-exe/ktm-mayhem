@@ -184,7 +184,7 @@ function addVehicleLights(g) {
 
 // A seated driver (static posed background human) dropped into the cabin.
 // Seat height/depth are read from the body so every cabin fits.
-function addDriver(g, side = 0.45, scale = 0.85) {
+function addDriver(g, side = 0.45, scale = 0.85, headZOv = null) {
   // Local-space seat placement (see note in addVehicleLights).
   const box = new THREE.Box3().setFromObject(g);
   const s = g.scale.x || 1;
@@ -212,7 +212,12 @@ function addDriver(g, side = 0.45, scale = 0.85) {
   // time we run, and the raycaster works in WORLD space while driver
   // position is local: do the round-trip through g's matrixWorld exactly.
   const headX = min.x + size.x * side;
-  const headZ = min.z + size.z * 0.52;
+  // headZ override: callers that re-seat the driver AFTER this clamp (the
+  // tempo moves him to z 0.35 behind the windshield) must move him BEFORE —
+  // the roof at the new XZ can be much lower than at the default spot, and
+  // the clamp was measured at the old XZ (s59: tempo scalp through the
+  // canopy nose slope). Pass the final z here.
+  const headZ = headZOv != null ? headZOv : min.z + size.z * 0.52;
   g.updateMatrixWorld(true);
   const originW = new THREE.Vector3(headX, min.y + size.y + 1.0, headZ).applyMatrix4(g.matrixWorld);
   const dirW = new THREE.Vector3(0, -1, 0).transformDirection(g.matrixWorld);
@@ -794,9 +799,10 @@ export function buildTempoModel() {
     g.add(fender);
   }
 
-  const tempoDriver = addDriver(g, 0.42, 0.72);
-  // sit him behind the windshield, inside the cabin
-  tempoDriver.position.z = 0.35;
+  // sit him behind the windshield, inside the cabin — the z passes through
+  // addDriver (headZ override) so the roof clamp measures the FINAL XZ
+  // (s59: the old post-move left the scalp through the canopy nose slope).
+  const tempoDriver = addDriver(g, 0.42, 0.72, 0.35);
   tempoDriver.traverse((o) => { o.userData.keep = true; });
 
   mergeVehicleBody(g);

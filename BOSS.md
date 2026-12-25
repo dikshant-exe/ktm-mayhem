@@ -2862,3 +2862,39 @@ tools/s58verify.mjs):
   pinning; ?rain=1 sets rain 0.9 but the timer still ticks — pin it to
   99999). URL-time drifts ~0.005 per load second (cycle=150s) — re-pin
   dayNight.time after load for exact times.
+
+## Session 59 (this env) — tempo scalp through the canopy; dog/gate re-judged
+The s59 evidence tool existed but was never run (env died). Built, ran it
+(tools/s59evidence.mjs), judged harshly:
+- [x] TEMPO DRIVER HEAD THROUGH THE CANOPY ROOF (crop-confirmed, s59_veh_tempo
+      + s59_tempo_head): the tempo builder called addDriver (which raycasts
+      DOWN at the head's own XZ and clamps to the first hit) and THEN
+      overwrote tempoDriver.position.z = 0.35 — moving the head onto the
+      canopy nose slope, where the roof is lower than at the clamp's XZ.
+      Fix: addDriver gained a headZ override param; the tempo passes its
+      final z THROUGH the clamp (vehicles.js). Verified: __driverProbe
+      census all-negative (tempos -0.089..-0.097 = seated under the
+      canopy), tempo_top frozen shot shows a clean roof.
+- PASS (re-judged this batch): fireworks chaos over a night street
+  (streaks + colour visible in frame), celebrate bursts, HUD + respray
+  toast, vehicle lineup row (race banner, market street), golden-hour
+  canyon + market (warm stalls, low sun, haze), night race gate WIDE shot
+  (lit banner, visible start halo — the first gate night verdict).
+- HARNESS (two new traps, both cost retries):
+  (1) DOGS/PEDS ARE DISTANCE-CULLED vs the PLAYER: beyond the radius the
+      model is parked at origin with visible=false — a camera aimed at the
+      sim pos photographs NOTHING (three failed close-ups before the probe:
+      d.model world pos (0,0,0), visible false). Pattern for animal close-ups
+      anywhere in the city: park the dog next to the player (d.pos.set near
+      player), __stepOnce x4 so peds.update re-shows the model, hide player
+      props, snap (tools/s59dog3.mjs). Retried verdict: dog close-up PASSES
+      (clean shiba read, s54 stands).
+  (2) The freeze-then-read order matters: reading a wanderer's pos from a
+      live loop and freezing after lets it gallop out of frame before the
+      snap. Freeze first, then read, then aim.
+- Gates: build passes; bughunt 40s clean (bad:[], ERRORS none, 133
+  vehicles); story end-to-end 7/7, Rs 3350, posOk; perf phone 2677 calls /
+  3.89M tris, desktop 8895 / 9.10M — in the s50-58 band, no regression.
+- Carried forward: tempo close-up evidence shot engulfed by a kerbside
+  parked vehicle (the s4 trap — census + top view carried the verdict);
+  real-device GPU profiling still pending.
