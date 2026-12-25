@@ -1617,6 +1617,10 @@ window.__giveCar = () => {
   return state.vehicle ? state.vehicle.kind : null;
 };
 
+// Probe hook: spawn one parked vehicle of a kind (s62 fleet evidence tools —
+// the fleet picks its model randomly, so tools force kinds from outside).
+window.__spawnKind = (kind) => vehicles.add(new Vehicle(kind, 'parked'));
+
 // Debug: how far each driver's head pokes above its vehicle body (world Y).
 // Positive = head in the air above the roofline.
 window.__driverProbe = () => {

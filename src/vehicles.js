@@ -463,7 +463,12 @@ function mergeVehicleBody(g) {
         return; // whole mesh is glass — nothing for the body buckets
       }
     }
-    const key = mats[0].uuid;
+    // key by uuid + colour: under a seeded/frozen Math.random (probe tools do
+    // exactly that) THREE hands every fresh material the SAME uuid, and a
+    // uuid-only key folded glass/trim/band into the paint bucket — windows
+    // rendered body-colour (s62). Same instance still merges; a collided
+    // uuid at least keeps its own colour bucket.
+    const key = mats[0].uuid + '#' + (mats[0].color ? mats[0].color.getHexString() : '?');
     if (!buckets.has(key)) buckets.set(key, { geos: [], mat: mats[0] });
     buckets.get(key).geos.push(geo);
     doomed.push(o);
@@ -664,25 +669,306 @@ function addTaxiSign(g) {
   return [face, faceEnd]; // night drive drives both (main.js)
 }
 
+// ---------- composed micro fleet (s62) ----------
+// The Kenney van/truck/ambulance bodies were the last toy read in the fleet
+// (s61 carried item): slab sides, no arches, wheels proud of the silhouette,
+// and you cannot arch your way out of a kit with cartoon proportions. No CC0
+// van/truck pack was reachable this session (Drive quota-blocked, poly.pizza
+// Cloudflare-gated, GitHub mirrors carry no vehicles), so the fleet is
+// composed here with the technique that already de-toyed the scooter and
+// tempo: extruded side-profile shells with REAL wheel-arch cutouts, tucked
+// correctly-sized wheels, proud glass bands broken by painted pillars, and
+// livery bands. Kenney wheel GLBs stay (correct at these sizes). Every
+// caller-facing hook is unchanged: MICRO_MODELS names (census/probes),
+// userData.carName, userData.paint (respray + soot), lights/driver API.
+
+const MICRO_ARCH_R = 0.46;  // arch cutout radius (tyre 0.34 + clearance)
+const MICRO_YB = 0.37;      // rocker line = arch centre height
+
+// Side profile of one body: x runs FRONT(+z world), y up. arches cut as
+// arcs in the outline; `step` drops the profile to a low bed behind the cab
+// (pickup, garbage truck).
+function microProfile({ L, H, hoodH, axleF, axleR, step }) {
+  const s = new THREE.Shape();
+  const hl = L / 2;
+  const nose = hl - 0.06, tail = -(hl - 0.10);
+  s.moveTo(tail, MICRO_YB);
+  s.lineTo(axleR - MICRO_ARCH_R, MICRO_YB);
+  s.absarc(axleR, MICRO_YB, MICRO_ARCH_R, Math.PI, 0, true);
+  s.lineTo(axleF - MICRO_ARCH_R, MICRO_YB);
+  s.absarc(axleF, MICRO_YB, MICRO_ARCH_R, Math.PI, 0, true);
+  s.lineTo(nose - 0.16, MICRO_YB);
+  s.lineTo(hl, hoodH - 0.38);      // slanted nose face
+  s.lineTo(hl - 0.04, hoodH);      // hood lip
+  s.lineTo(hl - 0.34, H);          // raked windshield line in profile
+  if (step) {
+    s.lineTo(step.z, H);
+    s.lineTo(step.z, step.y);
+    s.lineTo(tail + 0.02, step.y);
+    s.lineTo(tail, step.y + 0.12);
+  } else {
+    // near-vertical tail (s62 close-up: the 0.10 top chamfer buried the rear
+    // glass and read as a blank slab)
+    s.lineTo(-(hl - 0.06), H);
+    s.lineTo(-hl, H);
+  }
+  s.lineTo(tail, MICRO_YB);
+  return s;
+}
+
+function microShell(profile, W, paint) {
+  const geo = new THREE.ExtrudeGeometry(profile, { depth: W, bevelEnabled: false, curveSegments: 12 });
+  geo.translate(0, 0, -W / 2);
+  const m = new THREE.Mesh(geo, paint);
+  m.rotation.y = -Math.PI / 2; // shape +x -> world +z (front), extrude -> width
+  return m;
+}
+
+function microWheels(g, W, axleF, axleR, tireR) {
+  const wheels = [], steer = [];
+  const mk = (x, z, front) => {
+    const p = new THREE.Group();
+    p.position.set(x, tireR, z);
+    const w = kenneyWheel();
+    if (w) {
+      w.scale.setScalar(tireR / 0.32);
+      // s62b probe: the standalone Kenney wheel GLB's mesh sits ~0.35 ABOVE
+      // its root (bbox centre y 0.72 on a pivot placed at 0.37) — wheels
+      // floated beside the body. Re-centre the clone on the pivot so the
+      // spin axis (pivot rotation.x) runs through the hub.
+      w.updateMatrixWorld(true);
+      const wb = new THREE.Box3().setFromObject(w);
+      const c = wb.getCenter(new THREE.Vector3());
+      w.position.set(-c.x, -c.y, -c.z);
+      p.add(w);
+    }
+    g.add(p);
+    wheels.push(p);
+    if (front) steer.push(p);
+  };
+  // outboard: tyre outer face nearly flush with the shell wall — the s62
+  // close-up showed inboard wheels floating in the shadowed arch void
+  for (const sx of [-1, 1]) {
+    mk(sx * (W / 2 - 0.09), axleF, true);
+    mk(sx * (W / 2 - 0.09), axleR, false);
+  }
+  return { wheels, steer };
+}
+
+const microGlass = () => new THREE.MeshStandardMaterial({ color: 0x2b3440, roughness: 0.18, metalness: 0.35 });
+const microDark = () => new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.8, metalness: 0.1 });
+// sun-faded paint: lower saturation + higher roughness than the qcar gloss —
+// a 5m slab amplifies both (s62 close-up: delivery teal read as plastic)
+const microPaint = (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.5, metalness: 0.05 });
+
+// Dress one composed body: glass band + pillars, windshield/rear glass on
+// the profile slopes, livery band, bumpers, plates, plus per-kind extras.
+function microTrim(g, { L, W, H, hoodH, axleF, axleR, band, rack, cargo, pod, tarp, brand, step }) {
+  const hl = L / 2;
+  const glass = microGlass();
+  const trim = microDark();
+  const add = (mesh) => { g.add(mesh); return mesh; };
+  const box = (w, h, d, m, x, y, z, rx = 0, ry = 0) => {
+    const mm = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    mm.position.set(x, y, z);
+    mm.rotation.set(rx, ry, 0);
+    return add(mm);
+  };
+
+  // s62 fix pass — the first attempt's thin high stripe + half-buried glass
+  // read as blank slabs. Windows are now the TALL proud band a real micro
+  // wears (bottom just above the hood line), broken into 4 panes by painted
+  // pillars on a real rhythm; the livery band sits at the waistline under
+  // them.
+  const winY = hoodH + 0.14;                 // window sill
+  const winH = H - 0.34 - winY;              // roof rail leaves 0.34
+  const bandZ0 = -(hl - 0.60), bandZ1 = hl - 0.66, bandLen = bandZ1 - bandZ0;
+  const pillarM = band || trim;
+  for (const sx of [-1, 1]) {
+    box(0.05, winH, bandLen, glass, sx * (W / 2 - 0.014), winY + winH / 2, (bandZ0 + bandZ1) / 2);
+    // A/B/C pillars on the real rhythm: front door / mid / rear quarter
+    for (const f of [0.30, 0.55, 0.80]) {
+      box(0.06, winH + 0.08, 0.11, pillarM, sx * (W / 2 - 0.004), winY + winH / 2, bandZ0 + bandLen * f);
+    }
+  }
+  // windshield proud of the profile rake; rear glass proud of the tail face
+  const rake = Math.atan2(0.30, H - hoodH);
+  const rakeLen = Math.hypot(0.30, H - hoodH);
+  box(W - 0.12, rakeLen - 0.12, 0.05, glass, 0, (hoodH + H) / 2, hl - 0.20 + Math.cos(rake) * 0.045, -rake);
+  box(W - 0.30, winH + 0.12, 0.05, glass, 0, winY + winH / 2, -hl - 0.02);
+
+  // dark underbody chassis: fills the arch void between the wheels so the
+  // wheels ground onto the body instead of floating in shadow (the #1
+  // floating-toy tell of the first attempt)
+  box(W - 0.34, 0.20, L - 1.9, trim, 0, 0.30, -0.1);
+
+  // fender lips: a dark arch outline around every wheel — without it the
+  // arch cutout reads as a notch with a wheel dropped in
+  for (const ax of [axleF, axleR]) {
+    for (const sx of [-1, 1]) {
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(MICRO_ARCH_R - 0.015, 0.038, 6, 14, Math.PI), trim);
+      lip.rotation.y = Math.PI / 2; // ring into the vertical length plane
+      lip.position.set(sx * (W / 2 + 0.005), MICRO_YB, ax);
+      add(lip);
+    }
+  }
+
+  // livery band wrapping sides + tail (the classic micro paint split)
+  if (band) {
+    const by = winY - 0.34;
+    for (const sx of [-1, 1]) box(0.03, 0.20, bandLen + 0.55, band, sx * (W / 2 - 0.002), by, (bandZ0 + bandZ1) / 2);
+    box(W - 0.14, 0.20, 0.03, band, 0, by, -hl - 0.005);
+  }
+
+  // bumpers + plates
+  for (const sz of [-1, 1]) {
+    box(W - 0.06, 0.17, 0.24, trim, 0, 0.30, sz * (hl + 0.04));
+    box(0.32, 0.13, 0.03, mat(0xf2f0e8), 0, 0.30, sz * (hl + 0.17));
+  }
+
+  // roof rack rails + cross tubes
+  if (rack) {
+    for (const sx of [-1, 1]) box(0.05, 0.06, L - 0.9, trim, sx * (W / 2 - 0.22), H + 0.06, -0.15);
+    for (const rz of [-1.4, -0.5, 0.4, 1.2]) box(0.06, 0.05, W - 0.36, trim, 0, H + 0.10, rz);
+  }
+  // cargo strapped to the rack
+  if (cargo) {
+    const strap = mat(0x9c8f78);
+    for (const [cz, cx] of [[-0.9, 0.16], [0.3, -0.14]]) {
+      box(0.72, 0.42, 1.05, mat(0xcfc6ae), cx, H + 0.30, cz);
+      box(0.74, 0.05, 1.07, strap, cx, H + 0.53, cz);
+    }
+  }
+  // ambulance roof pod with red/blue lens strip (static — parked ambulances
+  // run lights only in chases, where police.js flashes its own cruiser)
+  if (pod) {
+    box(W - 0.34, 0.26, 1.15, mat(0xe9e7e1), 0, H + 0.15, -0.35);
+    const red = mat(0x8a1414, 0xff2020, 0.6), blue = mat(0x14306a, 0x2255ff, 0.6);
+    box(0.5, 0.13, 0.3, red, -0.26, H + 0.34, 0.15);
+    box(0.5, 0.13, 0.3, blue, 0.26, H + 0.34, 0.15);
+  }
+  // sagging tarp over a pickup bed: half-pipe canvas crown + rope loops.
+  // Cylinder axis tipped to +z (rotation.x), crown = theta PI/2..3PI/2
+  // (cross-section (sinθ, −cosθ) runs (1,0)->(0,1)->(-1,0)); torus arcs
+  // already lie in the XY plane, no rotation needed.
+  if (tarp && step) {
+    const canvas = mat(0x8a8272);
+    const rail = step.y;
+    const bedZ0 = -(hl - 0.14), bedZ1 = step.z - 0.06;
+    const len = bedZ1 - bedZ0;
+    const dome = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.85, 0.85, len, 12, 1, false, Math.PI / 2, Math.PI),
+      canvas
+    );
+    dome.rotation.x = Math.PI / 2;
+    dome.position.set(0, rail - 0.02, (bedZ0 + bedZ1) / 2);
+    dome.scale.y = 0.85;
+    add(dome);
+    const rope = mat(0x6e6250);
+    for (const rz of [0.2, 0.5, 0.8]) {
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.02, 6, 12, Math.PI), rope);
+      arc.position.set(0, rail - 0.02, bedZ0 + len * rz);
+      add(arc);
+    }
+  }
+  // delivery brand panels on the flanks
+  if (brand) {
+    for (const sx of [-1, 1]) {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.30), new THREE.MeshStandardMaterial({ map: makeBrandTexture(), roughness: 0.7 }));
+      p.position.set(sx * (W / 2 + 0.008), 0.72, 0.55);
+      p.rotation.y = sx * Math.PI / 2;
+      add(p);
+    }
+  }
+}
+
+const MICRO_BUILDS = {
+  // the blue-and-white micro (HiAce): THE Kathmandu bus
+  van(L = 4.75) {
+    const W = 1.72, H = 2.02, hoodH = 0.95;
+    const axleF = L / 2 - 1.15, axleR = -(L / 2 - 1.25);
+    const white = Math.random() < 0.6;
+    const paint = microPaint(white ? 0xd9d6cd : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)]);
+    const band = microPaint(white ? 0x2b5d8a : 0xd9d6cd);
+    const g = new THREE.Group();
+    g.add(microShell(microProfile({ L, H, hoodH, axleF, axleR }), W, paint));
+    microTrim(g, { L, W, H, hoodH, axleF, axleR, band, rack: true });
+    return { g, axleF, axleR, tireR: 0.34, paint, W };
+  },
+  delivery(L = 4.7) {
+    const W = 1.74, H = 2.1, hoodH = 0.92;
+    const axleF = L / 2 - 1.12, axleR = -(L / 2 - 1.2);
+    const paint = microPaint(0x517d72);
+    const g = new THREE.Group();
+    g.add(microShell(microProfile({ L, H, hoodH, axleF, axleR }), W, paint));
+    microTrim(g, { L, W, H, hoodH, axleF, axleR, rack: true, cargo: true, brand: true });
+    return { g, axleF, axleR, tireR: 0.34, paint, W };
+  },
+  truck(L = 4.95) {
+    const W = 1.78, cabH = 1.98, hoodH = 1.0;
+    const axleF = L / 2 - 1.05, axleR = -(L / 2 - 1.2);
+    const step = { z: axleF - 0.95, y: 1.12 };
+    const paint = microPaint(CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)]);
+    const g = new THREE.Group();
+    g.add(microShell(microProfile({ L, H: cabH, hoodH, axleF, axleR, step }), W, paint));
+    // bed slat rails above the step line
+    const trim = microDark();
+    const bedZ1 = step.z, bedZ0 = -(L / 2 - 0.12);
+    for (const sx of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, bedZ1 - bedZ0), trim);
+      rail.position.set(sx * (W / 2 - 0.03), 1.19, (bedZ0 + bedZ1) / 2);
+      g.add(rail);
+    }
+    microTrim(g, { L, W, H: cabH, hoodH, axleF, axleR, tarp: true, step });
+    return { g, axleF, axleR, tireR: 0.36, paint, seatZ: axleF - 0.5, W };
+  },
+  'garbage-truck'(L = 5.0) {
+    const W = 1.8, cabH = 1.92, hoodH = 0.98;
+    const axleF = L / 2 - 1.05, axleR = -(L / 2 - 1.25);
+    const step = { z: axleF - 0.9, y: 1.28 };
+    const paint = microPaint(0x5e7267);
+    const g = new THREE.Group();
+    g.add(microShell(microProfile({ L, H: cabH, hoodH, axleF, axleR, step }), W, paint));
+    // open-top bin: raised rim rails on all four top edges
+    const binZ0 = -(L / 2 - 0.14), binZ1 = step.z;
+    const rim = microDark();
+    const mkRim = (w, d, x, z) => {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(w, 0.09, d), rim);
+      r.position.set(x, 1.34, (z[0] + z[1]) / 2);
+      g.add(r);
+    };
+    for (const sx of [-1, 1]) mkRim(0.06, binZ1 - binZ0, sx * (W / 2 - 0.04), [binZ0, binZ1]);
+    mkRim(W - 0.02, 0.06, 0, [binZ1 - 0.05, binZ1 + 0.01]);
+    mkRim(W - 0.02, 0.06, 0, [binZ0 - 0.01, binZ0 + 0.05]);
+    microTrim(g, { L, W, H: cabH, hoodH, axleF, axleR, step });
+    return { g, axleF, axleR, tireR: 0.37, paint, seatZ: axleF - 0.45, W };
+  },
+  ambulance(L = 4.8) {
+    const W = 1.76, H = 2.12, hoodH = 0.95;
+    const axleF = L / 2 - 1.15, axleR = -(L / 2 - 1.22);
+    const paint = microPaint(0xe8e6e0);
+    const band = microPaint(0xb3202a);
+    const g = new THREE.Group();
+    g.add(microShell(microProfile({ L, H, hoodH, axleF, axleR }), W, paint));
+    microTrim(g, { L, W, H, hoodH, axleF, axleR, band, pod: true });
+    return { g, axleF, axleR, tireR: 0.34, paint, W };
+  },
+};
+
 export function buildMicroModel() {
   const name = MICRO_MODELS[Math.floor(Math.random() * MICRO_MODELS.length)];
-  // Ambulances keep their NATIVE swatches — the Kenney white-with-orange-
-  // stripe livery IS the rescue look, and a one-hex respray erased it
-  // (s39: stripe cells are "paint", so they resprayed to flat white). They
-  // still get the baked skin for the wheel-hub fix via paintCells=false.
-  // Garbage trucks stay olive; rest joins the dusty fleet.
-  const paint = name === 'garbage-truck' ? 0x516b5e
-    : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
-  const built = Assets.cloneCar(name, 5.8, paint);
-  if (name === 'ambulance') Assets.paintCar(built.scene, name, 0xe8e6e0, false);
-  const g = built.scene;
-  const { wheels, steer } = collectWheels(g);
+  const build = MICRO_BUILDS[name] || MICRO_BUILDS.van;
+  const b = build();
+  const g = b.g;
+  const { wheels, steer } = microWheels(g, b.W, b.axleF, b.axleR, b.tireR);
   const lights = addVehicleLights(g);
-  const driver = addDriver(g, 0.55);
+  // RHD (Nepal drives on the left); cab-forward types sit the driver in the
+  // cab, not under the bed tarp.
+  const driver = addDriver(g, 0.72, 0.85, b.seatZ || undefined);
   driver.traverse((o) => { o.userData.keep = true; });
   mergeVehicleBody(g);
   g.userData.carName = name; // probe hook
-  g.userData.paint = built.body && built.body.material ? built.body.material : mat(0x888888);
+  g.userData.paint = b.paint;
   return { group: g, wheels, steer, driver, tailMat: lights.tailMat, headlight: lights.headMat };
 }
 

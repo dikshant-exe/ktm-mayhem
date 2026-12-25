@@ -19,9 +19,11 @@ vans, trucks and the scooter are real third-party models; the auto-rickshaw
     on the public Google Drive folder; wheels re-pivoted, materials remapped;
     see BOSS.md s61).
 - **Kenney** — https://kenney.nl, "Car Kit"
-  - Van, delivery, truck, garbage-truck, ambulance (the micro/large fleet)
-    + car wheels (`.glb`, shared `colormap.png`). The kit's sedan/taxi/police
-    were replaced by the Quaternius *Cars* pack above in the s61 fleet swap.
+  - Car wheels (`.glb`, shared `colormap.png`) under the composed micro fleet
+    and the tempo. The kit's van/delivery/truck/garbage-truck/ambulance BODIES
+    were retired in s62 (composed profile shells replaced them, same license
+    as the kit — see BOSS.md); its sedan/taxi/police were replaced by the
+    Quaternius *Cars* pack above in the s61 fleet swap.
 - **Quaternius** — *Nature Kit* (Stylized Nature pack)
   - CommonTree_1/2/3 street trees (`.glb`, textures re-encoded to WebP
     via gltf-transform; instanced in the renderer).
@@ -44,6 +46,9 @@ from the https://github.com/shorepine/kenney mirror.
 
 - Tempo (auto-rickshaw) body: composed geometry over Kenney wheels (no CC0
   GLB of one exists yet — see BOSS.md).
+- Micro fleet (van/microbus, delivery, pickup, garbage truck, ambulance)
+  bodies: composed extruded profile shells over Kenney wheels (s62; no CC0
+  van/truck pack was reachable — Drive quota-blocked, poly.pizza gated).
 - Streets, buildings, shopfronts, signs, trees, street furniture: procedural.
 - Audio: 100% WebAudio synthesis (engine, siren, radio stations, SFX).
 - All names, characters, story text and liveries are original.
