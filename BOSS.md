@@ -2985,3 +2985,58 @@ no arch over any wheel.
 - Carried forward: micro fleet (Kenney) still slab-style — look for a CC0
   van/truck pack (or compose one tempo-style) next look pass; real-device
   GPU profiling still pending.
+
+## Session 62 (this env) — Phase-1 completion: the micro fleet stops being toys
+Fresh-eyes battery (tools/s62_fresheyes.mjs, rain-pinned per the s60 protocol):
+street canyons, market, plaza, night, dusk range, rain all PASS. Two weak
+things: (1) noon mountains still read as pasted white cardboard (flat snow
+triangle, scribble streaks, hard rim) — s62b carried item, Phase-3 candidate;
+(2) the s61 carried item was real: Kenney van/delivery/truck/garbage/
+ambulance bodies are slab toys. Phase rule says finish 1 first.
+- SOURCES TRIED AND FAILED: Quaternius "Public Transport" pack found (has a
+  real ambulance/bus) but the whole Drive folder is quota-blocked from this
+  IP (usercontent endpoint too); poly.pizza Cloudflare-gated; GitHub mirrors
+  (tilakverse/nanos-world/beep2bleep) carry no vehicles. Went to the carried
+  item's own fallback: COMPOSE tempo-style.
+- COMPOSED FLEET (vehicles.js MICRO_BUILDS): extruded side-profile shells with
+  REAL wheel-arch cutouts (Shape.absarc notches), tall proud side glass broken
+  by painted A/B/C pillars on a real rhythm, raked windshields, vertical tail
+  faces, livery bands at the waistline (white/blue micro mix, ambulance red),
+  dark underbody chassis, torus fender lips, correctly-sized grounded wheels
+  (dia 0.64-0.69m), RHD driver, ambulance roof pod + red/blue lens strip,
+  pickup tarp dome + ropes, garbage bin rim rails, delivery roof cargo +
+  brand panels (shaded Standard mats — Basic blew out). sun-faded microPaint
+  (roughness 0.5, muted hexes) — 5m slabs amplify saturation. Every
+  caller-facing hook unchanged: MICRO_MODELS names, carName, userData.paint
+  (respray/soot), lights/driver API. Added window.__spawnKind for tools.
+- WHEEL ROOT-CAUSE (probe-measured): the standalone Kenney wheel GLB's mesh
+  sits ~0.3 ABOVE its root (bbox centre y 0.72 on a pivot at 0.37) — wheels
+  floated beside the body. microWheels re-centres the clone on the pivot.
+  NOTE: the tempo's kenneyWheel pivots have the same latent offset (scaled
+  ~0.19 float) — the rickshaw reads as high-riding so it passed review; if a
+  future tempo pass lands, centre those too.
+- CONTAMINATED-EVIDENCE TRAP (cost 3 rounds): the tools froze Math.random to
+  a constant while force-spawning a model; THREE's generateUUID draws from
+  Math.random, so every material built during the spawn got the SAME uuid,
+  and mergeVehicleBody's uuid-only bucket key folded glass/trim/band into the
+  paint bucket — probe-spawned micros rendered blank slabs while LIVE traffic
+  (real randomness) showed proper windows. Fixed both sides: tools seed
+  ONE-SHOT (fake value only for the model pick), and mergeVehicleBody keys
+  buckets on uuid+COLOUR so a uuid collision can never repaint geometry.
+  Lesson: any tool that freezes/seeds Math.random also seeds three.js uuids.
+  Evidence before/after: s62b_row_front (white/blue micro + delivery +
+  ambulance row reads real), close0 (blue micro: 4-pane band, pillars,
+  arches), close4 (ambulance: red pillars, waist band, lightbar).
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 137 vehicles);
+  story 7/7, Rs 3350, posOk; perf phone 2632 calls / 3.86M tris, desktop
+  9095 / 9.05M — in band, no regression. Census (tools/s62micro.mjs): all 5
+  types build, 4 wheels each, wheelMinX 0.74-0.78 tucked, headClear positive,
+  __driverProbe clean.
+- Carried forward: (1) NOON MOUNTAINS — the pasted-white-cardboard read
+  (front-lit; backlit dusk is fine) is now the weakest thing in the frame;
+  next look pass should attack the snow albedo/rim/streak shading, not the
+  silhouette. (2) Kenney wheel outer face reads as a flat black disc in
+  close-ups — acceptable at street distance, tint the hub lighter if a close
+  pass lands. (3) Quaternius Public Transport retry (quota resets) could
+  still upgrade the ambulance; composed one passes today. (4) Real-device
+  GPU profiling still pending.
