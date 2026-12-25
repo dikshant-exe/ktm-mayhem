@@ -3167,3 +3167,37 @@ ambulance bodies are slab toys. Phase rule says finish 1 first.
   attempting fix #3 — one heightAt profile print would have shown a smooth
   crest and pointed straight at the fragment shader. Zoom 5x BEFORE the
   first attempt, not after the third.
+
+## Session 64b — the monsoon stops being invisible at noon (again, for a
+## new reason) + the "dry rain frame" harness trap closed
+- The fresh-eyes sweep's rain_street frame showed a bone-dry street. Root
+  cause found, NOT a game bug: the rain volume is a 44 m box centred on the
+  PLAYER, and the battery's camera (street gap at z=-8) stands ~55 m outside
+  it while the player idles at spawn — the harness was photographing a
+  different neighbourhood than the one raining. tools/s64_rain.mjs
+  teleports the PLAYER into the frame and lets the ramp converge (rain
+  lerps slowly; headless fps is low, so also pin g.monsoon.rain right
+  before the shot — waiting alone converges to ~0.37 after 7 s).
+- Real defect found once the frame actually rained: the day streak tone
+  (0x51616e, dark slate) was tuned against the pre-s63 light-tan road ("by
+  day the streaks run DARKER than the scene") — s63's darker wet asphalt
+  inverted the contrast and the streaks vanished exactly where rain should
+  read. A/B (tools/s64_streak.mjs, three tones, same camera): silver-blue
+  0x8fa2b5 reads clearly over the dark road and stays subtle against pale
+  walls — which matches how camera rain shows in real footage (streaks live
+  against dark backgrounds). dayCol retargeted 0x51616e -> 0x8fa2b5, day
+  opacity 0.42 -> 0.5; night additive glow untouched.
+- Density: 650 drops in the 44 m box read as light drizzle at full
+  intensity. 1050 now — still one LineSegments draw call, so density is
+  free (verified: perf band unchanged). PASS: monsoon noon frame reads as a
+  wet grey street with visible silver streaks over road and walls.
+- Note for future rain judging: two headless runs of the SAME pin produced
+  noticeably different overall exposure (both internally consistent) — the
+  scene.background/fog lerp toward _rainSky is rate-based and converges at
+  update-call cadence, which varies with headless fps. Judge rain frames on
+  the streak/road/sky READS, not absolute exposure.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors).
+- Carried: market stall backs (flat tarp slabs) still the top look item;
+  player scooter blobby close read; Kenney wheel flat black disc; race
+  marker rings read oddly bright against the dark wet road (markers dim by
+  dayClear — the rain gloom is not dayClear; candidate for the same dim).

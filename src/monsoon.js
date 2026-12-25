@@ -5,7 +5,8 @@ import * as THREE from 'three';
 
 const AREA = 44;   // width/depth of rain volume around player
 const TOP = 26;    // rain spawns this high
-const DROPS = 650;
+const DROPS = 1050; // s64: 650 read as a light drizzle at full intensity —
+                    // one LineSegments draw either way, so density is free.
 const DROP_LEN = 1.4;  // streak length in metres
 const SLANT = 0.22;    // wind slant: x offset per full drop length
 
@@ -76,13 +77,16 @@ export class Monsoon {
     this.geo.attributes.position.needsUpdate = true;
     this.lines.position.set(playerPos.x, 0, playerPos.z);
 
-    // Streak tint follows the light: pale additive lines vanish against a
-    // bright daytime sky (the monsoon used to be invisible at noon), so by
-    // day the streaks run DARKER than the scene; at night they glow.
-    const dayCol = new THREE.Color(0x51616e);
+    // Streak tint follows the light. s64: the day tone ran DARK slate
+    // (0x51616e) — right against the old light-tan road, but s63 darkened
+    // the asphalt and the streaks became invisible exactly where rain
+    // should read (A/B tools/s64_streak.mjs: silver-blue reads on the dark
+    // road while staying subtle against pale walls, the way camera rain
+    // shows against dark backgrounds). Night keeps the pale additive glow.
+    const dayCol = new THREE.Color(0x8fa2b5);
     const nightCol = new THREE.Color(0x9fb6cf);
     this.mat.color.copy(dayCol).lerp(nightCol, nightFactor);
-    this.mat.opacity = this.rain * THREE.MathUtils.lerp(0.42, 0.6, nightFactor);
+    this.mat.opacity = this.rain * THREE.MathUtils.lerp(0.5, 0.6, nightFactor);
     const wantBlend = nightFactor > 0.5
       ? THREE.AdditiveBlending : THREE.NormalBlending;
     if (this.mat.blending !== wantBlend) {
