@@ -247,19 +247,25 @@ export class Missions {
     // New split: the painted disc + near-full-colour ring + painted toon
     // icon carry DAY, the beam + emissive carry NIGHT.
     const night = this.nightFactor || 0;
+    // s65: rain gloom dims the scene but the markers stayed at full noon
+    // strength — rings glowed oddly against the dark wet road. Same dial
+    // class as the night dim: day-carried terms scale with rain, night
+    // terms don't (markers must stay findable, just not luminous).
+    const rain = this.rainFactor || 0;
+    const gloom = 1 - rain * 0.42;
     // Marker + arrow animation
     for (const m of [this.pickup, this.dropoff]) {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = time * 2;
       m.userData.icon.position.y = 2.1 + Math.sin(time * 3) * 0.25;
-      m.userData.icon.material.emissiveIntensity = 0.12 + night * 1.4;
-      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar(0.3 + night * 0.7);
+      m.userData.icon.material.emissiveIntensity = 0.12 * gloom + night * 1.4;
+      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar((0.3 + night * 0.7) * gloom);
       // painted steel ring, not a swamp puddle (was 0.16 at day)
-      m.userData.ring.material.color.setHex(m.userData.color).multiplyScalar(0.78 + night * 0.22);
+      m.userData.ring.material.color.setHex(m.userData.color).multiplyScalar((0.78 + night * 0.22) * gloom);
       // Beam: faint hint by day, proper pillar at night — wayfinding with
       // the disc, never a flood slab up close
       const d = m.position.distanceTo(playerPos);
-      m.userData.beam.material.opacity = (0.13 + night * 0.22) * THREE.MathUtils.clamp((d - 9) / 26, 0.1, 1);
+      m.userData.beam.material.opacity = (0.13 + night * 0.22) * gloom * THREE.MathUtils.clamp((d - 9) / 26, 0.1, 1);
     }
     if (this.state === 'idle') {
       this.cooldown -= dt;
@@ -289,7 +295,7 @@ export class Missions {
       // s23: the arrow's constant 0.4 emissive slipped through the s13
       // daylight-glow sweep — at noon it read as an amber blob glowing over
       // the player/scooter. Same nightFactor dial as the markers.
-      this.arrowMat.emissiveIntensity = 0.08 + night * 1.1;
+      this.arrowMat.emissiveIntensity = 0.08 * gloom + night * 1.1;
       const ang = Math.atan2(t.x - playerPos.x, t.z - playerPos.z);
       this.arrow.rotation.y = ang;
       if (this.camera) {

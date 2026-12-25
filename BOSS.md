@@ -3201,3 +3201,45 @@ ambulance bodies are slab toys. Phase rule says finish 1 first.
   player scooter blobby close read; Kenney wheel flat black disc; race
   marker rings read oddly bright against the dark wet road (markers dim by
   dayClear — the rain gloom is not dayClear; candidate for the same dim).
+
+## Session 65 (Dec 2026) — the market stops being a construction hoarding
+- Fresh-eyes battery + dedicated back-cloth zooms (tools/s65_stallback.mjs)
+  before any attempt (s64 lesson applied): the street-side stall backs were
+  STILL a hoarding, for five compounding reasons — (1) the s32 "sag" only
+  touched the top 10% of the cloth plane, so the top edge stayed dead
+  straight and the sides dead vertical = rectangle = plywood board;
+  (2) the tarp texture's full-height vertical bleach bars read as plank
+  joints (brown backs literally read as a wooden fence); (3) low-contrast
+  patch rects read as windows cut into the board; (4) BACK_CLOTHS cycling
+  bug: (hue*3+1)%6 over hue=(i*3+rowIdx*5)%8 only ever produced indices
+  {4,1} — every stall matched its neighbour (two textures per row);
+  (5) the row was coplanar, aligned, 82% continuous = one unbroken wall
+  line for the whole block.
+- Fixes, all in market.js: 512px patchwork tarp (large sewn offcut panels
+  in clearly-different cloth tones, soft gradient fold bands, short
+  diagonal bleach swaths — no full-height verticals anywhere, hem band +
+  rope line); deep stall-random top sag (~35% of cloth depth, catenary
+  arcs), wavy side hems, uneven bottom hem; per-stall cloth scale (0.9-1.04
+  x 0.82-1.08 y); backKey now (hue*5+2)%6 (gcd(5,6)=1 cycles all six);
+  per-stall along-row jitter ±0.5m, perp ±0.12m, yaw ±0.055rad, gap skip
+  0.18->0.28; three hanging goods at different heights (was two matching
+  rectangles at one height); wooden crates jut past the cloth's base line;
+  sacks flattened (sy 0.5, sunk, widened — the old balls read as wicker
+  baskets); fruit piles r x0.75 with a 17-fruit 4-layer heap (the old
+  10 x 0.085 balls read as giant candy).
+- PASS: street row now reads as a wobbling line of distinct patchwork
+  tarps with gaps, clutter breaking the base line, and per-stall colour;
+  9m zoom reads as sewn cloth collage. Gates: build passes; bughunt clean
+  (bad:[], 123 vehicles); story 7/7, Rs 3350, posOk.
+- RAIN MARKER GLOOM (carried from s64b): race/story/mission markers dialed
+  by nightFactor only — under monsoon gloom the rings kept full noon
+  strength and read as luminous props on the dark wet road. Added
+  rainFactor (main.js feeds monsoon.rain) with a shared gloom dial
+  (day-carried terms x (1-rain*0.42), night emissive terms untouched so
+  markers stay findable). Race halo A/B verified dimmed in rain
+  (tools/s65_ringzoom.mjs). The bright white circles in the plaza rain
+  frame turned out to be painted parking-bay markings — road paint reads
+  bright on wet tarmac; realistic, left alone.
+- Carried: player scooter blobby close read; Kenney wheel flat black disc;
+  Quaternius Public Transport retry for the ambulance when the Drive quota
+  resets; real-device GPU profiling.

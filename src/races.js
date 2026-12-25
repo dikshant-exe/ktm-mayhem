@@ -270,9 +270,12 @@ export class Races {
     // Glow materials sit dark in daylight (main.js sets nightFactor) — the
     // additive halo used to read as a glowing gold coin on noon asphalt.
     const night = this.nightFactor || 0;
-    this.halo.material.opacity = 0.05 + night * 0.27;
-    this.cpRingMat.emissiveIntensity = 0.5 + night * 0.8;
-    this.cpBeamMat.color.setHex(0x69f0ae).multiplyScalar(0.45 + night * 0.55);
+    // s65: rain gloom dial, same class as missions.js — rings at full noon
+    // strength against a dark wet road read as luminous props.
+    const gloom = 1 - (this.rainFactor || 0) * 0.42;
+    this.halo.material.opacity = (0.05 + night * 0.27) * gloom;
+    this.cpRingMat.emissiveIntensity = (0.5 + night * 0.8) * gloom;
+    this.cpBeamMat.color.setHex(0x69f0ae).multiplyScalar((0.45 + night * 0.55) * gloom);
 
     if (this.state === 'idle') {
       this.ring.visible = this.cooldown <= 0;

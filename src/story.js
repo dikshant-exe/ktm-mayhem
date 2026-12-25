@@ -455,8 +455,10 @@ export class Story {
     // under dim ambient). A faint cloth-colour emissive lifts him just above
     // the street without turning him into a lamp.
     const night = this.nightFactor || 0;
+    // s65: rain gloom dial, same class as missions.js
+    const gloom = 1 - (this.rainFactor || 0) * 0.42;
     if (this._giverCloth.length) {
-      const k = 0.035 + night * 0.26;
+      const k = (0.035 + night * 0.26) * Math.max(gloom, 0.75);
       for (const m of this._giverCloth) m.emissiveIntensity = k;
     }
     // Markers sat dark in daylight (main.js sets nightFactor) — the s25
@@ -468,11 +470,11 @@ export class Story {
       if (!m.visible) continue;
       m.userData.icon.rotation.y = this._time * 2.2;
       m.userData.icon.position.y = 2.1 + Math.sin(this._time * 3) * 0.25;
-      m.userData.icon.material.emissiveIntensity = 0.12 + night * 1.4;
-      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar(0.3 + night * 0.7);
+      m.userData.icon.material.emissiveIntensity = 0.12 * gloom + night * 1.4;
+      m.userData.beam.material.color.setHex(m.userData.color).multiplyScalar((0.3 + night * 0.7) * gloom);
       // painted steel ring, not a swamp puddle (was 0.16 at day)
-      m.userData.ring.material.color.setHex(m.userData.color).multiplyScalar(0.78 + night * 0.22);
-      m.userData.beam.material.opacity = (0.13 + night * 0.22) * THREE.MathUtils.clamp((m.position.distanceTo(pos) - 9) / 26, 0.1, 1);
+      m.userData.ring.material.color.setHex(m.userData.color).multiplyScalar((0.78 + night * 0.22) * gloom);
+      m.userData.beam.material.opacity = (0.13 + night * 0.22) * gloom * THREE.MathUtils.clamp((m.position.distanceTo(pos) - 9) / 26, 0.1, 1);
     }
 
     if (this.state === 'to-giver') {

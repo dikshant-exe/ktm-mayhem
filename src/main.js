@@ -1277,6 +1277,11 @@ function step(dt) {
     races.nightFactor = dayNight.nightFactor;
     story.nightFactor = dayNight.nightFactor;
     missions.nightFactor = dayNight.nightFactor;
+    // s65: markers dim under rain gloom too (the wet road is dark; full-noon
+    // rings read as luminous props against it)
+    races.rainFactor = monsoon.rain;
+    story.rainFactor = monsoon.rain;
+    missions.rainFactor = monsoon.rain;
     if (state.driving) stunts.update(dt, state.vehicle);
     missions.update(dt, f.pos, clock.elapsedTime);
 
