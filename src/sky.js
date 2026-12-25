@@ -235,9 +235,17 @@ void main() {
   // some crests stay smooth — a uniform sawtooth along the whole ring reads
   // as a paper zigzag cut (s14 A/B). s17: tall crests take extra jag — the
   // smooth warp bends a high peak's crest into a curved blade otherwise.
-  hNorm += (ridged(t, 220.0, uSeed + 77.3) - 0.45) * 0.05
-         * smoothstep(0.35, 0.75, ridged(t, 9.0, uSeed + 5.7))
-         * (1.0 + 1.5 * smoothstep(0.42, 0.95, hNorm));
+  // s62: the two dominant noon peaks fell in the SMOOTH mask zone and read as
+  // clean Bézier triangles (pasted cardboard). Lower the mask threshold so
+  // jag covers most crests (still localised, not the s14 uniform sawtooth)
+  // and push tall-peak jag harder; a second mid-freq octave keeps the points
+  // from looking like one repeating zigzag.
+  hNorm += (ridged(t, 220.0, uSeed + 77.3) - 0.42) * 0.062
+         * smoothstep(0.22, 0.62, ridged(t, 9.0, uSeed + 5.7))
+         * (1.0 + 2.0 * smoothstep(0.42, 0.95, hNorm));
+  hNorm += (ridged(t, 90.0, uSeed + 203.9) - 0.5) * 0.028
+         * smoothstep(0.30, 0.62, ridged(t, 9.0, uSeed + 5.7))
+         * smoothstep(0.45, 0.85, hNorm);
   float hWorld = uHeight * max(0.10, hNorm);
   // Anti-aliased silhouette: alpha falls off across ~2m at the crest line
   float a = smoothstep(hWorld + 1.0, hWorld - 1.0, vPos.y);
@@ -249,11 +257,15 @@ void main() {
   float dn = ridged(t, 160.0, uSeed + 47.9) * 0.6 + ridged(t, 340.0, uSeed + 83.3) * 0.4;
   float line = uSnowLine + (dn - 0.5) * 0.22;
   float snowK = uSnowLine < 1.5 ? smoothstep(line, line + 0.10, elev) : 0.0;
-
-  // Vertical colour stops: dark dusted foot, mid rock, lit top. Steep faces
-  // shed their green/soil and show rock (slope is low-frequency, so this
-  // textures the massif without per-pixel aliasing).
+  // Steep faces shed their green/soil and show rock (slope is low-frequency,
+  // so this textures the massif without per-pixel aliasing).
   float steep = clamp(abs(slope) * 2.2, 0.0, 1.0);
+  // s62: snow THINS in irregular 2D patches — steep faces and spur crests
+  // shed snow and show rock. Without this the cap is one unbroken white
+  // blanket with pencil-line ribs (the "paper party hat" verdict).
+  float snowPatch = vnRing(t + elev * 0.5, elev * 1.4, 90.0, 50.0, uSeed + 141.7);
+  snowK *= 0.42 + 0.72 * smoothstep(0.28, 0.62, snowPatch);
+  snowK *= 1.0 - 0.30 * steep;
   // Foot between the old dark foot (hard tone step against the valley) and
   // the over-lightened A/B pass (which turned the rim band milky).
   vec3 foot = uRock * 0.58 + uBase * 0.18;
@@ -272,13 +284,29 @@ void main() {
   // snowfields keep a high ambient floor and read pale even in shade.
   vec3 cap = mix(vec3(0.957, 0.965, 0.973) * max(face, 0.62), vec3(0.66, 0.72, 0.80),
                  clamp(1.0 - face, 0.0, 1.0) * 0.45);
+  // s62: snowfields carry TERRAIN shading, not a flat blanket. Big-scale 2D
+  // (az, elev) light/shadow modulation — lit bowls vs shaded couloir walls —
+  // plus the flank face term at stronger contrast than the old max(face,.62)
+  // floor. This is what makes a snowfield read as carved terrain at distance;
+  // it must NOT fade with structFade (that fade is for fine striation, and it
+  // was exactly what left the far peaks as flat white).
+  float snowRelief = vnRing(t + elev * 0.65, elev * 0.9, 46.0, 30.0, uSeed + 171.3);
+  float snowRelief2 = vnRing(t * 1.7 + elev * 0.3, elev * 2.1, 110.0, 64.0, uSeed + 191.1);
+  float snowShade = 0.80 + 0.34 * (snowRelief * 0.7 + snowRelief2 * 0.5 - 0.6) + 0.22 * (face - 0.95);
+  cap *= clamp(snowShade, 0.62, 1.18);
   vec3 top = mid * (0.9 + 0.2 * elev);
   top = mix(top, cap, snowK);
-  // Rock ribs + couloirs stripe the snowfields into dark gullies
-  float rib = ridged(t, 150.0, uSeed + 5.3) * ridged(t, 60.0, uSeed + 1.7);
+  // Rock ribs + couloirs stripe the snowfields into dark gullies. s62: the
+  // rib field was 1D along azimuth — its lines ran STRAIGHT down the face
+  // (pencil scribbles). Warp the rib domain with elevation so the ribs
+  // MEANDER, and shadow them cold-blue inside the snow instead of painting
+  // bare mid rock: snow couloirs hold blue shadow, not exposed brown rock.
+  float rib = ridged(t * 1.6 + elev * 0.55, 150.0, uSeed + 5.3) * ridged(t, 60.0, uSeed + 1.7);
   float couloir = smoothstep(0.35, 0.6, rib);
-  top = mix(top, mid, snowK * (0.25 + couloir * 0.5));
-  top = mix(top, uRock, snowK * couloir * 0.4);
+  vec3 capCouloir = cap * vec3(0.52, 0.58, 0.72);
+  top = mix(top, capCouloir, snowK * couloir * 0.55);
+  top = mix(top, mid, snowK * (0.25 + couloir * 0.3));
+  top = mix(top, uRock, snowK * couloir * 0.22);
   vec3 col = mix(foot, top, smoothstep(0.02, 0.5, elev));
 
   // Gentle per-pixel striation so slopes never read as flat gradients
