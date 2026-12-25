@@ -2935,3 +2935,53 @@ mirror of the s16 burn is a candidate"). Investigated before touching code:
   the frame three times before this settled (s60b runs 1-2 unusable).
 - The s58 "morning mirror" carried item: CLOSED — the mirror exists; what
   looked missing was weather contamination + the cool horizon band.
+
+## Session 61 (this env) — the fleet stops being toys: Quaternius Cars swap
+Fresh-eyes battery (tools/s61_fresheyes.mjs) re-judged the core scenes cold:
+street canyons, market, plaza, aerial, night, dusk, drive view all hold, but
+the ONE surviving Phase-1 complaint is the passenger fleet — the Kenney Car
+Kit bodies still read as toy boxes (slab sides, no arch cutouts, wheels proud
+of the silhouette). Probes measured it: Kenney wheel nodes are 1.29m world
+DIAMETER on a 4.4m car (real sedan tyre ~0.63m), body slabs run to the ground,
+no arch over any wheel.
+- Attempt 1 FAILED and was deleted: procedural half-annulus fender arches
+  (ExtrudeGeometry) over every Kenney wheel — correct per-wheel sizing made
+  them monster-truck pontoons (arch outer dia 1.7m on the ambulance), and
+  they were redundant on the fix that mattered. Lesson recorded: you cannot
+  arch your way out of a kit with cartoon proportions.
+- Attempt 2 LANDED: Quaternius "Cars" pack (CC0) found on quaternius.com
+  (Drive folder; the bstrauss23 mirror does not carry it). OBJ+MTL for
+  NormalCar1/2, SUV, SportsCar/2, Taxi, Cop converted to GLB with obj2gltf
+  (tools/s61qconvert.mjs, ~180KB each). Real arches, tucked correctly-sized
+  wheels, faceted paint, recessed glass pillars, baked TAXI topper, real
+  black/white police livery + lightbar. Authored at real-world metres
+  (3.3-4.2m) — no rescale needed.
+- Integration (assets.js): OBJ has NO per-object pivots — every wheel mesh is
+  re-pivoted at its own hub by prepQCarWheels (clustered by object-name +
+  x-sign; named wheel-front-left etc so collectWheels spins/steers). Clone
+  path cloneQCar remaps the plain-colour materials: Windows -> smoked glass,
+  Headlights/TailLights -> dark day/amber+red night lens materials, Cop's
+  bar segments (probe-TINTED to decode: blue|white|red = BlueLights|
+  WhiteLights|TailLights) -> flashing qbar-blue/qbar-red lenses police.js
+  already dials; per-model paint repaint (Taxi stays mustard). The existing
+  night dial, damage soot, wreck husks and shop respray drive these material
+  refs unchanged.
+- vehicles.js: CAR_MODELS = the six qcars; buildPoliceModel = Cop (the old
+  add-on lightbar/housing/plates retired with the Kenney body); micro fleet
+  (van/delivery/truck/garbage/ambulance) stays Kenney — no CC0 van/truck in
+  the pack yet; the box-truck look passes for them.
+- Evidence: street shots (taxi/cars read as real vehicles), police close-up
+  (proper cruiser), lineup, parked rows, night. CREDITS.md updated.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors); story 7/7,
+  Rs 3350, posOk; perf phone 2274 calls / 3.71M tris — BETTER than the
+  s50-60 band (merged qcar buckets beat Kenney's multi-material bodies);
+  desktop 9457 / 9.09M in band. Verify probe: all drivers at/below roofs,
+  every car 3 wheel pivots + 2 steer, wreck soot 16/16 meshes, police flash
+  materials live, no page errors.
+- Harness notes: quaternius.com reachable; Drive folder scrape works via
+  embeddedfolderview (entries parsed with flip-entry-title + entry-<id>).
+  perf2 reruns needed when run in parallel — the known context-dispose flake
+  can hit early under load. bughunt/storytest need >3min background budget.
+- Carried forward: micro fleet (Kenney) still slab-style — look for a CC0
+  van/truck pack (or compose one tempo-style) next look pass; real-device
+  GPU profiling still pending.
