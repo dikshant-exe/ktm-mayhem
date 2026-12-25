@@ -1,0 +1,40 @@
+// s65: isolate a freshly spawned parked scooter, straight rear close-up.
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+const PORT = 4429;
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => setTimeout(r, 2500));
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+await page.goto(`http://localhost:${PORT}/?time=0.5`, { waitUntil: 'load' });
+await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+await page.evaluate(() => document.querySelector('#startBtn')?.click());
+await page.waitForTimeout(600);
+const p = await page.evaluate(() => {
+  const g = window.__game;
+  g.monsoon.timer = 99999; g.monsoon.rain = 0;
+  if (g.dayNight) g.dayNight.time = 0.5;
+  const v = window.__spawnKind('scooter');
+  v.mesh.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(v.mesh);
+  const c = b.getCenter(new g.scene.position.constructor());
+  return { x: c.x, y: c.y, z: c.z };
+});
+console.log('scoot centre', JSON.stringify(p));
+await page.waitForTimeout(300);
+await page.evaluate(([p]) => {
+  const g = window.__game;
+  g.camera.position.set(p.x, 1.1, p.z + 2.6);
+  g.camera.lookAt(p.x, 0.9, p.z);
+  g.camera.fov = 45;
+  g.camera.updateProjectionMatrix();
+  g.camera.updateMatrixWorld(true);
+  window.__applyFog(0.5); window.__applyFog(0.5);
+  g.renderer.render(g.scene, g.camera);
+}, [p]);
+await page.waitForTimeout(120);
+await page.screenshot({ path: 'shots/s65_scoot_iso.png' });
+console.log('shot iso', errors[0] || '');
+await browser.close(); server.kill(); process.exit(0);

@@ -3243,3 +3243,30 @@ ambulance bodies are slab toys. Phase rule says finish 1 first.
 - Carried: player scooter blobby close read; Kenney wheel flat black disc;
   Quaternius Public Transport retry for the ambulance when the Drive quota
   resets; real-device GPU profiling.
+
+## Session 65b — the delivery case gets its print (and the s19 texel-pin trap bites again)
+- The player stares at the delivery case every ride — it was a flat
+  0xf2ead8 cube. First attempt: moulded-case canvas texture + separate
+  brand decal planes (back + sides). FAIL: the decal planes intersected
+  the box at oblique angles and clipped into pale pink wedges — killed the
+  planes, baked the brand band into the case texture (a printed wrap,
+  like real cases).
+- SECOND FAIL, the interesting one: with the band baked in, the case
+  rendered as ONE FLAT CREAM TEXEL — no seam, no band, no grime. Root
+  cause is the merge's full-atlas face guard (s19 confetti lamp): any
+  merged face whose UVs span >0.3 of the canvas gets pinned to its
+  centroid texel UNLESS the material is tagged userData.fullTex. Box
+  faces legitimately span 0..1 — the case needed the fullTex tag. This is
+  the SECOND time this guard has silently flattened a legitimately-
+  full-canvas texture (s30 lamp lenses needed the same tag). LESSON:
+  every new full-canvas texture on a merged vehicle part needs
+  userData.fullTex = true, and the symptom of forgetting is "texture
+  renders as a single flat colour".
+- Probe chain that found it (zoom first held here too): material census
+  (tools/s65_probemat*.mjs) showed the material present, map present,
+  canvas present — the PIXEL READBACK (getImageData on the canvas) was
+  the step that separated "texture wrong" from "UVs pinned".
+- PASS: branded case reads as a real delivery box at kerbside and chase
+  distance (band legible at 6m), corner trims + grime carry the close read.
+- Carried: Kenney wheel flat black disc; ambulance Quaternius retry when
+  the Drive quota resets; real-device GPU profiling.

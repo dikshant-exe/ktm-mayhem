@@ -74,6 +74,61 @@ function makeBrandTexture() {
   return new THREE.CanvasTexture(c);
 }
 
+// s65: the delivery case shipped as a flat 0xf2ead8 cube — from the chase
+// cam it was the single largest surface on screen and read as unpainted
+// foam. Printed-wrap texture: moulded halves seam, recess panel lines,
+// scuffs, base grime, lid shadow, and the brand band printed across the
+// middle (baked into the texture — separate decal planes intersected the
+// tilted box and clipped into pink wedges). Shared by every scooter.
+let _caseTex = null;
+function makeCaseTexture() {
+  if (_caseTex) return _caseTex;
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#efe7d4';
+  ctx.fillRect(0, 0, 128, 128);
+  // vertical seam where the moulded halves meet
+  ctx.fillStyle = 'rgba(60,52,40,0.18)';
+  ctx.fillRect(63, 0, 2.5, 128);
+  // recessed panel line
+  ctx.strokeStyle = 'rgba(60,52,40,0.16)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(10, 12, 108, 104);
+  // handling scuffs (under the print — a case gets scuffed first, printed after)
+  for (let i = 0; i < 26; i++) {
+    ctx.fillStyle = `rgba(90,80,60,${0.05 + Math.random() * 0.09})`;
+    ctx.beginPath();
+    ctx.ellipse(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 7, 1.5 + Math.random() * 4, Math.random() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // printed brand wrap around the middle
+  ctx.fillStyle = '#c8352b';
+  ctx.fillRect(0, 44, 128, 30);
+  ctx.strokeStyle = '#fff7e0';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(3, 46, 122, 26);
+  ctx.fillStyle = '#fff7e0';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('MAYHEM EXPRESS', 64, 62);
+  // road grime pooling at the base + lid shadow
+  const g = ctx.createLinearGradient(0, 90, 0, 128);
+  g.addColorStop(0, 'rgba(70,60,40,0)');
+  g.addColorStop(1, 'rgba(70,60,40,0.35)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 90, 128, 38);
+  const t = ctx.createLinearGradient(0, 0, 0, 10);
+  t.addColorStop(0, 'rgba(50,44,32,0.3)');
+  t.addColorStop(1, 'rgba(50,44,32,0)');
+  ctx.fillStyle = t;
+  ctx.fillRect(0, 0, 128, 10);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  _caseTex = tex;
+  return tex;
+}
+
 // ---------- shared model helpers ----------
 
 // Shared lamp-lens textures: dark housing bezel + inner glass with a soft
@@ -331,18 +386,33 @@ export function buildScooterModel() {
 
   // Delivery box on a rack over the tail — pressed case, moulded lid seam,
   // branded back panel. Top sits below the rider's shoulders so the rider
-  // reads first from behind.
-  const delBox = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.44, 0.44), mat(0xf2ead8));
+  // reads first from behind. s65: textured moulded case + corner trims +
+  // side stripe (the flat white cube was the largest surface on screen from
+  // the chase cam and read as unpainted foam).
+  if (!buildScooterModel._caseMat) {
+    buildScooterModel._caseMat = new THREE.MeshStandardMaterial({ map: makeCaseTexture(), roughness: 0.55, metalness: 0.02 });
+    // s65: REQUIRED — the merge's full-atlas face guard pins any face whose
+    // UVs span >0.3 of the canvas to one texel (s19 confetti lamp). Box faces
+    // legitimately span 0..1; without fullTex the case rendered as ONE flat
+    // cream texel and the print vanished.
+    buildScooterModel._caseMat.userData.fullTex = true;
+  }
+  const delBox = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.44, 0.44), buildScooterModel._caseMat);
   delBox.position.set(0, 0.98, -0.60);
   delBox.rotation.x = -0.03;
   group.add(delBox);
   const lidSeam = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.42), mat(0xd8cfb9));
   lidSeam.position.set(0, 1.17, -0.60);
   group.add(lidSeam);
-  const brand = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.16), new THREE.MeshBasicMaterial({ map: makeBrandTexture() }));
-  brand.position.set(0, 0.94, -0.835);
-  brand.rotation.y = Math.PI;
-  group.add(brand);
+  // metal corner protectors on the rear corners
+  for (const [cx, cz] of [[-0.21, -0.40], [0.21, -0.40], [-0.21, -0.80], [0.21, -0.80]]) {
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.45, 0.028), dark);
+    trim.position.set(cx, 0.98, cz);
+    group.add(trim);
+  }
+  // s65: brand print lives IN the case texture now — the old separate decal
+  // planes (back + sides) intersected the box at oblique angles and clipped
+  // into pale pink wedges.
   // Rack tubes: body tail -> box underside
   for (const sx of [-0.14, 0.14]) {
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.42, 6), chrome);
