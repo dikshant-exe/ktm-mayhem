@@ -1268,8 +1268,16 @@ function makeDomeMaps() {
   // BROWN BLOTS — real worn-through plaster has a HARD ragged edge, a thin
   // dark crevice where the render thickness catches light, and a few plaster
   // chips still clinging inside the patch.
+  // s57 verdict: at plaza distance (25-40m) the patch interiors mip to flat
+  // mid-brown and the round outlines read as COW SPOTS on the dome. Patches
+  // are now smaller, LOW-clustered, vertically elongated with drip tails
+  // below (so the mip average still reads as runoff, not spots), and the
+  // brick tone is lifted toward ochre so the far-field contrast against the
+  // whitewash drops.
   const brickPatch = (x, y, r) => {
-    // irregular outline: radius modulated by layered noise
+    // irregular outline: radius modulated by layered noise, squashed
+    // horizontally and stretched vertically (plaster peels in vertical
+    // tears, never round rosettes)
     const edge = [];
     const n1 = Math.random() * 10, n2 = Math.random() * 10;
     for (let a = 0; a < 24; a++) {
@@ -1277,7 +1285,7 @@ function makeDomeMaps() {
       const wob = 0.72
         + 0.22 * Math.sin(t * 3 + n1) + 0.10 * Math.sin(t * 5 + n2)
         + 0.12 * (Math.random() - 0.5);
-      edge.push([x + Math.cos(t) * r * wob, y + Math.sin(t) * r * wob * 0.72]);
+      edge.push([x + Math.cos(t) * r * wob * 0.62, y + Math.sin(t) * r * wob * 1.15]);
     }
     const path = () => {
       ctx.beginPath();
@@ -1290,9 +1298,22 @@ function makeDomeMaps() {
     ctx.strokeStyle = 'rgba(88,74,56,0.45)';
     ctx.lineWidth = 3.5;
     ctx.stroke();
-    // hard brick fill
+    // drip tails BEFORE the fill: wet mortar washes out below the tear and
+    // stains the plaster underneath — vertical, uneven, fading
+    for (let k = 0; k < 5; k++) {
+      const tx = x + (Math.random() - 0.5) * r * 1.1;
+      const tw = 3 + Math.random() * 7;
+      const tl = 40 + Math.random() * 130;
+      const g = ctx.createLinearGradient(0, y, 0, y + tl);
+      g.addColorStop(0, 'rgba(140,96,72,0.28)');
+      g.addColorStop(1, 'rgba(140,96,72,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(tx, y - 6, tw, tl);
+    }
+    // hard brick fill — muted toward ochre so the mip average at plaza
+    // distance reads as discolouration, not a stamped brown spot
     path();
-    ctx.fillStyle = '#8f5a44';
+    ctx.fillStyle = '#9a6850';
     ctx.fill();
     // brick tone variation + mortar courses, clipped to the outline.
     // s17 carried-forward fix: the old pass drew 5 broad tone washes over the
@@ -1307,7 +1328,7 @@ function makeDomeMaps() {
       const off = row % 2 ? brickW : 0;
       for (let xx = x - r * 1.5 + off; xx < x + r * 1.5; xx += brickW) {
         const t = Math.random();
-        ctx.fillStyle = `rgba(${(138 + t * 44) | 0},${(86 + t * 26) | 0},${(62 + t * 20) | 0},${0.5 + Math.random() * 0.45})`;
+        ctx.fillStyle = `rgba(${(146 + t * 44) | 0},${(96 + t * 26) | 0},${(70 + t * 20) | 0},${0.5 + Math.random() * 0.45})`;
         ctx.fillRect(xx + 1, yy + 1, brickW - 2, courseH - 2);
       }
     }
@@ -1333,8 +1354,10 @@ function makeDomeMaps() {
       ctx.fill();
     }
   };
-  for (let i = 0; i < 7; i++) brickPatch(Math.random() * 1024, 700 + Math.random() * 300, 34 + Math.random() * 60);
-  for (let i = 0; i < 3; i++) brickPatch(Math.random() * 1024, 260 + Math.random() * 330, 22 + Math.random() * 34);
+  // s57: small tears in the splash zone, a couple of strays higher. Old
+  // sizes (r 34-94) mip-averaged into ~2m cow spots at plaza distance.
+  for (let i = 0; i < 9; i++) brickPatch(Math.random() * 1024, 760 + Math.random() * 240, 16 + Math.random() * 20);
+  for (let i = 0; i < 2; i++) brickPatch(Math.random() * 1024, 340 + Math.random() * 260, 10 + Math.random() * 10);
   // Rain streaks: dark soot washes running down from the cornice (canvas
   // top = dome top). Runoff CONCENTRATES: a dozen stream centres, streaks
   // hugging them, most short — the previous even scatter of full-height

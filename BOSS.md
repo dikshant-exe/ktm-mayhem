@@ -2784,3 +2784,35 @@ Fixes, each verified with fresh corridor shots (s56w_*):
   streets still ~4x sparser than central by design (quiet-blocks rhythm —
   judged acceptable at the tile centres, gaps between them read as quiet
   blocks, not abandonment).
+
+## Session 57 (this env) — stupa dome "cow spots" fixed; evidence-harness freeze bug re-confirmed
+Fresh evidence batch (tools/s57evidence2.mjs — 11 frozen-frame shots: core day,
+race gate, stupa, bay, cow, fleet, golden hour, night junction/plaza/neon, aerial).
+- HARNESS: tools/s57evidence.mjs (v1) defined freeze() but never CALLED it — the
+  loop kept running and EVERY shot was the chase cam following the teleported
+  player (all night shots rendered pixel-identical at the rim pose; the "engulfed
+  fleet shot" was the camera inside a stall canopy). Rule stands: freeze before
+  the first snap, poses are then honoured. Plaza is at (23,23) — BETWEEN the
+  center roads (roads[mid]+SPACING/2), not at the origin; cameras on road lines
+  x=0/z=0/46 looking at (23,~5,23) frame the square legally.
+- [x] STUPA DOME WEATHERING (worst offender, visible noon/golden/night): the
+      worn-through-brick patches (r up to 94px, 7+3 per repeat) mip-averaged to
+      ~2m soft brown BLOBS on the whitewash — camouflage cow-spots at plaza
+      distance. city.js makeDomeMaps: patches now small (r 16-36 low cluster +
+      2 strays), vertically elongated (0.62 x / 1.15 y squash-stretch — plaster
+      peels in vertical tears), 5 drip tails per patch, brick tone lifted
+      #8f5a44 -> #9a6850 so the far-field average reads as discolouration.
+      Verified day west/north + night: dome reads as clean weathered whitewash.
+- PASS (unchanged): plaza paving/kora/crowd density, race-gate banner from the
+  street, night junction + neon streets, golden-hour label (0.73 = Golden hour;
+  0.75 already reads Night per the _night>0.75 label branch), aerial.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 131 vehicles);
+  story end-to-end 7/7, Rs 3350, posOk; perf phone 2697 calls / 3.88M tris,
+  desktop 8563 / 8.93M (in the s50-56 band; perf2 exited 1 on the known
+  context-dispose flake after printing both censuses).
+- Carried forward: mission beam/diamond/ring at noon still a pale gold coin at
+  glancing angles (affordance, dialled by s13 — judged acceptable); mountains
+  spiky at close range when a street gap frames them (rebuilt 3x; leave);
+  movePlayer harness hides player model + vehicle.model but the parked scooter
+  still photobombs bottom-frame poses (hide via scooter group next time);
+  real-device GPU profiling still pending.
