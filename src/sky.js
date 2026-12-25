@@ -584,7 +584,14 @@ export class Sky {
     const day = 1 - effNight;
     this.domeUniforms.horizonColor.value.copy(skyColor)
       .lerp(new THREE.Color(0xd6dbd6), 0.4 * day)
-      .lerp(new THREE.Color(0x2a3560), effNight * 0.4);
+      .lerp(new THREE.Color(0x2a3560), effNight * 0.4)
+      // s60: the low-sun horizon stayed COOL pale-grey (0xd6dbd6 lerp), so the
+      // amber sunset burn had to fight through a white-grey band — dawn read
+      // as a plain hazy morning while dusk only survived on its dark-massif
+      // backdrop (mirrored A/B, s60c_*). Dust forward-scatters a rising or
+      // setting sun: warm the horizon band through the same sunsetK window.
+      // Keyed by day so it never tints the night indigo.
+      .lerp(new THREE.Color(0xdcbd92), sunsetK * 0.38 * day);
     if (sunDirWorld) this.domeUniforms.sunDir.value.copy(sunDirWorld);
     this.domeUniforms.nightFactor.value = effNight;
     this.domeUniforms.uSunsetK.value = sunsetK;

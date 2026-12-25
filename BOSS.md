@@ -2898,3 +2898,40 @@ The s59 evidence tool existed but was never run (env died). Built, ran it
 - Carried forward: tempo close-up evidence shot engulfed by a kerbside
   parked vehicle (the s4 trap — census + top view carried the verdict);
   real-device GPU profiling still pending.
+
+## Session 60 (this env) — the "muted dawn" was rain: warm low-sun horizon + a contaminated-evidence lesson
+Took the s58 carried item ("dawn 0.26-0.30 reads as plain muted day; morning
+mirror of the s16 burn is a candidate"). Investigated before touching code:
+- AUDIT: daynight.js is fully SYMMETRIC in |sunHeight| (ang mirrored at
+  0.25+d / 0.75-d; sky tint, fog sunset lerp, sunsetK, alpenglow, sun
+  colour, sunGlow all key on sin or |sin|). The dawn burn code ALREADY
+  EXISTS and renders. The visible dawn/dusk differences in mirrored A/B
+  shots are (a) view geometry — the street grid meets the sun azimuth
+  differently morning vs evening, and (b) terrain azimuth asymmetry (the
+  east horizon carries a big dark massif, the west low green foothills).
+- THE REAL FIND: the original "muted dawn" evidence was shot during a
+  RANDOM MONSOON SHOWER — applyFog's rain branch collapses fog far to
+  110 m and washes the range to a pale gray wall (rain pinned 0 ->
+  dawn instantly reads as a backlit dark massif behind a warm horizon).
+  The monsoon timer ticks on its own; ANY low-sun evidence batch must
+  pin `monsoon.rain = 0` (+ `monsoon.timer = 99999`) or it is judging
+  weather, not lighting. Also call __applyFog twice (its near/far are
+  dt-lerped — one 0.5 call is only ~48% converged).
+- [x] WARM LOW-SUN HORIZON (sky.js dome horizon): the horizon tone lerped
+      to a COOL pale grey (0xd6dbd6, 0.4*day) in the low-sun window, so the
+      amber burn fought through a white-grey band. Added a sunsetK-keyed
+      lerp toward 0xdcbd92 (0.38*day) — dawn gets its golden-dust morning,
+      dusk consistent, noon untouched (sunsetK=0 gates it), night gated by
+      day. Verified rain-pinned: dawn-east warm horizon + backlit massif,
+      dusk-west glow unchanged, noon crisp blue (no shift).
+- PASS: golden hour 0.73 re-shot (no wash), night untouched (gated).
+- Gates: build passes; bughunt 40s clean (bad:[], no errors); story 7/7,
+  Rs 3350, posOk; perf phone 2546 calls / 3.81M tris, desktop 8973 /
+  9.17M — in band, no regression.
+- Harness: mirrored-pair protocol for time-of-day work — set time, PIN
+  RAIN, step, compute the sun azimuth from dayNight.sunOffset, stand on a
+  road line looking outward from the edge road (x=+-184), converge fog
+  with two __applyFog calls. Off-corridor or facade-facing poses engulfed
+  the frame three times before this settled (s60b runs 1-2 unusable).
+- The s58 "morning mirror" carried item: CLOSED — the mirror exists; what
+  looked missing was weather contamination + the cool horizon band.
