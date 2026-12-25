@@ -1282,6 +1282,11 @@ function step(dt) {
     monsoon.update(dt, f.pos, dayNight.nightFactor);
     if (state.driving) state.vehicle.grip = monsoon.gripFactor;
     dayNight.rainDim = monsoon.rain;
+    // s58: the ridgefield runs fog:false with its own clear-day exp haze
+    // (uHazeK 1/560), so a downpour compressed the city fog to far=110 while
+    // the mountains stayed bright and crisp behind the gloom. Thicken the
+    // ridge haze with the same rain so the range sinks into the rain sky.
+    if (sky && sky.field) sky.field.uniforms.uHazeK.value = (1 / 560) + monsoon.rain * (1 / 110);
     // Wet asphalt: rain darkens the surface and drops roughness so the
     // wheel-track lanes (already the smoothest cells in the roughness map)
     // catch specular from headlights and lamps — the #1 "wet street" read.
@@ -1424,6 +1429,7 @@ function step(dt) {
         break; // one puff per tick
       }
     }
+    explosions.nightFactor = dayNight.nightFactor;
     explosions.update(dt, camera.quaternion);
 
     // Wreck smolder
@@ -1444,6 +1450,9 @@ function step(dt) {
     sun.target.position.set(f.pos.x, 0, f.pos.z);
     const sunDirN = dayNight.sunOffset.clone().normalize();
     sky.update(camera, scene.background, dayNight.nightFactor, sunDirN, clock.elapsedTime, dayNight.sunsetK || 0, dayNight.effNight ?? dayNight.nightFactor);
+    // s58: stars have no weather sense — a heavy downpour still showed a
+    // starfield. Rain kills the faintest stars first.
+    if (monsoon.rain > 0.02) sky.stars.material.opacity *= 1 - monsoon.rain * 0.95;
     sky.domeUniforms.uCloudAmt.value = Math.min(1.5, 0.9 + monsoon.rain * 0.8);
     // Clouds warm up as the sun drops; dome scatter tracks the same glow
     const sunWarm = 1 - THREE.MathUtils.clamp(dayNight.sunHeight * 1.8, 0, 1);
@@ -1590,7 +1599,7 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, explosions, fireworks, market, smoke, scene, camera, renderer, dayNight, post, assets: Assets, audio, THREE, sky, trafficLights };
+window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, explosions, fireworks, market, smoke, scene, camera, renderer, dayNight, post, assets: Assets, audio, THREE, sky, trafficLights, monsoon };
 window.THREE = THREE; // probe hook for tools/*.mjs raycasts
 window.__setPaused = (v) => { paused = v; }; // probe hook: freeze the world
 // probe hook: harness freeze() swaps requestAnimationFrame for a no-op, which

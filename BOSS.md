@@ -2816,3 +2816,49 @@ race gate, stupa, bay, cow, fleet, golden hour, night junction/plaza/neon, aeria
   movePlayer harness hides player model + vehicle.model but the parked scooter
   still photobombs bottom-frame poses (hide via scooter group next time);
   real-device GPU profiling still pending.
+
+## Session 58 (this env) — monsoon rejoined the real world: mountains, stars,
+## and the shock ring's daylight-glow debt
+Fresh evidence batch (tools/s58evidence.mjs) over the least-recently-judged
+SCENES: the monsoon downpour (day canyon/junction/far + night, last judged
+s8/s31), stunt ramps (s11), explosion at noon (s12), dawn (0.26/0.28/0.30
+sweep, tools/s58dawn.mjs), police close pass (s51 re-verify). Three real
+defects found and fixed, each verified in Playwright shots (s58v_*,
+tools/s58verify.mjs):
+- [x] MONSOON MOUNTAINS PUNCHED THROUGH THE GLOOM (worst offender, 2 shots):
+      vivid crisp snow giants behind a gray rain-washed street. Root cause:
+      the ridgefield runs fog:false with its own clear-day exp haze
+      (uHazeK 1/560), so compressing the scene fog to far=110 never touched
+      it. uHazeK now thickens with monsoon.rain (+1/110 per unit rain) —
+      at 0.9 rain the range reads as faint dark ghosts sunk into the rain
+      sky (day junction + far verified); clear-day haze unchanged.
+- [x] STARS OUT IN A DOWNPOUR: sky.stars had no weather sense (effNight^2
+      * 0.9 only). Opacity now gated by rain in main.js after sky.update
+      (night rain canyon starless; clear-night regression shot keeps them).
+- [x] SHOCK RING = FAT GLOWING WHITE DONUT AT NOON (s31 accepted the flat
+      ring; s58's verdict kills it): RingGeometry(0.86,1) is a 14%-of-radius
+      additive band at opacity 0.9 — at radius 9 that is a 1.3m-wide glowing
+      band filling the street (boom_0.3s / boom_husk_4s). The s13
+      daylight-glow dial never reached it. Now band 0.94..1 (6%), max radius
+      12.4 -> 10.4, opacity (0.34 + night*0.56)*(1-k) with ExplosionPool
+      .nightFactor set from main.js. Noon boom reads orange fireball + slim
+      tan shock ripple + debris; night keeps the full gold flash ring
+      (boom_ring / boom_ring_night).
+- PASS (no change): monsoon day canyon (overcast sky, wet dark road, slanted
+  streaks), night rain street (neon + lamp pools + streaks), stunt ramp
+  (solid timber wedge reads well from approach AND side — s11 rebuild holds),
+  police cruiser close (POLICE livery/lightbar/push bar — s51 state holds),
+  husk/debris/smoke after the blast.
+- Verdicts (mild, carried forward): dawn band 0.26-0.30 reads as plain muted
+  day — the s16 directional burn lives at dusk; a morning mirror is a
+  candidate. One ramp's approach decals overlap a zebra crossing (cosmetic).
+  Fireball core still reads slightly cottony at 0.3s (acceptable — s31
+  verdict stands).
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 134 vehicles);
+  story end-to-end 7/7 chapters, Rs 3350, posOk; perf phone 2625 calls /
+  3.88M tris, desktop 8887 / 8.92M — in the s50-57 band (perf2 exited 1 on
+  the known context-dispose flake AFTER printing both censuses).
+- Harness: monsoon added to window.__game (probes needed monsoon.timer
+  pinning; ?rain=1 sets rain 0.9 but the timer still ticks — pin it to
+  99999). URL-time drifts ~0.005 per load second (cycle=150s) — re-pin
+  dayNight.time after load for exact times.

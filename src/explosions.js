@@ -282,12 +282,16 @@ class Fireball {
 }
 
 class ShockRing {
-  constructor(scene, pos) {
+  constructor(scene, pos, night = 0) {
     // RingGeometry (flat, ground-hugging) instead of a torus: a torus has
     // visible thickness that scales into a glowing donut; a flat ring stays
     // a crisp shock wave. DoubleSide so it reads from low cameras.
+    // s58: a 14%-of-radius band at additive 0.9 still read as a fat glowing
+    // white donut at noon at legit viewing distances (the s13 daylight-glow
+    // class — markers got the nightFactor dial, this never did). Band is now
+    // 6% of radius and the opacity is day-dialled; night keeps full flash.
     this.mesh = new THREE.Mesh(
-      new THREE.RingGeometry(0.86, 1, 40),
+      new THREE.RingGeometry(0.94, 1, 40),
       new THREE.MeshBasicMaterial({
         color: 0xffc070, transparent: true, opacity: 0.9,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
@@ -298,15 +302,16 @@ class ShockRing {
     scene.add(this.mesh);
     this.life = 0;
     this.maxLife = 0.55;
+    this.night = night;
     this.scene = scene;
   }
 
   update(dt) {
     this.life += dt;
     const k = this.life / this.maxLife;
-    const r = 1.4 + k * 11;
+    const r = 1.4 + k * 9;
     this.mesh.scale.set(r, r, 1);
-    this.mesh.material.opacity = 0.9 * (1 - k);
+    this.mesh.material.opacity = (0.34 + this.night * 0.56) * (1 - k);
     return this.life < this.maxLife;
   }
 
@@ -373,11 +378,12 @@ export class ExplosionPool {
   constructor(scene) {
     this.scene = scene;
     this.active = [];
+    this.nightFactor = 0; // set from main.js — day-dials the shock ring
   }
 
   explode(pos, scale = 1) {
     this.active.push(new Fireball(this.scene, pos, scale));
-    this.active.push(new ShockRing(this.scene, pos));
+    this.active.push(new ShockRing(this.scene, pos, this.nightFactor));
     for (let i = 0; i < 5; i++) this.active.push(new SmokePuff(this.scene, pos, () => cameraQuat));
   }
 
