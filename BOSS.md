@@ -3103,7 +3103,12 @@ ambulance bodies are slab toys. Phase rule says finish 1 first.
   perf2 context-dispose flake again: pkill + rerun alone passed.)
 - Carried forward: (1) Kenney wheel outer face flat black disc (close-ups
   only). (2) Quaternius Public Transport retry for the ambulance when the
-  Drive quota resets. (3) Real-device GPU profiling. (4) The battery's
-  noon_market camera sat inside a stall this run (fixed coords vs random
-  stall layout) — harness framing, not a game bug; give that camera a
-  clearance probe next time the battery runs.
+  Drive quota resets. (3) Real-device GPU profiling. (4) RESOLVED same
+  session: the battery's noon_market camera sat inside a randomly-placed
+  stall — tools/s63_fresheyes.mjs moves it onto the road centreline
+  (x=0.8, z -10 -> -42, can never intersect); market frame re-shot clean.
+- Next-tier weaknesses (post-road, judged s63): market stall BACKS read as
+  flat tarp slabs from the street side; temple-square forecourt brick tiling
+  repeats over a big empty foreground; twin dominant peaks still silhouette
+  as near-identical triangles at noon plaza angles (s62b masks their crest
+  zones — revisit only if a dedicated pass lands).
