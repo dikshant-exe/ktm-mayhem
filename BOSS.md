@@ -3066,3 +3066,44 @@ ambulance bodies are slab toys. Phase rule says finish 1 first.
   desktop 8887/9.13M — in band. NEW HARNESS NOTE: perf2's context-dispose
   flake was self-inflicted — stray probe vite servers from earlier tools
   starved the rerun; pkill vite preview before perf gates.
+
+## Session 63 — the carriageway stops being a tan continuation of the footpath
+- AUDIT (fresh-eyes battery, rain-pinned): s62b closed the mountains; re-judging
+  every core scene found the weakest thing in ALL of them — the road itself.
+  Pixel-probe on noon_shopbay: carriageway (142,126,98) vs footpath
+  (149,133,104) — SAME on-screen value, so no frame read as "street between
+  footpaths", and the asphalt's macro variation was ±6 RGB (smooth cardboard
+  with pencil-scratch cracks). Every prior road pass had tuned the texture
+  quietly (s18/s23/s47) while the material color stayed 0xd9d2c4 — light tan
+  multiplied by a mid-grey texture lands back at footpath value.
+- FIX (city.js makeAsphaltTexture rebuilt + roadMat color):
+  1. ALBEDO STEP: base #6b655c -> #57514a, roadMat 0xd9d2c4 -> 0xb3aa99;
+     carriageway now samples ~40% below the footpath/slab family — the
+     street reads as a trench between pale kerbs in every noon frame.
+  2. AGE PATCHES: two families of overlapping soft blobs — oxidised chalky
+     grey and fresh dark tar — real macro contrast (old mottling was capped
+     to invisibility by the s23 milky-blotch fix; this contrast comes from
+     VALUE steps, not bright speckle, so the s23 lesson stands).
+  3. WHEEL TRACKS: radial blobs -> continuous vertical polished bands (the
+     old blobs faded in/out every 12m tile — the lanes pulsed).
+  4. KERB DUST: warm swept-dust fringe along both road edges (~0.8m fade) —
+     Kathmandu keeps its dust at the kerbs, not across the lane.
+  5. Fresh tar is DARKER than oxidised tarmac: tar patch/utility cuts
+     retargeted (the old cuts were slightly-darker-than-tan = invisible now).
+  6. main.js wet-lerp retargeted for the new dry albedo (same ~0.53 ratio):
+     dry 0xb3aa99, wet 0x6e6a5f -> 0x5e5950.
+- PASS: noon street/shopbay/intersection/plaza — zebras and dashes pop, dark
+  tarmac vs pale footpath separates, patches/seams/potholes legible; aerial
+  roads now read as dark grid lines (improves the city-wide read); dusk and
+  night unaffected (night lamp pools still modelled); rain frame clean.
+- Gates: build passes; bughunt clean (bad:[], 133 vehicles); story 7/7,
+  Rs 3350, posOk; perf2 phone 2513 calls / 3.86M tris, desktop 9609 / 9.10M —
+  in band, no regression. (perfphone.mjs alone printed 14k/20M — that tool
+  counts both pass contexts; perf2's split census is the comparable number.
+  perf2 context-dispose flake again: pkill + rerun alone passed.)
+- Carried forward: (1) Kenney wheel outer face flat black disc (close-ups
+  only). (2) Quaternius Public Transport retry for the ambulance when the
+  Drive quota resets. (3) Real-device GPU profiling. (4) The battery's
+  noon_market camera sat inside a stall this run (fixed coords vs random
+  stall layout) — harness framing, not a game bug; give that camera a
+  clearance probe next time the battery runs.

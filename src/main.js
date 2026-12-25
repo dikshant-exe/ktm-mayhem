@@ -1003,13 +1003,14 @@ const _tmpColor = new THREE.Color();
 const _rainSky = new THREE.Color(0x5d6e80);
 // s47b: high-camera valley haze — pale warm dust (see applyFog OCEAN FIX).
 const _fogDustHigh = new THREE.Color(0xded8c8);
-const _roadDryColor = new THREE.Color(0xd9d2c4);
+const _roadDryColor = new THREE.Color(0xb3aa99);
 // s50: weatherfx used to re-lerp this same material color toward its own
 // 0x707a86 after this block every frame — two owners, tug-of-war tone; the
 // old 0x575349 target also read as a textureless BLACK slab in the s50
 // evidence (aggregate gone). Wet asphalt keeps ~half its albedo and its
 // surface pattern, so the target lifts and the lerp eases.
-const _roadWetColor = new THREE.Color(0x6e6a5f);
+// s63: retargeted after the dry albedo dropped to 0xb3aa99 (same ~0.53 ratio).
+const _roadWetColor = new THREE.Color(0x5e5950);
 
 // s46: fog targets extracted so the screenshot harness can step fog against
 // an arbitrary camera placement (window.__applyFog) without a live tick.

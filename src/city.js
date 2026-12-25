@@ -420,62 +420,82 @@ function makeAsphaltTexture() {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
-  // Warm dusty asphalt — Kathmandu roads are grey-brown, never blue.
-  ctx.fillStyle = '#6b655c';
+  // s63 REBUILD — the s62 fresh-eyes battery killed the old tone: on screen
+  // the carriageway sampled (142,126,98) vs sidewalk (149,133,104) — same
+  // VALUE, so no frame read as "street between footpaths", and macro
+  // variation was ±6 RGB (smooth cardboard). Kathmandu tarmac is DARK
+  // grey-brown; the dust lives at the kerbs, not across the whole lane.
+  ctx.fillStyle = '#57514a';
   ctx.fillRect(0, 0, 512, 512);
-  // Low-frequency mottling so the 12m repeat doesn't read as a pattern:
-  // big soft cloudy patches of slightly different tone. s23: capped darker —
-  // the old +30-bright patches read as pale tonal blotches in sunlight.
-  for (let i = 0; i < 26; i++) {
-    const g = 86 + Math.random() * 22;
-    const x = Math.random() * 512, y = Math.random() * 512, r = 60 + Math.random() * 130;
-    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, `rgba(${g},${g - 4},${g - 10},${0.08 + Math.random() * 0.10})`);
-    grad.addColorStop(1, `rgba(${g},${g - 4},${g - 10},0)`);
-    ctx.fillStyle = grad;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  // Age patches: REAL macro contrast now — overlapping soft blobs in two
+  // families. Oxidised grey (old surface gone chalky) and fresh dark tar
+  // (repairs). Irregular edges from 2-3 overlapping discs per patch, so no
+  // ellipse silhouette repeats every 12m. s23's "milky blotch" lesson kept:
+  // the LIGHT family is dusty grey, not white, and tops out at alpha 0.20.
+  for (let i = 0; i < 7; i++) {
+    const cx = Math.random() * 512, cy = Math.random() * 512;
+    for (let b = 0; b < 3; b++) {
+      const x = cx + (Math.random() - 0.5) * 90, y = cy + (Math.random() - 0.5) * 90;
+      const r = 40 + Math.random() * 80;
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, 'rgba(112,105,94,0.13)');
+      grad.addColorStop(1, 'rgba(112,105,94,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
   }
-  // Aggregate speckle — two passes, fine and coarse. s23: the old bright
-  // wide-alpha speckle (g up to 154 at alpha 0.40) clustered into milky
-  // salt-white blotches under the sun at 5-15m — bird droppings on the
-  // tarmac. Stones stay a few points above the base and quiet in alpha;
-  // the relief lives in the bump/roughness map, not the albedo.
+  for (let i = 0; i < 6; i++) {
+    const cx = Math.random() * 512, cy = Math.random() * 512;
+    for (let b = 0; b < 3; b++) {
+      const x = cx + (Math.random() - 0.5) * 80, y = cy + (Math.random() - 0.5) * 80;
+      const r = 35 + Math.random() * 70;
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, 'rgba(30,27,24,0.16)');
+      grad.addColorStop(1, 'rgba(30,27,24,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  }
+  // Aggregate speckle — two passes, fine and coarse, tones relative to the
+  // darker base. Still quiet in alpha (the s23 salt-blotch lesson stands);
+  // relief lives in the bump/roughness map.
   for (let i = 0; i < 9000; i++) {
-    const g = 88 + Math.random() * 30;
+    const g = 76 + Math.random() * 34;
     ctx.fillStyle = `rgba(${g},${g - 2},${g - 9},${0.07 + Math.random() * 0.09})`;
     ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 1.5);
   }
   for (let i = 0; i < 1600; i++) {
-    const g = 70 + Math.random() * 26;
+    const g = 58 + Math.random() * 30;
     ctx.fillStyle = `rgba(${g},${g - 2},${g - 8},${0.08 + Math.random() * 0.08})`;
     ctx.fillRect(Math.random() * 512, Math.random() * 512, 2.6, 2.6);
   }
-  // Wheel tracks: polished (darker + slightly oily) bands where tyres run.
-  // Road half is 5m mapped across the texture width; lanes sit at ±2.2m.
+  // Wheel tracks: polished (darker + slightly oily) CONTINUOUS bands where
+  // tyres run — the old radial blobs faded in and out every tile, so the
+  // lanes pulsed. Vertical soft-edged stripes ride the full tile height;
+  // road half is 5m mapped across the texture width, lanes at ±2.2m.
   const laneCenter = (u) => 256 + u * 220;
   for (const u of [-0.44, 0.44]) {
-    const g = ctx.createRadialGradient(laneCenter(u), 256, 8, laneCenter(u), 256, 148);
-    g.addColorStop(0, 'rgba(42,38,34,0.30)');
-    g.addColorStop(0.6, 'rgba(44,40,36,0.15)');
-    g.addColorStop(1, 'rgba(44,40,36,0)');
-    ctx.fillStyle = g;
-    ctx.save();
-    ctx.translate(laneCenter(u), 256);
-    ctx.scale(1, 512 / 296);
-    ctx.beginPath();
-    ctx.arc(0, 0, 148, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    const x = laneCenter(u);
+    const band = ctx.createLinearGradient(x - 30, 0, x + 30, 0);
+    band.addColorStop(0, 'rgba(32,29,26,0)');
+    band.addColorStop(0.28, 'rgba(32,29,26,0.10)');
+    band.addColorStop(0.5, 'rgba(32,29,26,0.24)');
+    band.addColorStop(0.72, 'rgba(32,29,26,0.10)');
+    band.addColorStop(1, 'rgba(32,29,26,0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(x - 30, 0, 60, 512);
   }
-  // Weathered chalky centre strip + dusty road edges
-  const centre = ctx.createLinearGradient(0, 0, 512, 0);
-  centre.addColorStop(0, 'rgba(158,148,126,0.22)');
-  centre.addColorStop(0.12, 'rgba(158,148,126,0.05)');
-  centre.addColorStop(0.42, 'rgba(158,148,126,0)');
-  centre.addColorStop(0.58, 'rgba(158,148,126,0)');
-  centre.addColorStop(0.88, 'rgba(158,148,126,0.05)');
-  centre.addColorStop(1, 'rgba(158,148,126,0.22)');
-  ctx.fillStyle = centre;
+  // Kerb dust: Kathmandu roads keep a light swept-dust fringe where tarmac
+  // meets footpath (everything the street doesn't sweep away). Warm tan,
+  // fading inward over ~40px (≈0.8m).
+  const edge = ctx.createLinearGradient(0, 0, 512, 0);
+  edge.addColorStop(0, 'rgba(148,136,112,0.30)');
+  edge.addColorStop(0.09, 'rgba(148,136,112,0.10)');
+  edge.addColorStop(0.2, 'rgba(148,136,112,0)');
+  edge.addColorStop(0.8, 'rgba(148,136,112,0)');
+  edge.addColorStop(0.91, 'rgba(148,136,112,0.10)');
+  edge.addColorStop(1, 'rgba(148,136,112,0.30)');
+  ctx.fillStyle = edge;
   ctx.fillRect(0, 0, 512, 512);
   // Cracks: hairline, faint — heavy black scribbles tile every 12m and read
   // as scrawls across the whole street.
@@ -492,12 +512,13 @@ function makeAsphaltTexture() {
     }
     ctx.stroke();
   }
-  // Tar patch + repair seam: subdued so the tile stays quiet
-  ctx.fillStyle = 'rgba(40,36,32,0.22)';
+  // Tar patch + repair seam: subdued so the tile stays quiet (s63: fresh tar
+  // is DARKER than oxidised tarmac, not slightly-darker-than-tan)
+  ctx.fillStyle = 'rgba(22,20,17,0.28)';
   ctx.beginPath();
   ctx.ellipse(80 + Math.random() * 340, 80 + Math.random() * 340, 18 + Math.random() * 16, 12 + Math.random() * 10, Math.random() * 3, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(96,90,82,0.30)';
+  ctx.fillStyle = 'rgba(108,100,88,0.30)';
   ctx.fillRect(0, 240 + Math.random() * 120, 512, 9);
   // Utility cuts (s18): KTM streets are lattice-work of dug-up-and-refilled
   // trenches — a slightly fresher tar rectangle with a seal bead, running
@@ -508,9 +529,9 @@ function makeAsphaltTexture() {
     const h = 100 + Math.random() * 160;           // 2-5m long
     const x = (Math.random() < 0.5 ? 60 : 290) + Math.random() * 130;
     const y = Math.random() * (512 - h);
-    ctx.fillStyle = `rgba(56,51,46,${0.13 + Math.random() * 0.07})`;
+    ctx.fillStyle = `rgba(26,23,20,${0.22 + Math.random() * 0.10})`;
     ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = 'rgba(34,30,26,0.18)';       // tar seal bead
+    ctx.strokeStyle = 'rgba(16,14,12,0.30)';       // tar seal bead
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
     // patch interior is fresher aggregate: lighter crumbly speckle
@@ -2714,8 +2735,11 @@ export function buildCity(scene) {
   asphaltTexH.center.set(0.5, 0.5);
   roadSurfaceH.rotation = Math.PI / 2;
   roadSurfaceH.center.set(0.5, 0.5);
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, map: asphaltTex, roughnessMap: roadSurface, bumpMap: roadSurface, bumpScale: 0.045, roughness: 1.0, metalness: 0 });
-  const roadMatH = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, map: asphaltTexH, roughnessMap: roadSurfaceH, bumpMap: roadSurfaceH, bumpScale: 0.045, roughness: 1.0, metalness: 0 });
+  // s63: carriageway albedo dropped a full step so the street separates from
+  // the footpath/slab family (they sampled the SAME on-screen value before).
+  // Wet-lerp constants in main.js ride on this hex — keep them in sync.
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0xb3aa99, map: asphaltTex, roughnessMap: roadSurface, bumpMap: roadSurface, bumpScale: 0.045, roughness: 1.0, metalness: 0 });
+  const roadMatH = new THREE.MeshStandardMaterial({ color: 0xb3aa99, map: asphaltTexH, roughnessMap: roadSurfaceH, bumpMap: roadSurfaceH, bumpScale: 0.045, roughness: 1.0, metalness: 0 });
   // All V roads merge into one mesh, all H roads into another (2 draws).
   // H planes sit 4mm above V: the two layers overlap across every
   // intersection square, and identical heights z-fight there — faint
