@@ -1,0 +1,28 @@
+<!doctype html><body style="margin:0">
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8a94a2);
+const cam = new THREE.PerspectiveCamera(35, 1.6, 0.1, 100);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(1280, 800); document.body.appendChild(r.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x888899, 1.5));
+const d = new THREE.DirectionalLight(0xffffff, 2.0); d.position.set(4, 7, 5); scene.add(d);
+const loader = new GLTFLoader();
+const g = await loader.loadAsync('/assets/models/qcar/Cop.glb');
+const o = g.scene;
+// tint each material a distinct flat colour to identify parts
+const map = { Black:0x111111, BlueLights:0x00ccff, Grey:0x888888, Headlights:0xffcc00, TailLights:0xff00ff, White:0xeeeeee, WhiteLights:0x00ff44, Windows:0x4488ff };
+o.traverse(m => { if (m.isMesh) { const nm = m.material.name; if (map[nm] !== undefined) { m.material = new THREE.MeshBasicMaterial({ color: map[nm] }); } } });
+scene.add(o);
+o.updateMatrixWorld(true);
+const b = new THREE.Box3().setFromObject(o);
+const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+console.log('COPBOX', JSON.stringify(s), 'z front face at', b.max.z);
+cam.position.set(c.x + s.x * 0.9, c.y + s.y * 0.8, c.z + s.z * 1.1);
+cam.lookAt(c);
+r.render(scene, cam);
+r.render(scene, cam);
+document.title = 'done';
+</script></body>

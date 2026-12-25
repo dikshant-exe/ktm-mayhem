@@ -373,7 +373,9 @@ function addRider(group) {
   return { rider, rig };
 }
 
-const CAR_MODELS = ['sedan', 'sedan-sports', 'hatchback-sports', 'suv', 'suv-luxury', 'taxi'];
+// s61: the passenger fleet is now Quaternius "Cars" (CC0) — real arches,
+// tucked wheels, faceted paint. Kenney kit remains only in the micro fleet.
+const CAR_MODELS = ['NormalCar1', 'NormalCar2', 'SUV', 'Taxi', 'SportsCar', 'SportsCar2'];
 const MICRO_MODELS = ['van', 'delivery', 'truck', 'garbage-truck', 'ambulance'];
 
 // ---------- vehicle draw-call merge ----------
@@ -533,26 +535,22 @@ function mergeVehicleBody(g) {
 // see across the street, but one that costs a skinned draw + skinning CPU.
 const DRIVER_FADE = 55 * 55;
 
+
 export function buildCarModel() {
   const name = CAR_MODELS[Math.floor(Math.random() * CAR_MODELS.length)];
-  // Taxis stay taxi-mustard — the GLB's roof sign on a random paint would
-  // put a taxi topper on a maroon van (s38: the taxi model joined the fleet).
-  const paint = name === 'taxi' ? 0xc9a227 : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
-  const built = Assets.cloneCar(name, 4.4, paint);
+  // Taxis stay taxi-mustard (the GLB bakes its own TAXI topper — no sign
+  // build needed; a random paint would put mustard on a sports coupe).
+  const paint = name === 'Taxi' ? 0xc9a227 : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+  const built = Assets.cloneQCar(name, paint);
+  if (!built) return buildMicroModel(); // asset missing — never spawn a shell
   const g = built.scene;
-  // s39: the GLB's baked roof wedge is squashed flat at template level
-  // (assets.js) — give taxis a real roof sign: dark bezel, cream faces with
-  // TAXI lettering, emissive at night (main.js drives v.signMat).
-  let signMat = null;
-  if (name === 'taxi') signMat = addTaxiSign(g);
   const { wheels, steer } = collectWheels(g);
-  const lights = addVehicleLights(g);
   const driver = addDriver(g);
   driver.traverse((o) => { o.userData.keep = true; });
   mergeVehicleBody(g);
   g.userData.carName = name; // probe hook (mergeVehicleBody may rebuild children)
-  g.userData.paint = built.body && built.body.material ? built.body.material : mat(0x888888);
-  return { group: g, wheels, steer, driver, tailMat: lights.tailMat, headlight: lights.headMat, signMat };
+  g.userData.paint = built.paint;
+  return { group: g, wheels, steer, driver, tailMat: built.tailMat, headlight: built.headMat, signMat: null };
 }
 
 // s39 taxi roof sign. Real Kathmandu taxis carry a small box sign fore of the
@@ -813,92 +811,20 @@ export function buildTempoModel() {
 }
 
 export function buildPoliceModel() {
-  const built = Assets.cloneCar('police', 4.5);
+  // s61: the cruiser is the Quaternius 'Cop' — a real black/white livery with
+  // a baked lightbar (probe-tinted: blue|white|red segments). cloneQCar remaps
+  // the bar segments to flashing lens materials; police.js dials them 1.6/0.1.
+  // The old Kenney build's add-on housing/plates are gone with it.
+  const built = Assets.cloneQCar('Cop');
+  if (!built) return buildCarModel();
   const g = built.scene;
   const { wheels, steer } = collectWheels(g);
-  const lights = addVehicleLights(g);
-  // Light bar: slim dark housing with two low lenses. The old build was two
-  // naked saturated red/blue boxes twice this size sitting straight on the
-  // roof — Duplo bricks (s20 evidence). Lenses keep the material refs the
-  // pursuit flash writes (police.js sets emissiveIntensity 1.6/0.1).
-  const box = new THREE.Box3().setFromObject(g);
-  const s = g.scale.x || 1;
-  const min = box.min.clone().divideScalar(s);
-  const size = box.getSize(new THREE.Vector3()).divideScalar(s);
-  // s37: the bar was measured in world metres but built in GLB-local units,
-  // and the 4.5 m clone scales the group x1.45 — the "slim" 1.24 m housing
-  // rendered 1.8 m wide with 0.64 m lenses straddling the windshield
-  // (s37p_roof_top). Divide every dimension AND offset by s.
-  const barY = min.y + size.y + 0.055 / s;
-  const barZ = min.z + size.z * 0.45;
-  const housing = new THREE.Mesh(new THREE.BoxGeometry(1.24 / s, 0.07 / s, 0.30 / s), mat(0x23272d));
-  housing.position.set(0, barY + 0.035 / s, barZ);
-  const barR = new THREE.Mesh(new THREE.BoxGeometry(0.44 / s, 0.10 / s, 0.24 / s), mat(0xd8262e, 0xd8262e, 0.55));
-  barR.position.set(-0.33 / s, barY + 0.10 / s, barZ);
-  const barB = new THREE.Mesh(new THREE.BoxGeometry(0.44 / s, 0.10 / s, 0.24 / s), mat(0x2b5fd9, 0x2b5fd9, 0.55));
-  barB.position.set(0.33 / s, barY + 0.10 / s, barZ);
-  g.add(housing, barR, barB);
-
-  // Livery: navy side band + POLICE door plates. The old cruiser was an
-  // anonymous white/grey sedan — nothing said POLICE until the bar lit.
-  // The Kenney body TAPERS (max bbox width is the wheel-arch flare), so the
-  // band/plate x comes from a raycast at the exact mount height, not from
-  // halfW — the first pass floated planks 30 cm off the body (s20 evidence).
-  const halfW = size.x / 2;
-  g.updateMatrixWorld(true);
-  const sideX = (yLoc, zLoc, sign) => {
-    const R = halfW + 2.0;
-    const ray = new THREE.Raycaster(
-      new THREE.Vector3(sign * R * s, yLoc * s, zLoc * s),
-      new THREE.Vector3(-sign, 0, 0), 0, (R + 1.5) * s);
-    const hits = ray.intersectObject(g, true);
-    return hits.length ? hits[0].point.x / s + sign * 0.014 : sign * halfW;
-  };
-  const bandY = min.y + size.y * 0.40;
-  const bandZ = min.z + size.z * 0.52;
-  // mid-body span between the wheel arches (arches flare past the body skin)
-  const bandLen = 0.9;
-  for (const side of [-1, 1]) {
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.17, bandLen), paintMat(0x1c2f52));
-    band.position.set(sideX(bandY, bandZ, side), bandY, bandZ);
-    g.add(band);
-    const plate = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.85, 0.21),
-      new THREE.MeshStandardMaterial({ map: policePlateTex(), roughness: 0.55, transparent: true })
-    );
-    plate.rotation.y = side * Math.PI / 2;
-    const plateY = min.y + size.y * 0.62;
-    const plateZ = min.z + size.z * 0.30;
-    plate.position.set(sideX(plateY, plateZ, side), plateY, plateZ);
-    g.add(plate);
-    band.userData.keep = true;
-    plate.userData.keep = true;
-  }
-  // Rear trunk plate: from directly behind, the cruiser still read as an
-  // anonymous sedan — the door plates are invisible head-on (s31
-  // chase_rear34). Taillights live on the min.z face, so mount there.
-  // rotation.y = PI keeps the legend readable (a 180° spin about the
-  // vertical preserves text orientation for the new viewer).
-  const rearPlateY = min.y + size.y * 0.52;
-  const rearPlateZ = surfaceZ(g, 0, rearPlateY, min.z - 1.5, 1);
-  if (rearPlateZ !== null) {
-    const rearPlate = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.9, 0.22),
-      new THREE.MeshStandardMaterial({ map: policePlateTex(), roughness: 0.55, transparent: true })
-    );
-    rearPlate.rotation.y = Math.PI;
-    rearPlate.position.set(0, rearPlateY, rearPlateZ - 0.012);
-    rearPlate.userData.keep = true;
-    g.add(rearPlate);
-  }
   const driver = addDriver(g);
   driver.traverse((o) => { o.userData.keep = true; });
-  housing.userData.keep = true;
-  barR.userData.keep = true;
-  barB.userData.keep = true;
   mergeVehicleBody(g);
-  g.userData.paint = built.body && built.body.material ? built.body.material : mat(0xf2f2f2);
-  return { group: g, wheels, steer, driver, lightbar: [barR, barB], tailMat: lights.tailMat, headlight: lights.headMat };
+  g.userData.carName = 'police';
+  g.userData.paint = built.paint;
+  return { group: g, wheels, steer, driver, lightbar: built.lightbar, tailMat: built.tailMat, headlight: built.headMat };
 }
 
 // 'POLICE' door decal. mirrored = true draws a flipped canvas for the -x

@@ -13,10 +13,15 @@ vans, trucks and the scooter are real third-party models; the auto-rickshaw
     Eating/Idle/Death clips).
   - *Background Posed Humans* — static posed figures used for seated drivers
     and market vendors.
+- **Quaternius** — *Cars* pack (https://quaternius.com, CC0)
+  - NormalCar1/2, SUV, SportsCar, SportsCar2, Taxi, Cop — the passenger-car
+    fleet and the police cruiser (`.glb`, converted from the pack's OBJ+MTL
+    on the public Google Drive folder; wheels re-pivoted, materials remapped;
+    see BOSS.md s61).
 - **Kenney** — https://kenney.nl, "Car Kit"
-  - Sedan, sedan-sports, hatchback-sports, SUV, SUV-luxury, taxi, van,
-    delivery, truck, garbage-truck, ambulance, police + car wheels (`.glb`,
-    shared `colormap.png`).
+  - Van, delivery, truck, garbage-truck, ambulance (the micro/large fleet)
+    + car wheels (`.glb`, shared `colormap.png`). The kit's sedan/taxi/police
+    were replaced by the Quaternius *Cars* pack above in the s61 fleet swap.
 - **Quaternius** — *Nature Kit* (Stylized Nature pack)
   - CommonTree_1/2/3 street trees (`.glb`, textures re-encoded to WebP
     via gltf-transform; instanced in the renderer).

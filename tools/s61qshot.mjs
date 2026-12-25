@@ -1,0 +1,15 @@
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+const PORT = 4425;
+const server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => setTimeout(r, 3000));
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+const logs = [];
+page.on('console', m => logs.push(m.text()));
+await page.goto(`http://localhost:${PORT}/tools/s61qcar2.html`, { waitUntil: 'load' });
+await page.waitForFunction(() => document.title === 'done', null, { timeout: 60000 });
+await page.waitForTimeout(300);
+await page.screenshot({ path: 'shots/s61_cop_tint.png' });
+console.log(logs.filter(l => l.startsWith('QC')).join('\n'));
+await browser.close(); server.kill(); process.exit(0);

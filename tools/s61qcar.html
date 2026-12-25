@@ -1,0 +1,39 @@
+<!doctype html><body style="margin:0">
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8a94a2);
+const cam = new THREE.PerspectiveCamera(35, 1.6, 0.1, 100);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(1280, 800); document.body.appendChild(r.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x888899, 1.6));
+const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(4, 7, 5); scene.add(d);
+const loader = new GLTFLoader();
+const names = ['NormalCar1', 'NormalCar2', 'SUV', 'Taxi', 'Cop', 'SportsCar', 'SportsCar2'];
+let i = 0;
+for (const n of names) {
+  const g = await loader.loadAsync('/assets/models/qcar/' + n + '.glb');
+  const o = g.scene;
+  o.position.set(i * 5.2, 0, 0);
+  scene.add(o);
+  o.traverse(m => {
+    if (m.isMesh) {
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mm of mats) console.log('QC', n, 'mesh:', m.name, 'mat:', mm.name, 'color:', mm.color?.getHexString());
+    }
+    if (m.name && !m.isMesh && m.children.length === 0 && !m.isMesh) {} // groups
+  });
+  o.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(o);
+  console.log('QCBOX', n, JSON.stringify(b.getSize(new THREE.Vector3())), 'minY', b.min.y);
+  i++;
+}
+scene.updateMatrixWorld(true);
+const b2 = new THREE.Box3().setFromObject(scene);
+const c = b2.getCenter(new THREE.Vector3()), s = b2.getSize(new THREE.Vector3());
+cam.position.set(c.x + 2, s.y * 1.4 + 2, c.z + s.z * 1.6 + 14);
+cam.lookAt(c.x, 0.8, c.z);
+r.render(scene, cam);
+document.title = 'done';
+</script></body>

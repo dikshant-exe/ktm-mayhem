@@ -18,6 +18,7 @@ const PATHS = {
   car: 'assets/models/car/',
   cow: 'assets/models/cow/',
   city: 'assets/models/city/',
+  qcar: 'assets/models/qcar/',
   scooter: 'assets/models/scooter/',
 };
 
@@ -35,6 +36,22 @@ const CAR_FILES = [
   'sedan', 'sedan-sports', 'hatchback-sports', 'suv', 'suv-luxury',
   'taxi', 'van', 'delivery', 'truck', 'garbage-truck', 'ambulance', 'police',
 ];
+
+// s61 fleet swap: "Cars" by Quaternius (CC0) — real wheel arches, tucked
+// wheels, faceted paint, recessed glass. Replaces the Kenney Car Kit as the
+// passenger-car fleet (Kenney's slab bodies with proud white-puck wheels
+// were the surviving "box vehicle" toy-tell — s61 street shots + probes:
+// Kenney wheel nodes measure 1.29m world dia on a 4.4m car; body slabs run
+// to the ground with NO arch cutouts). The OBJs (Google Drive, CC0) carry
+// no per-object pivots, so every wheel mesh is re-pivoted at its own hub by
+// prepQCarWheels; materials are plain-colour (no atlas), which the paint/
+// soot/respray pipeline handles directly. Micro fleet stays Kenney for now.
+const QCAR_FILES = ['Cop', 'NormalCar1', 'NormalCar2', 'SportsCar', 'SportsCar2', 'SUV', 'Taxi'];
+// Which baked material is the BODY paint per model (repaint target).
+const QCAR_PAINT = {
+  NormalCar1: 'Blue', NormalCar2: 'LightBlue', SportsCar: 'Orange',
+  SportsCar2: 'White', SUV: 'White', Taxi: 'Yellow',
+};
 
 const ANIMAL_FILES = ['Cow', 'Dog'];
 
@@ -101,6 +118,43 @@ function normalize(scene, { targetHeight = null, targetLength = null, yaw = 0 } 
   return g;
 }
 
+// OBJ loaders bake per-object world coords into each mesh with an identity
+// transform — no pivots. The Quaternius cars name their wheel objects
+// ('..._FrontLeftWheel_...', '..._BackWheels_...'), so group those meshes and
+// re-pivot each physical wheel at its own hub, named wheel-front-left etc.
+// The vehicle system spins wheel-* nodes about rotation.x and wraps 'front'
+// ones in steering pivots — none of that works without a hub-centred pivot.
+function prepQCarWheels(scene) {
+  scene.updateMatrixWorld(true);
+  const groups = new Map();
+  const box = new THREE.Box3();
+  const c = new THREE.Vector3();
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const m = /^(.*Wheel(?:s)?)/i.exec(o.name);
+    if (!m) return;
+    const key = m[1].replace(/[^A-Za-z]/g, '');
+    box.setFromObject(o);
+    box.getCenter(c);
+    const side = c.x < -0.02 ? 'left' : c.x > 0.02 ? 'right' : 'centre';
+    const gk = key + '|' + side;
+    if (!groups.has(gk)) groups.set(gk, []);
+    groups.get(gk).push(o);
+  });
+  for (const [gk, meshes] of groups) {
+    const [key, side] = gk.split('|');
+    const all = new THREE.Box3();
+    for (const mesh of meshes) all.union(new THREE.Box3().setFromObject(mesh));
+    const hub = all.getCenter(new THREE.Vector3());
+    const pivot = new THREE.Group();
+    pivot.name = `wheel-${/front/i.test(key) ? 'front' : 'rear'}-${side}`;
+    pivot.position.copy(hub);
+    scene.add(pivot);
+    for (const mesh of meshes) pivot.attach(mesh); // preserves world transform
+  }
+  return scene;
+}
+
 // Clone a template deep (skeleton-safe) and, optionally, remap materials so
 // clones don't share wreck/paint state.
 export function deepClone(template) {
@@ -162,6 +216,7 @@ export const Assets = {
   chars: [],      // normalized templates (Group)
   bgs: {},        // pose name -> Group
   cars: {},       // file stem -> Group
+  qcars: {},      // s61 Quaternius fleet templates (wheel pivots prepped)
   wheels: {},     // file stem -> Group (spare wheels for scooter/tempo builds)
   animals: {},    // stem -> { template, rig }
   scooter: null,  // Poly scooter template (static, normalized to 1.8m)
@@ -188,6 +243,12 @@ export const Assets = {
 
     for (const [f, gltf] of await loadAll(CAR_FILES, PATHS.car)) {
       this.cars[f] = normalize(gltf.scene, { targetLength: 4.2 });
+    }
+
+    // s61 Quaternius fleet: natural scale (the pack is authored at real-world
+    // metres — 3.3-4.2m long), feet on the ground, +Z forward as loaded.
+    for (const [f, gltf] of await loadAll(QCAR_FILES, PATHS.qcar)) {
+      this.qcars[f] = normalize(prepQCarWheels(gltf.scene), {});
     }
 
     for (const [f, gltf] of await loadAll(WHEEL_FILES, PATHS.car)) {
@@ -408,6 +469,54 @@ export const Assets = {
       if (!body && o.isMesh) body = o;
     });
     return { scene, wheels, body };
+  },
+
+  // s61: Quaternius fleet clone. Plain-colour materials — no atlas work, the
+  // paint/soot/respray pipeline drives them directly. deepClone already gave
+  // every mesh its own material instance (per-car damage soot + respray).
+  cloneQCar(name, paint = null) {
+    const t = this.qcars[name];
+    if (!t) return null;
+    const scene = deepClone(t);
+    let paintMat = null;
+    let barRed = null, barBlue = null;
+    let tailMat = null, headMat = null;
+    scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const m = o.material;
+      const nm = m.name || '';
+      if (/^windows/i.test(nm)) {
+        // recessed glass — dark smoked finish, sootable like the Kenney glass
+        m.color.setHex(0x2a3440); m.roughness = 0.18; m.metalness = 0.55;
+        m.name = 'smoked-glass';
+      } else if (/^headlight/i.test(nm)) {
+        // dark lamp glass in daylight, amber glow dialled at night (main.js)
+        m.color.setHex(0x2e3236); m.emissive.setHex(0xffc94d);
+        m.emissiveIntensity = 0.2; m.roughness = 0.35;
+        m.name = 'qhead'; headMat = m;
+      } else if (/^taillight/i.test(nm)) {
+        m.color.setHex(0x5a1010); m.emissive.setHex(0xff2a2a);
+        m.emissiveIntensity = 0.15; m.roughness = 0.35;
+        m.name = 'qtail'; tailMat = m;
+      } else if (name === 'Cop' && /^bluelights/i.test(nm)) {
+        m.color.setHex(0x2b5fd9); m.emissive.setHex(0x2b5fd9);
+        m.emissiveIntensity = 0.3; m.name = 'qbar-blue'; barBlue = o;
+      } else if (name === 'Cop' && /^whitelights/i.test(nm)) {
+        // the bar's middle segment (probe-tinted: cyan|white|magenta) — run it
+        // red so the strip reads blue/red and police.js can flash the pair
+        m.color.setHex(0xd8262e); m.emissive.setHex(0xd8262e);
+        m.emissiveIntensity = 0.3; m.name = 'qbar-red'; barRed = o;
+      } else if (QCAR_PAINT[name] && nm === QCAR_PAINT[name]) {
+        if (paint != null) m.color.setHex(paint);
+        m.roughness = 0.42; m.metalness = 0.15; // gloss street paint
+        paintMat = m;
+      }
+    });
+    const wheels = [];
+    scene.traverse((o) => {
+      if (o.name && o.name.startsWith('wheel-')) wheels.push(o);
+    });
+    return { scene, wheels, paint: paintMat, headMat, tailMat, lightbar: barRed && barBlue ? [barRed, barBlue] : null };
   },
 
   // ---- Car colormap classification & repaint (see init) ----
