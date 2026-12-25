@@ -3270,3 +3270,19 @@ ambulance bodies are slab toys. Phase rule says finish 1 first.
   distance (band legible at 6m), corner trims + grime carry the close read.
 - Carried: Kenney wheel flat black disc; ambulance Quaternius retry when
   the Drive quota resets; real-device GPU profiling.
+
+## Session 65c — wheel-nit probe attempts (deferred again, with reasons)
+- Tried twice to frame a parked car's outer wheel face at ~2m (the
+  "(close-ups only) flat black disc" carried item); both camera rigs
+  (bbox-centre flank + nearest-vehicle flank) missed the wheel — parked
+  vehicles spawn at the world origin under the plaza and fleet placement
+  makes fixed coords unreliable. An 8m crop of the street battery shows
+  wheels already read correctly (silver rim + dark tire); the defect is a
+  sub-2m kerbside inspection read only. A blind hubcap-disc patch could
+  not be visually verified this session — NOT applied (never mark done
+  just because code exists). Deferred: needs one reliable vehicle-isolate
+  rig first (the scooter isolate tool s65_scootiso.mjs spawned at origin
+  and also failed to frame — fixing that rig is the prerequisite).
+- Carried after this session: Kenney wheel outer face (needs isolate rig
+  first); ambulance Quaternius Public Transport retry (Drive quota);
+  real-device GPU profiling (needs hardware).
