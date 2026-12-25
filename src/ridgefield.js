@@ -228,6 +228,11 @@ for (const p of PEAKS) {
 // (the cones' intersection line), which is what real side-by-side peaks do.
 function peakField(t, r) {
   let mx = 0;
+  // s64b: max cone-centre proximity (c^8) across the footprint — a tight
+  // halo around every summit, read by heightAt to calm the surface grain.
+  // The s64 height-keyed calm never fired on mid-envelope giants (their
+  // apexes sit under 150 m pre-envelope), so the needle comb survived.
+  let apex = 0;
   const rMin = Math.min(r, 1050);
   const list = BUCKETS[Math.floor((((t % 1) + 1) % 1) * AZ_CELLS)];
   for (let i = 0; i < list.length; i++) {
@@ -243,6 +248,8 @@ function peakField(t, r) {
     const dv = (r - p.r) * p.sq;
     const c = 1 - Math.sqrt(da * da + dv * dv) / p.base;
     if (c <= 0) continue;
+    const c8 = c * c * c * c * c * c * c * c;
+    if (c8 > apex) apex = c8;
     // s46 ANGULAR RELIEF: the old carve SUBTRACTED a cubed sine from the
     // cone, leaving every flank a smooth concave drape (the s46 closeup
     // read as folded silk; the s44 "wrinkled bedsheet" never died, it just
@@ -262,7 +269,12 @@ function peakField(t, r) {
     // (the s47b carried-forward east verdict). Real gullies run STRAIGHT
     // courses: meander cut to 0.3 and stretched to 520 m.
     const mw = (vnL(t, r / 520, 41, 2, p.fs + 31) - 0.5) * 0.3;
-    const x = th * p.nS + p.ph + mw * p.nS;
+    // s64b IRREGULAR SPACING: uniform flute rhythm = pleated drapery, the
+    // exact fabric read that keeps coming back on the snow faces. A slow
+    // spacing warp slides the gully lines apart and together so the rhythm
+    // is irregular the way real spurs are.
+    const sw = (vnL(t * 2.3, r / 260, 19, 2, p.fs + 71) - 0.5) * 1.6;
+    const x = th * p.nS + p.ph + mw * p.nS + sw;
     const tri = Math.abs(((x / Math.PI) % 2 + 2) % 2 - 1); // 0 gully .. 1 spur crest
     const sel = vnL(th / 4.0 + p.ph, r / 320, 5, 2, p.fs + 47);
     // Medium facet grain: LINEAR lattice noise inside each cone breaks the
@@ -280,7 +292,11 @@ function peakField(t, r) {
     const fade = lerp(
       // s46 v3: toe floor 0.18 -> 0.45 — corrugation dying at the foot left
       // every giant lobe a smooth sagging apron (the v2 north/west drape).
-      smooth(0.06, 0.16, c) * (0.45 + 0.55 * smooth(1.0, 0.5, c)),
+      // s64: apex floor 0.45 -> 0.26 — converging spur crests at 45% strength
+      // stacked on the fine det grain and combed every summit into a crown of
+      // needle spikes (the s64 street-gap crop: paper crown of teeth). A real
+      // summit is ONE clean point: flutes die almost fully at the apex.
+      smooth(0.06, 0.16, c) * (0.26 + 0.55 * smooth(1.0, 0.5, c)),
       smooth(0.04, 0.12, c),
       small);
     // s48 IRON-SHEET FIX: amp now swings 0.28..1.0 — weak spurs carve as
@@ -295,8 +311,11 @@ function peakField(t, r) {
     const h = p.H * c * fl;
     if (h > mx) mx = h;
   }
+  _apexK = apex;
   return mx;
 }
+// s64b: apex halo written by the last peakField call (single-threaded bake).
+let _apexK = 0;
 
 // The heightfield. az in radians (period TAU), r in metres. Returns metres.
 export function heightAt(az, r) {
@@ -319,10 +338,19 @@ export function heightAt(az, r) {
   const v = r / 240.0;
   // s46 v2: amps up again (20/8/10/3.5 -> 28/12/14/5) — the v1 midband
   // still read as one poured sheet between the carved cones.
-  const det = (vnL(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 28.0
-            + (vnL(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 12.0
-            + (vnL(t, v * 1.05, 92, 2, SEED + 33) - 0.5) * 14.0
-            + (vnL(t, v * 6.2, 320, 3, SEED + 45) - 0.5) * 5.0;
+  // s64b APEX-HALO CALM: the fine octaves kept carving right up to the
+  // summits and the silhouette came out as a comb of needle spikes (s64
+  // street-gap crops — twice). Calm keys on cone-centre proximity (_apexK,
+  // written by the peakField call above); the height-keyed first attempt
+  // never fired on mid-envelope giants whose apexes sit under 150 m of
+  // pre-envelope height. The c^8 halo hugs the summit; flanks keep grain.
+  const calm = 1.0 - _apexK * 0.92;
+  // The broad 92-lattice octave keeps a floor at the crest (a perfectly
+  // clean edge = extruded plastic); fine octaves die into the halo.
+  const det = (vnL(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 28.0 * calm
+            + (vnL(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 12.0 * calm
+            + (vnL(t, v * 1.05, 92, 2, SEED + 33) - 0.5) * 14.0 * (0.30 + 0.70 * calm)
+            + (vnL(t, v * 6.2, 320, 3, SEED + 45) - 0.5) * 5.0 * calm;
   h += det * inBand;
 
   // s48b APRON DRAINAGE: the 380-600 m apron (between the city edge and the
@@ -598,22 +626,55 @@ void main() {
   float dn = vnRing(t2, y2 / 45.0, 110.0, 1.0, 47.9) * 0.6
            + vnRing(t2, y2 / 95.0, 230.0, 1.0, 83.3) * 0.4;
   float line = 172.0 + (dn - 0.5) * 24.0 * (1.0 - far);
-  float snowK = smoothstep(line, line + 22.0, y) * smoothstep(0.62, 0.40, steep);
-  // Rock ribs + couloirs stripe the snowfields (kept from the analytic pass;
-  // s22: 2.9 m vertical cells -> 70-130 m, az 30-59 m). s46: linear lattice.
-  float rib = vnRingL(t2, y2 / 70.0, 178.0, 1.0, 5.3) * vnRingL(t2 + 0.13, y2 / 130.0, 90.0, 1.0, 1.7);
-  // s46: couloirs STEEP-GATED. The old version striped every snowfield —
-  // on gentle slopes the ribs resolved as thin vertical dark "drips" over
-  // smooth white (the mtn_north_eye verdict). Real couloirs live on steep
-  // faces only; gentle snowfields go clean white.
-  float couloir = smoothstep(0.35, 0.6, rib) * (1.0 - far * 0.5) * smoothstep(0.45, 0.65, steep);
+  // s64c SUMMIT TEETH FIX (root cause found by zooming 5x + term bisection):
+  // the steep-shed gate aliased on distant narrow summits — the baked
+  // per-vertex steepness flickers above/below the 0.62-0.40 threshold at
+  // ~1px scale on a cone tip, spraying white/rock teeth over every peak
+  // (three geometry-side "fixes" — apex calm, det calm, apex-halo calm —
+  // never touched it because the TEETH WERE NOT GEOMETRY). The shed melts
+  // with distance like every other fine gate; real distant horns carry
+  // their snow to the tip anyway.
+  float shed = smoothstep(0.62, 0.40, steep);
+  shed = mix(shed, 1.0, far * 0.85);
+  float snowK = smoothstep(line, line + 22.0, y) * shed;
+  // Rock ribs + couloirs stripe the snowfields. s64 REBUILD — the s46
+  // version is what kept every giant cap a satin sheet from the street:
+  // (a) the rib product field ran on ~18 m az cells then thresholded —
+  // 700 m out those stripes subside under a few pixels and the (1-far*0.5)
+  // fade killed what was left; (b) the steep gate 0.45-0.65 excluded the
+  // giants' broad flutes. New field: WIDE cells (~27 m az x 110-170 m vert,
+  // so a couloir stays >10 px at street-to-giant distance), thresholded
+  // HARD (0.42-0.52 — crisp carved edges, not airbrush), barely distance-
+  // faded, and gated on much gentler slopes. Deep couloirs read as cold
+  // blue shadow bands sweeping down the white face — the single strongest
+  // "real mountain" cue at distance.
+  float rib = vnRingL(t2 * 2.6, y2 / 110.0, 160.0, 1.0, 5.3)
+            * vnRingL(t2 * 2.6 + 0.17, y2 / 170.0, 160.0, 1.0, 1.7);
+  // s64c: the steep gates under the rib fields melt with distance too —
+  // sub-pixel steep flicker turned them into radiating white spikes with
+  // dotted dark rows on the summits (5x zoom evidence).
+  float couloir = smoothstep(0.40, 0.52, rib) * (1.0 - far * 0.18)
+                * mix(smoothstep(0.28, 0.50, steep), 0.5, far * 0.6);
+  // s64 WIND-SCOUR: irregular patches where the cap thins to bare rock
+  // (steep-biased, hard thresholded). Without any rock through the snow the
+  // cap is one continuous white blanket — the "pasted cardboard" read.
+  // s64b: wider coverage (the first pass showed almost none — the gates
+  // stacked to near zero on the giants' broad flanks).
+  float scour = vnRingL(t2 * 3.1 + y2 * 0.0011, y2 / 80.0, 190.0, 1.0, 271.3);
+  float scourK = smoothstep(0.55, 0.70, scour)
+               * mix(smoothstep(0.16, 0.40, steep), 0.55, far * 0.6)
+               * smoothstep(0.30, 0.70, snowK);
 
   // s46 ROCK RELIEF: per-pixel normal perturbation from detH. The lighting
   // that separated lit/shade faces ran on the BAKED normal, which is smooth
   // above 10 m — the relief carried no per-facet sun. Gate: steep faces
   // only, faded with distance (haze-melted giants must stay smooth), calmed
   // on snowfields (snow is smooth; ribs there read as drips).
-  float detGate = steep * (1.0 - far2 * 0.85) * (1.0 - snowK * 0.85);
+  // s64c: the residual 0.15 detGate on far snow is exactly the dotted dark
+  // rows in the 5x summit zoom — detH's 13/6 m cells are 2-4 px at giant
+  // distance and the bilinear lattice aliases into dot trails. The 13/6 m
+  // band must be FULLY dead on distant/snow surfaces (near rock keeps it).
+  float detGate = steep * (1.0 - far2 * 0.93) * (1.0 - snowK * 0.96);
   // s47: gentle ground gets relief too — the valley floor and toe aprons
   // were mathematically flat sheets (detGate was steep-only; the s46
   // carried "smooth apron" verdict). Field terraces catch the sun.
@@ -662,9 +723,22 @@ void main() {
   vec3 cap = vec3(0.957, 0.965, 0.973);
   // Snow shade is NOT white: sky-fill term drops with the normal so shaded
   // snowfields read pale blue-grey against lit caps (A/B: uniform snow shade
-  // read as one flat white bank).
-  vec3 snowCol = cap * (uAmbCol * (0.52 + 0.38 * n.y) + uSunCol * (0.22 + 1.10 * wrap));
-  snowCol = mix(snowCol, snowCol * (alb * 2.2 + 0.35), snowK * couloir * 0.60);
+  // read as one flat white bank). s64: snow keeps nearly the FULL wrap —
+  // snow albedo is so extreme that real distant peaks hold crisp lit/shade
+  // structure through haze; the rock-side compression (far2) was melting the
+  // caps into satin. Sun weight up 1.10 -> 1.30 to pay for it.
+  float wrapS = wrap + (wrap - 0.52) * (far2 * 0.42) * 0.65; // undo ~65% of the compression
+  vec3 snowCol = cap * (uAmbCol * (0.52 + 0.38 * n.y) + uSunCol * (0.22 + 1.30 * wrapS));
+  // s64 couloir shadow: not a tint of the lit colour — a separate ambient-
+  // only cold-blue shade so the bands read as DEEP shadow, which is what
+  // makes the stripe system carve instead of stain.
+  vec3 snowShadow = cap * uAmbCol * (0.40 + 0.28 * n.y) * vec3(0.42, 0.50, 0.70);
+  snowCol = mix(snowCol, snowShadow, snowK * couloir * 0.95);
+  // Bare rock in the deepest cuts and the scoured patches: snow must BREAK
+  // somewhere, or the whole cap reads as one continuous white sheet.
+  vec3 snowRock = alb * (uAmbCol * (0.60 + 0.30 * n.y) + uSunCol * (0.08 + 1.20 * wrapS));
+  float rockThrough = max(smoothstep(0.46, 0.58, rib) * smoothstep(0.42, 0.62, steep) * 0.75, scourK * 0.85);
+  snowCol = mix(snowCol, snowRock, snowK * rockThrough);
   col = mix(col, snowCol, snowK);
   // s21 edge view: lit faces saturated to pure white (lit rock > 1.5 raw)
   // and the whole giant band read as one cream sheet. Soft highlight knee

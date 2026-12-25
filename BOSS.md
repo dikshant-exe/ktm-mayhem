@@ -3112,3 +3112,58 @@ ambulance bodies are slab toys. Phase rule says finish 1 first.
   repeats over a big empty foreground; twin dominant peaks still silhouette
   as near-identical triangles at noon plaza angles (s62b masks their crest
   zones — revisit only if a dedicated pass lands).
+
+## Session 64 — the noon snowcap stops being satin (and the summit stops
+## being a paper crown)
+- Fresh-eyes battery (tools/s63_fresheyes.mjs) over every core scene: the
+  carried-forward road/stall/night reads all hold, and the weakest thing in
+  ALL the noon frames is the snow giant in the street gap — a white satin
+  sheet with soft drapery folds, a comb of needle spikes for a summit crown,
+  and a dot-trail texture. This was s62b's "satin swirls, leave unless a
+  photo mode lands" item, except it fails at plain street distance — reopened.
+- THREE BLIND ATTEMPTS ON THE WRONG SYSTEM (lesson recorded below): s64
+  reworked the snow-zone shading (hard-edged wide couloirs, deep cold-blue
+  shadow, wind-scour rock patches, less wrap compression on snow) — the face
+  got real structure, but the summit comb survived UNCHANGED through:
+  (1) an apex flute floor cut 0.45->0.26, (2) a height-keyed det calm
+  (never fired — mid-envelope giants' apexes sit under 150 m pre-envelope),
+  (3) an apex-halo calm keyed on cone-centre proximity (c^8, _apexK) plus
+  irregular flute spacing. The height-probe (tools/s64_probe.mjs) then showed
+  the BAKED SILHOUETTE IS SMOOTH at every radius — the teeth were never
+  geometry.
+- ROOT CAUSE (5x summit zoom, tools/s64_crop.mjs): the teeth are SHADING
+  ALIASING. snowK's steep-shed gate (smoothstep 0.62-0.40 on the baked
+  per-vertex steepness) flickers above/below threshold at ~1px scale on a
+  narrow distant cone tip — white/rock teeth, and the same flicker feeds the
+  couloir/scour steep gates (radiating spikes + dotted dark rows; detH's
+  13/6 m cells at 2-4px alias into dot trails wherever snow is partial).
+  Every other fine gate in this shader already melts with distance — this
+  one never did. Fix: shed/couloir/scour steep gates melt with `far`
+  (shed ->1 by far 0.85, couloir/scour gates -> flat 0.5/0.55 by far 0.6);
+  detGate now dies fully on far/snow surfaces (0.85->0.93 far2, 0.85->0.96
+  snowK). Geometry-side calm and spacing changes KEPT — real summits read
+  better with them.
+- Snow-zone rework that did land: couloir rib field widened to ~27 m az x
+  110-170 m vert cells with a HARD threshold (0.40-0.52) and barely
+  distance-faded (was 18 m cells, half-erased by (1-far*0.5) — exactly the
+  satin mechanism); couloir shadow is now a separate ambient-only cold-blue
+  shade (0.42,0.50,0.70), not a tint of the lit colour; wind-scour patches
+  expose rock through the cap; snow keeps ~65% of its wrap contrast at
+  distance (the rock-side far2 compression was melting the caps; snow
+  albedo carries crisp shadow structure through real haze) at sun 1.30.
+- PASS: street gap reads as a carved snow massif with a single dominant
+  horn and meandering blue-shadow couloirs (5x zoom clean, dot trails gone);
+  plaza/drive two-peak view reads as real Himalayan giants; dusk, aerial,
+  intersection unaffected. Carried from the fresh-eyes sweep: market stall
+  backs still flat tarp slabs; rain_street frame showed NO rain visual
+  (harness pin sets monsoon.rain — needs its own probe before calling it a
+  bug); player scooter close read is still blobby at kerbside distance.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 127 vehicles,
+  finite); story 7/7, Rs 3350, posOk; perf2 phone 2605 calls / 3.82M tris,
+  desktop 8931 / 9.15M — in band (shader-only change, bake size unchanged;
+  perf2 context-dispose flake hit once, passed alone on rerun).
+- LESSON (the session's takeaway): when a silhouette defect survives a fix
+  aimed at the geometry that should produce it, PROBE THE BAKE DATA before
+  attempting fix #3 — one heightAt profile print would have shown a smooth
+  crest and pointed straight at the fragment shader. Zoom 5x BEFORE the
+  first attempt, not after the third.
