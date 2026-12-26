@@ -167,6 +167,11 @@ if (amb) {
 } else console.log('no ambulance in fleet (rolls randomly)');
 
 // ---- live battery: HUD, dusk drive, night drive ----
+// s68 TRAP NOTE: the dayNight.time writes below are effectively no-ops in
+// headless (rAF fires ~1 frame/2s here, so the night lerp never converges
+// within the 4s "drives" — both shots came out noon). Time-phased evidence
+// must either navigate with ?time=0.94 (see s68nightlamps.mjs) or pump the
+// loop deterministically (see s68huskprobe.mjs __pump pattern).
 await page.evaluate(() => {
   window.requestAnimationFrame = window.__raf;
   window.__setPaused(false);

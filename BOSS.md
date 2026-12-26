@@ -3377,3 +3377,28 @@ Three real defects found and fixed, each verified in Playwright shots:
   amb_fleet — FBX remap artifact, needs close repro before touching); jackable
   parked police cruisers (nearest() skips mode 'police' — a feature question,
   not a defect: no parked cruisers spawn); real-device GPU profiling.
+
+## Session 68 addendum — husk-pool closed, ambulance squares triaged, pump harness
+- [x] "Explosion husk amber pool at noon" (carried from the batch): CLOSED, not a
+      defect. Deterministic time-sampling (tools/s68huskprobe.mjs __pump pattern)
+      shows the pool is the 0.45s flash PointLight caught mid-burn — by game-t
+      ~1.0s the road is clean and debris settles as grounded chunks (s68_fire_*).
+      The s67_husk "lava pool" was the headless slow-mo freeze at game-t < 0.45.
+- MEASUREMENT that explains years of harness pain: headless rAF fires ~1 frame
+  per 2 SECONDS in every viewport config (__frameN census). Every "40s live
+  drive" in old tools advanced ~1 game-second. bughunt's 40s is really ~1s of
+  sim — its value is error/NaN catching, not gameplay time. Deterministic
+  alternative: addInitScript stubs performance.now (16.7ms steps) +
+  requestAnimationFrame (queued); window.__pump(n) runs n ticks, each clamped
+  to dt 0.05 — pump(n) ~= n*0.05 game-seconds. Verify with an AI-vehicle
+  position delta (cows graze statically — they are NOT a pump sanity metric).
+- [x] s67evidence drive segment marked with the trap note (its dusk/night
+      writes are no-ops headless; use ?time=0.94 or __pump).
+- Amulance windshield cream squares (carried): triaged, deferred. At 3m 3/4 the
+  giant black windshield carries two small cream boxes poking through the glass.
+  Analysis: everything merges into one amb-paint bucket (raycast can't isolate);
+  the FBX White prim is 220 tiny disconnected fragments (wiper/mirror-arm scale);
+  the ambulance passes at gameplay distance (s66 verdict re-confirmed at 4m).
+  Surgical triangle deletion on the shared template = s19-class risk for a
+  close-up-only nit. Re-judge only if a close-up pass targets it specifically.
+- Gates after the plate-text fix: build passes; bughunt re-run clean.
