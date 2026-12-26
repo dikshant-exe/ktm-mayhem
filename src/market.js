@@ -111,7 +111,9 @@ function makeSackTexture() {
 // collage of offcut tarps, not paint patches), soft gradient fold bands
 // (cloth folds, not crisp lines), short diagonal bleach swaths (never
 // full-height verticals), hem band + rope line at the top.
-const PATCH_TONES = ['#95573e', '#4d5c6e', '#6e7349', '#a3803c', '#7c5a68', '#5e6a5e'];
+// s72: the mauve + saturated olive panels read as camouflage quilt blocks at
+// noon (s72_market_row) — pulled to dusty clay/khaki, collage read intact.
+const PATCH_TONES = ['#95573e', '#4d5c6e', '#6d6e52', '#a3803c', '#6f5f5a', '#5e6a5e'];
 function makeTarpTexture(base) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 256;

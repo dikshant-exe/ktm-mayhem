@@ -192,14 +192,20 @@ export class ChaiStop {
       add(glassMat, new THREE.CylinderGeometry(0.055, 0.045, 0.16, 8), -1.2 + i * 0.6, 2.06, -D / 2 + 0.3);
       add(glassMat, new THREE.CylinderGeometry(0.07, 0.06, 0.2, 8), -1.0 + i * 0.5, 1.6, -D / 2 + 0.3);
     }
-    // Glass pastry case on the counter (biscuits + raski inside)
-    add(steelMat, new THREE.BoxGeometry(1.1, 0.55, 0.5), 1.0, 1.28, D / 2 - 0.35);
-    add(glassMat, new THREE.BoxGeometry(1.0, 0.42, 0.42), 1.0, 1.3, D / 2 - 0.35);
+    // Glass pastry case on the counter (biscuits + raski inside).
+    // s72: the old one-box build had the glass AND the biscuits fully
+    // embedded inside the solid steel box (same centre) — head-on it read
+    // as a blank grey slab (s72_case_close). Now: steel tray + back + lid
+    // around a glass display volume the biscuits actually sit inside.
+    add(steelMat, new THREE.BoxGeometry(1.14, 0.08, 0.54), 1.0, 1.04, D / 2 - 0.35);
+    add(steelMat, new THREE.BoxGeometry(1.14, 0.44, 0.05), 1.0, 1.30, D / 2 - 0.57);
+    add(steelMat, new THREE.BoxGeometry(1.14, 0.06, 0.54), 1.0, 1.55, D / 2 - 0.35);
+    add(glassMat, new THREE.BoxGeometry(1.06, 0.42, 0.44), 1.0, 1.31, D / 2 - 0.35);
     for (let i = 0; i < 4; i++) {
       add(new THREE.MeshStandardMaterial({ color: 0xd9a05b, roughness: 0.8 }),
-        new THREE.BoxGeometry(0.16, 0.1, 0.16), 0.65 + i * 0.22, 1.16, D / 2 - 0.35);
+        new THREE.BoxGeometry(0.16, 0.1, 0.16), 0.6 + i * 0.22, 1.13, D / 2 - 0.29);
       add(new THREE.MeshStandardMaterial({ color: 0x8c5a33, roughness: 0.85 }),
-        new THREE.BoxGeometry(0.16, 0.1, 0.16), 0.75 + i * 0.22, 1.16 + 0.12, D / 2 - 0.33);
+        new THREE.BoxGeometry(0.16, 0.1, 0.16), 0.7 + i * 0.22, 1.24, D / 2 - 0.39);
     }
     // Gas stove box + kettle + handle + big spoons
     add(darkMat, new THREE.BoxGeometry(0.7, 0.18, 0.5), -0.9, 1.09, D / 2 - 0.35);

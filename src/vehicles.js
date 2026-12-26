@@ -1134,6 +1134,14 @@ export function buildTempoModel() {
 
   // --- cabin (z -0.85..0.78): paint sides, canvas lower doors, glass band ---
   add(new THREE.BoxGeometry(1.24, 0.62, 1.66), paint, 0, 0.72, -0.03);   // tub/seat box
+  // s72: side view read as slabs with a floating cowl — the 14cm gap between
+  // bumper and cowl bottom had only two fork struts, and the under-floor was
+  // open daylight (s72b_tempo_side). Real rickshaws: footboards from cowl to
+  // cabin, a skirted floor, and a pinstripe tying the side to the white crown.
+  for (const sx of [-0.34, 0.34]) add(new THREE.BoxGeometry(0.2, 0.05, 0.78), dark, sx, 0.36, 1.0);
+  add(new THREE.BoxGeometry(0.84, 0.16, 1.5), dark, 0, 0.38, 0.15);
+  for (const sx of [-0.55, 0.55]) add(new THREE.BoxGeometry(0.16, 0.04, 1.26), dark, sx, 0.33, 0.02);
+  for (const sx of [-0.645, 0.645]) add(new THREE.BoxGeometry(0.02, 0.055, 1.58), roofMat, sx, 1.13, -0.04);
   for (const sx of [-0.635, 0.635]) {
     add(new THREE.BoxGeometry(0.045, 0.34, 1.5), canvasMat, sx, 0.68, -0.05); // canvas doors
     add(new THREE.BoxGeometry(0.04, 0.3, 1.05), winMat, sx, 1.0, 0.02);       // window band
@@ -1141,7 +1149,16 @@ export function buildTempoModel() {
   add(new THREE.BoxGeometry(1.28, 0.34, 1.62), paint, 0, 1.26, -0.04);   // shoulder band
   // roof: white, overhangs all round, front lip drops over the windshield top
   add(new THREE.BoxGeometry(1.36, 0.1, 1.78), roofMat, 0, 1.47, -0.06);
-  add(new THREE.BoxGeometry(1.3, 0.12, 0.3), roofMat, 0, 1.42, 0.72, -0.5); // front lip
+  // s72: the old lip (rx -0.5, z 0.72) poked past the windshield frame and
+  // notched the silhouette like a broken plank (s72_crop_side)
+  add(new THREE.BoxGeometry(1.3, 0.12, 0.3), roofMat, 0, 1.43, 0.58, -0.35); // front lip
+  // pane pillars over the window band: without them the band + canvas doors
+  // below read as one unbroken dark slab from the side (s72_crop_side)
+  for (const sx of [-0.655, 0.655]) {
+    for (const pz of [0.38, -0.12, -0.55]) {
+      add(new THREE.BoxGeometry(0.03, 0.56, 0.07), paint, sx, 0.9, pz);
+    }
+  }
 
   // --- windshield: proud of the cabin front, in a dark frame ---
   add(new THREE.BoxGeometry(1.14, 0.46, 0.05), dark, 0, 1.1, 0.88, -0.35);
@@ -1164,7 +1181,9 @@ export function buildTempoModel() {
   // --- bumpers, lamps ---
   add(new THREE.BoxGeometry(0.95, 0.09, 0.2), dark, 0, 0.24, 1.58);
   add(new THREE.BoxGeometry(1.02, 0.09, 0.2), dark, 0, 0.24, -0.98);
-  const headMat = mat(0x2e3236, 0xffc94d, 0.2);
+  // s72: lamp base was near-black — day light read as two holes punched in
+  // the nose (s72f_tempo_34front). Dull silver glass; emissive unchanged.
+  const headMat = mat(0x9aa1a8, 0xffc94d, 0.2);
   for (const sx of [-0.24, 0.24]) {
     // flush discs on the nose front face (the cowl-top mount read as pipes)
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.025, 14), headMat);
