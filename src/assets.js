@@ -772,7 +772,15 @@ export const Assets = {
           if (e && e.w > 0 && e.y / e.w < ymin + span * 0.3) trim.push(k);
         }
       }
-      this.carSkins[name] = { paint, glass, trim };
+      // s67: lamp faces are found FACE-level, not cell-level — every
+      // Kenney face carries ZERO UV area (maxArea is 0 for every car, so
+      // any cell-area size gate is a no-op). A lamp is a face with a tiny
+      // UV span, a small WORLD footprint, and an amber pinned texel; see
+      // _lampCellsFor. The remap gives the face its cell square so the
+      // lens art painted into the skin (_paintedCarTex) shows.
+      const lampCells = this._lampCellsFor(t);
+      this.carSkins[name] = { paint, glass, trim, lamps: lampCells };
+      if (lampCells.length) this._remapLampUVs(t, lampCells);
 
       // s34 GLASS TAGGING — must run BEFORE the sanitizer pins everything.
       // Kenney's glass panes are degenerate UV LINES (du ~ 0). Geometry alone
@@ -1061,6 +1069,45 @@ export const Assets = {
       }
     }
     octx.putImageData(data, 0, 0);
+
+    // s67: real lens faces in the lamp cells (the UV remap in _classifyCars
+    // spreads each lamp face across its cell, so this art is what street-
+    // level kerbside shots actually see — was one flat mustard texel).
+    const lampCells = (paintCells ? skin.lamps : null) || [];
+    for (const k of lampCells) {
+      const [cx, cy] = k.split(',').map(Number);
+      const x0 = cx * cs, y0 = cy * cs;
+      // dark bezel margin around the lens (housing)
+      octx.fillStyle = '#4a4238';
+      octx.fillRect(x0, y0, cs, cs);
+      const in0 = cs * 0.14;
+      const lx = x0 + in0, ly = y0 + in0, lw = cs - in0 * 2;
+      const r = lw * 0.28;
+      // amber lens with a lit centre — roundRect + radial gradient
+      octx.beginPath();
+      if (octx.roundRect) octx.roundRect(lx, ly, lw, lw, r);
+      else octx.rect(lx, ly, lw, lw);
+      const grad = octx.createRadialGradient(lx + lw * 0.42, ly + lw * 0.38, lw * 0.08, lx + lw / 2, ly + lw / 2, lw * 0.75);
+      grad.addColorStop(0, '#ffd98a');
+      grad.addColorStop(0.45, '#f4b04a');
+      grad.addColorStop(1, '#9a5c1c');
+      octx.fillStyle = grad;
+      octx.fill();
+      // specular dab (glass reflection, upper-left)
+      octx.beginPath();
+      octx.ellipse(lx + lw * 0.32, ly + lw * 0.28, lw * 0.14, lw * 0.08, -0.5, 0, Math.PI * 2);
+      octx.fillStyle = 'rgba(255,255,255,0.55)';
+      octx.fill();
+      // lower inner shadow (lens sits in the housing)
+      octx.beginPath();
+      if (octx.roundRect) octx.roundRect(lx, ly, lw, lw, r);
+      else octx.rect(lx, ly, lw, lw);
+      const sh = octx.createLinearGradient(0, ly + lw * 0.55, 0, ly + lw);
+      sh.addColorStop(0, 'rgba(0,0,0,0)');
+      sh.addColorStop(1, 'rgba(0,0,0,0.32)');
+      octx.fillStyle = sh;
+      octx.fill();
+    }
     const small = document.createElement('canvas');
     small.width = 256; small.height = 256;
     const sctx = small.getContext('2d');
@@ -1133,6 +1180,109 @@ export const Assets = {
   // parametrisation on the far face is invisible). Vertex sets of the
   // flat/bevel/tread groups are disjoint in the Kenney GLB (verified), but
   // the remap still skips any vertex that also belongs to a non-flat tri.
+  // s67: lamp cells = the cells that small amber WORLD faces pin into.
+  // A lamp face: UV span < 0.02 (Kenney pins it to a point), world area
+  // < 0.06 m2 (keeps taxi/van gold BODY quads out — they pin the same
+  // amber-family texels but cover decimetres), pinned texel amber-family
+  // (same hue window as the old paint-exclusion gate).
+  _lampCellsFor(root) {
+    if (!this._carMap) return [];
+    const px = this._carMap.px.data, W = this._carMap.canvas.width;
+    root.updateMatrixWorld(true);
+    const cells = new Set();
+    const pv = new THREE.Vector3();
+    root.traverse((o) => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.uv ||
+          !o.geometry.attributes.position) return;
+      if (o.name && o.name.startsWith('wheel-')) return;
+      const g = o.geometry;
+      const pos = g.attributes.position, uv = g.attributes.uv, idx = g.index;
+      const tris = idx ? idx.count / 3 : pos.count / 3;
+      for (let f = 0; f < tris; f++) {
+        const vi = [0, 1, 2].map((c) => (idx ? idx.getX(f * 3 + c) : f * 3 + c));
+        const us = vi.map((i) => uv.getX(i)), vs = vi.map((i) => uv.getY(i));
+        const du = Math.max(...us) - Math.min(...us);
+        const dv = Math.max(...vs) - Math.min(...vs);
+        if (du + dv > 0.02) continue;
+        const P = vi.map((i) => pv.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).clone());
+        const e1 = new THREE.Vector3().subVectors(P[1], P[0]);
+        const e2 = new THREE.Vector3().subVectors(P[2], P[0]);
+        const area = e1.cross(e2).length() * 0.5;
+        if (area > 0.06 || area < 1e-6) continue;
+        const cu = (us[0] + us[1] + us[2]) / 3, vv = (vs[0] + vs[1] + vs[2]) / 3;
+        const x = Math.min(W - 1, Math.max(0, Math.floor(cu * W)));
+        const y = Math.min(W - 1, Math.max(0, Math.floor(vv * W)));
+        const i = (y * W + x) * 4;
+        const r = px[i], gg = px[i + 1], b = px[i + 2];
+        const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), d = mx - mn;
+        const lum = (0.299 * r + 0.587 * gg + 0.114 * b) / 255;
+        const sat = mx === 0 ? 0 : d / mx;
+        let h; if (d === 0) h = -1; else if (mx === r) h = ((gg - b) / d) % 6; else if (mx === gg) h = (b - r) / d + 2; else h = (r - gg) / d + 4;
+        const hue = ((h * 60) + 360) % 360;
+        if (sat > 0.45 && lum > 0.5 && hue > 30 && hue < 75) {
+          cells.add(Math.min(15, Math.max(0, Math.floor(cu * 16))) + ',' + Math.min(15, Math.max(0, Math.floor(vv * 16))));
+        }
+      }
+    });
+    return [...cells];
+  },
+
+  // s67: planar-map the lamp cube faces pinned inside `lampCells` across
+  // their own cell square (same degeneracy class as the wheel sidewalls:
+  // every lamp face samples one texel). Each FACE maps by its own plane —
+  // wide lamp -> wide lens, because the art is drawn to fill the cell and
+  // the mapping is per-axis normalised.
+  _remapLampUVs(root, lampCells) {
+    root.updateMatrixWorld(true);
+    const cells = new Set(lampCells);
+    root.traverse((o) => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.uv ||
+          !o.geometry.attributes.position) return;
+      if (o.name && o.name.startsWith('wheel-')) return;
+      const g = o.geometry;
+      const pos = g.attributes.position, uv = g.attributes.uv, idx = g.index;
+      const tris = idx ? idx.count / 3 : pos.count / 3;
+      const pv = new THREE.Vector3();
+      const wp = new THREE.Vector3();
+      let changed = 0;
+      for (let f = 0; f < tris; f++) {
+        const vi = [0, 1, 2].map((c) => (idx ? idx.getX(f * 3 + c) : f * 3 + c));
+        const us = vi.map((i) => uv.getX(i)), vs = vi.map((i) => uv.getY(i));
+        const cu = (us[0] + us[1] + us[2]) / 3, cvv = (vs[0] + vs[1] + vs[2]) / 3;
+        const key = Math.min(15, Math.max(0, Math.floor(cu * 16))) + ',' +
+                    Math.min(15, Math.max(0, Math.floor(cvv * 16)));
+        if (!cells.has(key)) continue;
+        // only the pinned sticker faces (a real lens-mapped tri doesn't exist
+        // in the raw GLB — spans here are 0..0.03)
+        const du = Math.max(...us) - Math.min(...us);
+        const dv = Math.max(...vs) - Math.min(...vs);
+        if (du + dv > 0.08) continue;
+        // face plane: dominant normal axis from world positions
+        const P = vi.map((i) => wp.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).clone());
+        const e1 = new THREE.Vector3().subVectors(P[1], P[0]);
+        const e2 = new THREE.Vector3().subVectors(P[2], P[0]);
+        const n = e1.clone().cross(e2);
+        const axes = [0, 1, 2].sort((a, b) => Math.abs(n.getComponent(b)) - Math.abs(n.getComponent(a)));
+        const [a1, a2] = axes.slice(1); // the two in-plane axes
+        const c1 = P.map((p) => p.getComponent(a1));
+        const c2 = P.map((p) => p.getComponent(a2));
+        const m1 = (Math.min(...c1) + Math.max(...c1)) / 2;
+        const m2 = (Math.min(...c2) + Math.max(...c2)) / 2;
+        const r1 = Math.max(...c1.map((x) => Math.abs(x - m1))) || 1e-6;
+        const r2 = Math.max(...c2.map((x) => Math.abs(x - m2))) || 1e-6;
+        const cx = Math.floor(cu * 16) + 0.5, cy = Math.floor(cvv * 16) + 0.5;
+        for (let k = 0; k < 3; k++) {
+          const f1 = (P[k].getComponent(a1) - m1) / r1;
+          const f2 = (P[k].getComponent(a2) - m2) / r2;
+          // 0.42 margin keeps the mapping off the cell boundaries
+          uv.setXY(vi[k], (cx + f1 * 0.42) / 16, (cy + f2 * 0.42) / 16);
+        }
+        changed++;
+      }
+      if (changed) uv.needsUpdate = true;
+    });
+  },
+
   _remapWheelDiscUV(root) {
     root.updateMatrixWorld(true);
     const box = this._wheelDiscBox;
