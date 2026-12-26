@@ -640,6 +640,14 @@ function enterVehicle(v) {
   state.vehicle = v;
   player.setVisible(false);
   story.notify('jack', v.kind);
+  // Stealing a patrol vehicle is its own crime (wrecking one is +2, s70):
+  // first jack of each cruiser raises 2 stars and the chase starts at once.
+  if (v.kind === 'police' && !v._jacked) {
+    v._jacked = true;
+    police.addCrime(2);
+    addScore(120);
+    toast('🚓 Grand theft: POLICE! +120');
+  }
   v.onDriftScore = (dt) => {
     const pts = 60 * dt * (1 + Math.min(driftChain, 5) * 0.25);
     driftPending += pts;
@@ -1366,6 +1374,20 @@ function step(dt) {
         // kept a black-slab topper at night — the sign box is a light box,
         // it keeps a faint glow while parked (near-zero in daylight).
         if (v.signMat) for (const sm of v.signMat) sm.emissiveIntensity = v.wrecked ? 0 : (parked ? 0.03 + night * 0.55 : 0.05 + night * 2.2);
+        // s70 lightbar dial (parked cruisers baked a constant 0.3 — the
+        // daylight-glow class again). Parked: dim, night-lifted. Player-
+        // driven: flash like a responding patrol (chase cruisers are
+        // flashed by police.js). Wrecked bars go dark.
+        if (v.lightbar && !v.wrecked) {
+          if (v.mode === 'player') {
+            const on = Math.floor(clock.elapsedTime * 5) % 2 === 0;
+            v.lightbar[0].material.emissiveIntensity = on ? 1.6 : 0.1;
+            v.lightbar[1].material.emissiveIntensity = on ? 0.1 : 1.6;
+          } else if (parked) {
+            v.lightbar[0].material.emissiveIntensity = 0.06 + night * 0.4;
+            v.lightbar[1].material.emissiveIntensity = 0.06 + night * 0.4;
+          }
+        }
       }
     }
     // Neon fades in at night; loadshedding browns it out. Past 1.0 the color

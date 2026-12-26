@@ -1922,8 +1922,8 @@ export class VehicleSystem {
     const span = roads[roads.length - 1] - roads[0];
     const kinds = ['scooter', 'car', 'tempo', 'micro', 'scooter', 'car', 'tempo'];
     let ki = 0;
-    const spawnOne = (vertical, line, along, side) => {
-      const v = new Vehicle(kinds[ki++ % kinds.length], 'parked');
+    const spawnOne = (vertical, line, along, side, kindOverride = null) => {
+      const v = new Vehicle(kindOverride || kinds[ki++ % kinds.length], 'parked');
       // Kerbside on the asphalt edge, Kathmandu-style: traffic squeezes past
       const off = line + side * (ROAD_HALF - 1.3);
       const px = vertical ? off : along;
@@ -1943,6 +1943,11 @@ export class VehicleSystem {
     };
     // Guaranteed kerbside rows on the two Thamel streets through the centre
     const centre = roads[Math.floor(roads.length / 2)];
+    // s70: two jackable patrol cruisers parked in the heart of Thamel (mode
+    // 'parked' passes nearest(), which skips only ACTIVE mode-'police'
+    // pursuers). First placed so the slot de-dup keeps normal rows clear.
+    spawnOne(true, centre, -20.5, -1, 'police');
+    spawnOne(false, centre, 20.5, -1, 'police');
     for (const [vertical, line] of [[true, centre], [false, centre]]) {
       for (const side of [-1, 1]) {
         for (let a = -34; a <= 34; a += 9.5) {
