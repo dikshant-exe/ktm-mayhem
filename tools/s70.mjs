@@ -65,11 +65,15 @@ await page.evaluate(() => {
   };
 });
 const shot = async (name) => {
-  await page.waitForTimeout(80);
-  await page.screenshot({ path: `shots/${name}.png`, timeout: 20000 });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `shots/${name}.png`, timeout: 120000 });
   console.log('shot', name, errors[0] || '');
 };
-const liveFrame = () => page.evaluate(() => { window.__unstub(); window.__pump(1); window.__stub(); });
+// s70 lesson: a liveFrame (pumped game tick) after __froze renders the GAME
+// camera over the frozen frame — the noon close-up came back black. The
+// frozen render must be the LAST presented frame (s70b pattern): present =
+// wait for the compositor, never pump.
+const presentFrozen = () => page.waitForTimeout(150);
 
 // ---------- A. census + noon parked close-up ----------
 const census = await page.evaluate(() => {
@@ -88,7 +92,7 @@ else {
     // front-3/4 from the road side
     window.__froze(v.pos.x + fwd.x * 5.2 + fwd.z * 2.6, 1.55, v.pos.z + fwd.z * 5.2 - fwd.x * 2.6, v.pos.x, 0.9, v.pos.z, 50);
   }, c0);
-  await liveFrame();
+  await presentFrozen();
   await shot('s70_cop_parked_noon');
   const barDay = await page.evaluate(() => {
     const v = window.__game.vehicles.vehicles.find(v => v.kind === 'police' && v.mode === 'parked');
@@ -136,7 +140,7 @@ await page.evaluate(() => {
   const fwd = { x: Math.sin(v.heading), z: Math.cos(v.heading) };
   window.__froze(v.pos.x + fwd.x * 5.2 + fwd.z * 2.6, 1.55, v.pos.z + fwd.z * 5.2 - fwd.x * 2.6, v.pos.x, 0.9, v.pos.z, 50);
 });
-await liveFrame();
+await presentFrozen();
 await shot('s70_cop_driven_noon');
 
 // ---------- C. exit + re-enter: no double crime ----------
@@ -176,7 +180,7 @@ await page.evaluate((n) => {
   const fwd = { x: Math.sin(n.h), z: Math.cos(n.h) };
   window.__froze(n.pos.x + fwd.x * 5.2 + fwd.z * 2.6, 1.55, n.pos.z + fwd.z * 5.2 - fwd.x * 2.6, n.pos.x, 0.9, n.pos.z, 50);
 }, night);
-await liveFrame();
+await presentFrozen();
 await shot('s70_cop_parked_night');
 
 // ---------- E. scripted scooter drive: roll + speedo consistency ----------
@@ -228,7 +232,7 @@ if (!drive.fail) {
     const fwd = { x: Math.sin(v.heading), z: Math.cos(v.heading) };
     window.__froze(v.pos.x - fwd.x * 6.5, 1.9, v.pos.z - fwd.z * 6.5, v.pos.x + fwd.x * 4, 1.0, v.pos.z + fwd.z * 4, 55);
   }, drive);
-  await liveFrame();
+  await presentFrozen();
   await shot('s70_drive_end');
 }
 

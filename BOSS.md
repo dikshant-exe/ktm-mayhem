@@ -3470,3 +3470,51 @@ ran to completion. One code defect found and fixed; everything else held.
   determine wrecked-vs-stale-HUD before touching physics; jackable parked
   police cruisers (nearest() skips mode 'police'); ambulance windshield cream
   squares (triaged s68).
+
+## Session 70 (Dec 2026) — parked-cruiser carry list closed, all judged
+The s70 battery (code landed in "More blast" but never judged; shots/ was lost
+with the old checkout, so every verdict below is from a fresh rerun) plus bughunt
+after the s69 headlight change.
+
+### Gates
+- [x] Build passes.
+- [x] bughunt clean after the s69 headlight change: 0 page/console errors,
+      positions finite, no stuck states across the free-drive sweep.
+
+### Verdicts
+- PARKED CRUISERS JACKABLE — VERIFIED. Two mode-'parked' cruisers spawn in the
+  heart of Thamel (census: -3.7,-20.5 h=0 and 20.5,-3.7 h=-pi/2, lightbars on).
+  nearest() correctly offers them (Enter Police Cruiser hint). Real-KeyE jack:
+  driving=true, kind police, stars 0 -> 2, +120, toast. Lightbar flashes in
+  player mode (alternating 0.1/1.6 sampled over 24 ticks). Exit + re-enter of
+  the SAME cruiser: stars stay 2 (no double crime, _jacked flag holds).
+- PARKED NOON CLOSE-UP — VERIFIED (s70b_cop_parked_noon). POLICE flank text,
+  BA 2 PA 007 plate, solid roof lightbar at 0.06 emissive (the s70 dial killed
+  the baked 0.3 daylight-glow), Kerbside in legible Thamel context.
+- PARKED NIGHT CLOSE-UP — VERIFIED (s70_cop_parked_night, the carried s69
+  item). time-write THEN 14 pumps (s69g lesson): nightF=1, bars 0.46 dim-lift,
+  lightbar sits ON the roof — the s69 "floating lightbar blobs" were the
+  missing-pump trap, not geometry. Body identifiable, warm shopfronts around.
+- TIPPED SCOOTER / STALE SPEEDO (carried s69e) — RESOLVED AS MEASUREMENT.
+  Scripted 10-segment blind drive: max |roll| 0.297 rad (~17 deg lean, never
+  tipped), wrecked=false, driving=true throughout, HUD 25 km/h at 7 m/s =
+  25.2 — speedo is honest. s69e's "tipped + stale 32" was its own drive state,
+  not a physics/HUD bug. s70_drive_end corroborates (upright, mounted rider,
+  cornering lean).
+- Ambulance windshield cream squares: stays triaged-deferred (s68 analysis
+  unchanged).
+
+### Harness lessons
+- [x] page.screenshot timeout 20000 was too tight for this runner (SwiftShader
+      frozen renders + present) — s70 shot 1 died on it. Battery now 120000.
+- [x] NEW TRAP: a liveFrame (pumped game tick) after __froze renders the GAME
+      camera over the frozen frame — s70_cop_parked_noon came back black HUD-
+      only, s70_cop_driven_noon silently became a chase-cam shot. Fix (proven
+      by s70b): the frozen render must be the LAST presented frame — after
+      __froze, present = wait ~150 ms, never pump. s70.mjs patched
+      (presentFrozen); s70b remains the minimal one-shot reference.
+- s70_cop_driven_noon (accidental chase-cam framing) still verdicts the driven
+  cruiser at gameplay distance: flashing bar, livery, busy-street context — HOLD.
+
+### Carries
+- None open from s69/s70 except the deferred ambulance glass nit.
