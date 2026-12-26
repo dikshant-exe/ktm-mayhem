@@ -620,12 +620,17 @@ function focus() { return state.driving ? state.vehicle : player; }
 // ---------- Enter / exit vehicles ----------
 // Real headlight: a forward spotlight cone that paints the road at night,
 // plus a soft point glow for close-range bounce.
-const headlightLight = new THREE.SpotLight(0xffe9a8, 0, 42, 0.55, 0.45, 1.4);
+// s69: physical light units (r155+) made the 60cd beam ~2 lux at 12m —
+// invisible — while the 5cd/2m headGlow halo dominated, so driving at night
+// read as the car standing in its own pool of light with no beam ahead.
+// Beam up to 260cd/1.1 decay so the 8-14m road pool actually paints; trim
+// the halo so it reads as bounce, not a spotlight under the vehicle.
+const headlightLight = new THREE.SpotLight(0xffe9a8, 0, 42, 0.5, 0.35, 1.1);
 headlightLight.position.set(0, 1.3, 1.2);
-headlightLight.target.position.set(0, 0, 14);
+headlightLight.target.position.set(0, 0, 12);
 headlightLight.castShadow = false;
 scene.add(headlightLight, headlightLight.target);
-const headGlow = new THREE.PointLight(0xffe9a8, 0, 12, 1.6);
+const headGlow = new THREE.PointLight(0xffe9a8, 0, 10, 1.6);
 headGlow.position.set(0, 1.1, 1.6);
 scene.add(headGlow);
 
@@ -649,8 +654,8 @@ function enterVehicle(v) {
   v.mesh.add(headlightLight, headlightLight.target, headGlow);
   // Restore full vehicle beam (on-foot mode runs a dim phone torch instead)
   headlightLight.distance = 42;
-  headlightLight.angle = 0.55;
-  headlightLight.penumbra = 0.45;
+  headlightLight.angle = 0.5;
+  headlightLight.penumbra = 0.35;
   el.vehicleName.textContent = v.spec.label;
   el.speedo.style.display = 'block';
   v.onForcedExit = () => {
@@ -674,7 +679,7 @@ function exitVehicle() {
   player.setVisible(true);
   scene.add(headlightLight, headlightLight.target, headGlow);
   headlightLight.position.set(0, 1.3, 1.2);
-  headlightLight.target.position.set(0, 0, 14);
+  headlightLight.target.position.set(0, 0, 12);
   headGlow.position.set(0, 1.1, 1.6);
   state.driving = false;
   state.vehicle = null;
@@ -1324,8 +1329,8 @@ function step(dt) {
       applyFog(dt);
     }
     if (state.driving) {
-      headlightLight.intensity = dayNight.nightFactor * 60;
-      headGlow.intensity = dayNight.nightFactor * 5;
+      headlightLight.intensity = dayNight.nightFactor * 260;
+      headGlow.intensity = dayNight.nightFactor * 2.2;
     } else {
       // On foot: a phone torch, not headlights — the full 60-intensity beam
       // flooded half the street white around the player at night. Keep the

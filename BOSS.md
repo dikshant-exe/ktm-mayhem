@@ -3402,3 +3402,71 @@ Three real defects found and fixed, each verified in Playwright shots:
   Surgical triangle deletion on the shared template = s19-class risk for a
   close-up-only nit. Re-judge only if a close-up pass targets it specifically.
 - Gates after the plate-text fix: build passes; bughunt re-run clean.
+
+## Session 69 (Dec 2026) — live gameplay states finally visually judged
+The s69evidence battery (chase / roadblock / busted / race / monsoon night — every
+one previously verdicted programmatic-only, s13 attempts died in headless slow-mo)
+ran to completion. One code defect found and fixed; everything else held.
+
+### Harness discoveries (they explain all prior session pain)
+- [x] __pump now renders ~instantly: stub g.renderer.render to a no-op during
+      pump batches (window.__stub/__unstub in s69b+ tools). SwiftShader was
+      burning 3-4 REAL seconds per pumped frame on 9M tris — s69evidence's
+      move(140) took 9 minutes, whole batteries blew every timeout. All pump
+      batches stubbed; unstub + 1 real frame (liveFrame) per shot.
+- [x] MEASUREMENT superseding s68's "pump(n) ~= n*0.05": dt per pumped tick
+      varies 16.7ms..0.05s (multiple performance.now calls per frame, dt clamp
+      0.05). Empirical anchors: busted trip (1.6s) lands ~tick 32; beat window
+      (3.5s) closes ~tick 130. Countdown 3.2s ~ ticks 60-130 depending on mix.
+- [x] Race start needs driving=true AND hypot(pos - START) < 3.5 — teleport to
+      the ring CENTER (races.ring.position), not ring+4 (s69e failed at 4m out).
+- [x] Player-mode vehicles are INPUT-driven (updatePlayer integrates input);
+      scripted pos/vel writes do nothing. Rivals are steerVehicle-driven and
+      race properly (cp advances, 20 m/s).
+- [x] g.dayNight.time writes need pumps AFTER them — DayNight applies
+      sun/sky/fog inside update(dt); a froze render straight after the write
+      draws the old sky (s69g night segment shot DAY because of this).
+      The s68 trap note ("?time re-applies over runtime writes") was WRONG —
+      runtime writes verified working (s69e/f night probes: t=0.946, night 1).
+- [x] Roadblock probe must read g.police.roadblock.cx/cz directly; the
+      traverse-for-cone-groups probe matched a cone cluster at the origin and
+      s69evidence shot the wrong place entirely.
+- [x] _spawnCruiser returns null at the active-cruiser cap — retire first.
+- [x] __froze renders DO present without a liveFrame (s69g rival shot).
+
+### Code defect fixed
+- [x] NIGHT HEADLIGHTS (s69 monsoon night verdict "tempo in its own halo, no
+      beam ahead"): physical light units (r155+) made the 60cd beam ~2 lux at
+      12m — invisible — while the 5cd/2m headGlow halo dominated, so driving
+      at night read as the car standing in its own pool. Beam up to 260cd,
+      decay 1.1, angle 0.5, penumbra 0.35, target 12m; headGlow 5 -> 2.2,
+      distance 10. enterVehicle/exitVehicle restores updated to match.
+      Verified s69f_night_beam: warm pool paints 6-8m ahead, halo trimmed.
+
+### Verdicts (harsh pass over the never-seen states)
+- ROADBLOCK: HOLD (s69_roadblock_zoom) — chevron TRAFFIC POLICE boards, red
+  flags, sawtooth strip, constables; reads as a nakabandi at driver distance.
+- CRUISER close-up: HOLD (s69_cruiser_close2) — livery, plates, lightbar; nits:
+  lightbar elements read as solid plastic bricks, blank grey slab between
+  taillights. Gameplay-distance fine.
+- BUSTED BEAT: VERIFIED (s69f_busted_beat) — cruiser stops, navy constable
+  spawns at the arrest spot, wanted resets. Player cam centers them in real
+  play; harness midpoint framing cut the player to frame edge (harness nit).
+- RACE: VERIFIED (s69_race_clean grid, s69f HUD CP 1/6 3rd -7.7s rival cp 1,
+  s69g_rival_race rival mid-road at cp 2). Known limitation reconfirmed: rivals
+  are unmarked random-colour cars — race identity is HUD-only.
+- MONSOON NIGHT: HOLD post-fix (s69f_night_beam) — lamp pools, lit shopfronts,
+  signs read well; beam defect above fixed.
+- Chase cam at 4+ stars: cruisers converge from 47-89m; fine.
+
+### Harness trap retired, gates
+- s69evidence/s69b/s69c flawed segments superseded by s69d/e/f/g; keep as the
+  stub-pump reference chain. shots/ kept for the s69 verdicts.
+- Gates: build passes; bughunt re-run after the headlight change.
+- Carried forward: cruiser visibility at NIGHT close-up (s69g attempt shot day
+  — missing post-write pump; the monsoon "floating lightbar blobs" stay
+  plausibly-just-dark until a proper night close-up); scooter ended tipped on
+  its side while speedo still read 32 after a blind plaza drive (s69e) —
+  determine wrecked-vs-stale-HUD before touching physics; jackable parked
+  police cruisers (nearest() skips mode 'police'); ambulance windshield cream
+  squares (triaged s68).
