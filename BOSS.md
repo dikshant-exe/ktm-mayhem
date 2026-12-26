@@ -3612,3 +3612,8 @@ default day lighting over ?time — dusk worked only via __applyFog, and its
   (mild — red-dress reads well); traffic-light head not visible from the
   s71x_traffic_close pose (re-probe before assuming missing).
 - Gates: build passes; bughunt re-run after the daynight change.
+- Traffic-light carry RESOLVED as a harness pose error: poles sit at
+  (rx+6.2, rz+6.2) for road lines rx/rz — the s71x pose aimed at the wrong
+  corner and caught the heads' BACKS. From the west (s71z_traffic4) the EW
+  head reads exactly as the s7 build: dark housing, three recessed visored
+  lenses, red active. No code change.
