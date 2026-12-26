@@ -548,7 +548,12 @@ function mergeVehicleBody(g) {
   try {
     merged = new Map();
     for (const [key, b] of buckets) {
-      merged.set(key, BufferGeometryUtils.mergeGeometries(b.geos, false));
+      const g2 = BufferGeometryUtils.mergeGeometries(b.geos, false);
+      // mergeGeometries LOGS and returns null on mismatch instead of throwing
+      // (s68: a uv-less band + uv lens bucket nulled the whole merge and the
+      // null crashed the guard below at startup)
+      if (!g2) return;
+      merged.set(key, g2);
     }
   } catch (e) {
     return; // attribute mismatch — leave the originals in place
@@ -1215,6 +1220,49 @@ export function buildPoliceModel() {
   const built = Assets.cloneQCar('Cop');
   if (!built) return buildCarModel();
   const g = built.scene;
+  // s68 detail pass: the GLB bakes its own lower-nose bumper mass (face z
+  // ~1.84), but no plate — and the s61 swap dropped the 'POLICE' door decal.
+  // Plates mount on the baked faces; decal on the white door panel.
+  const plateTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 160; c.height = 44;
+    const x = c.getContext('2d');
+    x.fillStyle = '#eceae2';
+    x.fillRect(0, 0, 160, 44);
+    x.fillStyle = '#1c2024';
+    x.font = 'bold 24px Arial, sans-serif';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText('BA 2 PA 007', 80, 24);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  })();
+  const plateMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.6, metalness: 0.05 });
+  plateMat.userData.fullTex = true; // keep the merge UV-guard off (0..1 canvas)
+  for (const [y, z, ry] of [[0.26, 1.855, 0], [0.26, -1.855, Math.PI]]) {
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.115), plateMat);
+    plate.position.set(0, y, z);
+    plate.rotation.y = ry;
+    g.add(plate);
+  }
+  const decalMat = (mirrored) => {
+    const tex = policePlateTex(mirrored);
+    const m = new THREE.MeshStandardMaterial({
+      map: tex, transparent: true,
+      emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.03,
+      roughness: 0.55, metalness: 0.05,
+    });
+    m.userData.fullTex = true; // keep the merge UV-guard off (0..1 canvas)
+    return m;
+  };
+  for (const sx of [-1, 1]) {
+    const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.155), decalMat(sx < 0));
+    decal.position.set(sx * 0.845, 0.56, 0.12);
+    decal.rotation.y = sx * Math.PI / 2;
+    g.add(decal);
+  }
   const { wheels, steer } = collectWheels(g);
   const driver = addDriver(g);
   driver.traverse((o) => { o.userData.keep = true; });

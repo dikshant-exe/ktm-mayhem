@@ -504,9 +504,13 @@ export const Assets = {
         m.color.setHex(0x2a3440); m.roughness = 0.18; m.metalness = 0.55;
         m.name = 'smoked-glass';
       } else if (/^headlight/i.test(nm)) {
-        // dark lamp glass in daylight, amber glow dialled at night (main.js)
-        m.color.setHex(0x2e3236); m.emissive.setHex(0xffc94d);
-        m.emissiveIntensity = 0.2; m.roughness = 0.35;
+        // s68: the baked band used to keep 0.2 amber emissive pre-dial —
+        // glowing gold stickers at noon (s68_cop_nose). Dark SMOKED GLASS:
+        // low roughness so the sun glints off the wrap (the glint is what
+        // reads "lamp" at a glance — bezel discs bolted over the band were
+        // tried and read as stuck-on pucks); the night loop owns the glow.
+        m.color.setHex(0x191d20); m.emissive.setHex(0xffc94d);
+        m.emissiveIntensity = 0.05; m.roughness = 0.18; m.metalness = 0.45;
         m.name = 'qhead'; headMat = m;
       } else if (/^taillight/i.test(nm)) {
         m.color.setHex(0x5a1010); m.emissive.setHex(0xff2a2a);
