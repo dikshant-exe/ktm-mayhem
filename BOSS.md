@@ -3341,3 +3341,39 @@ ambulance bodies are slab toys. Phase rule says finish 1 first.
   still a stylized read very close up; qcar/ambulance hub faces are
   Quaternius geometry (flat-ish but dark-on-dark, passes at 2m — re-judge
   only if a close-up pass targets them specifically).
+
+## Session 68 (Dec 2026) — the police cruiser stops being a toy (s67 batch verdicts)
+Fresh-eyes battery (tools/s67evidence.mjs — its dusk/night segments were themselves
+broken, see harness trap below) over never/recently-judged scenes. Verdicts:
+wires-up canyon, tree row, plaza crowd, giver close-up, ambulance flank all HOLD.
+Three real defects found and fixed, each verified in Playwright shots:
+- [x] POLICE CRUISER (worst offender, s67_police_34 / s68_cop_nose): giant amber
+      trapezoid lamp stickers glowing at noon on a featureless black nose, no
+      plate, bare doors. Fixed: qhead -> dark smoked glass sun-glint material
+      (whole qcar fleet shares the baked band), front/rear plates, POLICE door
+      decals revived from the dead policePlateTex builder. See commit for the
+      full failed-first-attempt chain (bezel discs, bumper planks).
+- [x] s19 texel-pin trap BIT AGAIN: any 0..1-canvas decal merged into a bucket
+      gets its UVs pinned to one texel (solid wedge). Mark decal/plate materials
+      userData.fullTex = true — the guard skips them.
+- [x] mergeGeometries null-crash: it LOGS and returns null on attribute mismatch
+      (uv-less Quaternius lamp prim + uv cylinder in one bucket) — mergeVehicleBody
+      now bails to originals; the null used to crash the UV guard at startup.
+- [x] Plate text clipped at 128px canvas ("A 2 PA 00") -> 160px, readable.
+- Ammunition for later: the "explosion husk amber pool at noon" (s67_husk) is
+  UNRESOLVED — the flash PointLight dies at 0.45s, so a frozen frame showing a
+  wide pool over an already-black husk is either headless slow-mo mid-burn or a
+  real leak; needs a live-time probe before touching explosions.js.
+- Gates: build passes; bughunt 40s clean (bad:[], no errors, 124 vehicles);
+  story 7/7, Rs 3350, posOk; perf2 phone 2589 calls / 3.95M tris, desktop 9357 /
+  9.14M — in band vs s66 (2537/3.88M, 9763/9.35M).
+- HARNESS TRAP (bites every evidence batch): the ?time URL param re-applies over
+  runtime g.dayNight.time writes — every "set night then shoot" segment in older
+  tools (s67evidence dusk/night, s68nightlamps first pass) silently shot NOON.
+  Night evidence must navigate with ?time=0.94 (0.97 = deep night; night:1
+  confirmed in-probe). Spawned-then-frozen vehicles also never see the lamp dial
+  (rAF killed) — ei stays at its initial value; dial manually or run live frames.
+- Carried forward: ambulance windshield floats two small cream squares (s67_
+  amb_fleet — FBX remap artifact, needs close repro before touching); jackable
+  parked police cruisers (nearest() skips mode 'police' — a feature question,
+  not a defect: no parked cruisers spawn); real-device GPU profiling.
