@@ -345,12 +345,21 @@ export function heightAt(az, r) {
   // never fired on mid-envelope giants whose apexes sit under 150 m of
   // pre-envelope height. The c^8 halo hugs the summit; flanks keep grain.
   const calm = 1.0 - _apexK * 0.92;
+  // s70 SNOW-BURY: the fine octaves kept carving through the snow band, and
+  // on the giants' uniform white faces the contour-following grain resolved
+  // as wavy topographic terraces (s70 noon eye crop — pixel-identical after
+  // the shader strata gate, proving the bands were BAKED, not shader).
+  // Real snow buries metre-scale relief: calm the grain above the snowline
+  // like the apex halo does. The shader's couloir ribs + wind-scour stay
+  // and keep the snowfields from reading as satin (s64 lesson).
+  const snowCalm = 1.0 - smooth(150.0, 205.0, h) * 0.85;
+  const calmAll = calm * snowCalm;
   // The broad 92-lattice octave keeps a floor at the crest (a perfectly
   // clean edge = extruded plastic); fine octaves die into the halo.
-  const det = (vnL(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 28.0 * calm
-            + (vnL(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 12.0 * calm
-            + (vnL(t, v * 1.05, 92, 2, SEED + 33) - 0.5) * 14.0 * (0.30 + 0.70 * calm)
-            + (vnL(t, v * 6.2, 320, 3, SEED + 45) - 0.5) * 5.0 * calm;
+  const det = (vnL(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 28.0 * calmAll
+            + (vnL(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 12.0 * calmAll
+            + (vnL(t, v * 1.05, 92, 2, SEED + 33) - 0.5) * 14.0 * (0.30 + 0.70 * calmAll)
+            + (vnL(t, v * 6.2, 320, 3, SEED + 45) - 0.5) * 5.0 * calmAll;
   h += det * inBand;
 
   // s48b APRON DRAINAGE: the 380-600 m apron (between the city edge and the
@@ -609,8 +618,16 @@ void main() {
   // Sedimentary banding is the single strongest distance cue for "rock" —
   // without it every steep face is a uniform clay sheet. Slight blue-grey
   // tint shift per band, stronger where the face is steeper.
-  float strat = vnRingL(t2, y2 / 11.0, 170.0, 1.0, 71.1);
-  float stratK = smoothstep(0.52, 0.80, strat) * smoothstep(0.28, 0.50, steep);
+  // s70: the bands ran at FULL strength over the snowy giants — the noon
+  // eye-level crop showed every white face striped with wavy blue-grey
+  // lines following the contours (topographic-map drapery). Real snowfields
+  // bury strata: the bands die above the snowline (~172 m) and relax on
+  // the lower steep rock that s46 was built for. A second, taller vertical
+  // octave breaks the pure contour-following regularity on lower rock.
+  float strat = vnRingL(t2, y2 / 11.0, 170.0, 1.0, 71.1)
+              * (0.45 + 0.55 * vnRingL(t2 + 0.11, y2 / 34.0, 170.0, 1.0, 143.9));
+  float stratK = smoothstep(0.52, 0.80, strat) * smoothstep(0.30, 0.52, steep)
+               * (1.0 - smoothstep(148.0, 185.0, y) * 0.9);
   alb = mix(alb, alb * vec3(0.55, 0.60, 0.66), stratK * 0.55);
 
   // Ragged snowline: absolute elevation + high-freq dither; steep faces shed.
@@ -674,7 +691,13 @@ void main() {
   // rows in the 5x summit zoom — detH's 13/6 m cells are 2-4 px at giant
   // distance and the bilinear lattice aliases into dot trails. The 13/6 m
   // band must be FULLY dead on distant/snow surfaces (near rock keeps it).
-  float detGate = steep * (1.0 - far2 * 0.93) * (1.0 - snowK * 0.96);
+  // s70: the 0.96 kill left a ~28% detGate residual at STREET-to-giant
+  // distance, where snowK plateaus ~0.75 (shed melt + partial far) — the
+  // 13/6 m detH lattice then aliased into wavy contour bands across the
+  // white faces (s70 noon eye crop; the flat-white probe proved the bands
+  // were this term, not strata and not baked grain). Snow buries detH HARD
+  // as it appears.
+  float detGate = steep * (1.0 - far2 * 0.93) * (1.0 - smoothstep(0.30, 0.65, snowK));
   // s47: gentle ground gets relief too — the valley floor and toe aprons
   // were mathematically flat sheets (detGate was steep-only; the s46
   // carried "smooth apron" verdict). Field terraces catch the sun.
@@ -738,6 +761,13 @@ void main() {
   // somewhere, or the whole cap reads as one continuous white sheet.
   vec3 snowRock = alb * (uAmbCol * (0.60 + 0.30 * n.y) + uSunCol * (0.08 + 1.20 * wrapS));
   float rockThrough = max(smoothstep(0.46, 0.58, rib) * smoothstep(0.42, 0.62, steep) * 0.75, scourK * 0.85);
+  // s70: the breaks ran at full strength at street-to-giant range, where
+  // their thresholded product field is a few px wide — it aliased into
+  // nested wavy contour squiggles across the white faces (s70 noon eye
+  // crop; term-level probes: no_snow AND no_rockthrough clean the face,
+  // no_couloir doesn't). Real distant snow shows couloirs, not rock
+  // breaks — melt the breaks with distance; near snow keeps them.
+  rockThrough *= 1.0 - smoothstep(250.0, 450.0, dist);
   snowCol = mix(snowCol, snowRock, snowK * rockThrough);
   col = mix(col, snowCol, snowK);
   // s21 edge view: lit faces saturated to pure white (lit rock > 1.5 raw)

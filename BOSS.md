@@ -3518,3 +3518,38 @@ after the s69 headlight change.
 
 ### Carries
 - None open from s69/s70 except the deferred ambulance glass nit.
+
+### Session 70 addendum — the noon "topo-map" mountains found, bisected, fixed
+A fresh postcard sweep (s70c/s70d; dawn 0.27 and golden hour 0.72 are the real
+anchors — 0.2/0.85 are legitimately night, sun rises 0.25/sets 0.75) found the
+giants' white faces covered in nested wavy contour squiggles — topographic-map
+drapery, strongest at noon eye level from the plaza.
+- TIME-OF-DAY CALIBRATION: real dawn ~0.27 (peach brick, crowds — VERIFIED,
+  s70d_dawn_plaza). Golden hour facing WEST is VERIFIED good (s70f_dusk_street_
+  west: warm brick, banners, hazed canyon) — s70c's "dead grey dusk" was a
+  shaded-side placement, not a lighting bug. No global light change needed.
+- DEFECT ISOLATION (the method that finally worked — three code-reading
+  hypotheses ALL failed pixel-identical): runtime shader-string patching.
+  s70g flat-white probe: bands vanish with all albedo terms dead -> in-shader.
+  s70h term probes (zero ONE term per render): no_snow -> face is dark rock,
+  bands gone; no_couloir -> bands stay; NO_ROCKTHROUGH -> bands GONE.
+- ROOT CAUSE: the s64 rockThrough term (rib*steep breaks + wind-scour, i.e.
+  "bare rock breaks through snow") ran at full strength at street-to-giant
+  range where its thresholded product field is a few px — aliasing into the
+  squiggles. Fix: melt with distance, `rockThrough *= 1 - smoothstep(250, 450,
+  dist)` — couloir shadows stay, rock breaks survive only on near snow.
+  VERIFIED s70g_final_crop: clean wind-sculpted snow, silhouettes intact.
+- Two principled non-culprit edits kept (shipped before the probe found the
+  real cause, both still right): strata gated off above the snowline
+  (s46 bands never belonged on snow), and baked det octaves calmed in the
+  snow band (s70 SNOW-BURY, apex-halo trick keyed on elevation).
+- HARNESS LESSONS: (1) s70c camera placements must sit on ROAD coordinates —
+  the noon eye cam spawned inside a wall-to-wall Thamel block (half-black
+  frame); plaza block is bounded by road lines 0/46, plazaCenter=(23,0,23).
+  (2) g.city does NOT export roads (module-level `roads` only) — hardcode or
+  import. (3) When two independent "fixes" leave pixels identical, STOP
+  reading code and run a runtime term probe — three wrong hypotheses cost an
+  hour; s70g/s70h cost one run.
+- NEW CARRY: plaza-edge market stall/shop reads as blank plywood slabs with a
+  black window hole at eye level (s70g_ridge_baseline mid-frame). Needs
+  texture/colour/prop work; gameplay-distance nits unknown.
