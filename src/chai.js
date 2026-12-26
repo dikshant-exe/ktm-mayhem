@@ -25,6 +25,10 @@ function makePlankTexture(base, gap) {
     }
   }
   const t = new THREE.CanvasTexture(c);
+  // s71: without an explicit colorSpace the canvas is sampled as LINEAR
+  // data, so the #7a5230 brown albedo rendered ~2.6x too bright — the pasal
+  // read as bleached cream plywood from the square (s70g carry).
+  t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   void gap;
   return t;
@@ -56,6 +60,7 @@ function makeTinTexture(base) {
     ctx.fillRect(Math.random() * 128, Math.random() * 128, 1.4, 1.4);
   }
   const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(3, 1.5);
   return t;
@@ -78,6 +83,8 @@ function makeSignTexture() {
   ctx.fillStyle = '#f4c430';
   ctx.fillText('MILK TEA · KHAAJA · PUFF', 128, 52);
   const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -135,9 +142,22 @@ export class ChaiStop {
     // First dressing pass landed on the interior faces (buried / floating).
     const BKF = -D / 2 - 0.03;   // back exterior face - 3cm proud
     const SXF = -W / 2 - 0.03;   // -X exterior face - 3cm proud
-    // Back door: pale frame + dark slab, recessed in the frame
-    add(wood2Mat, new THREE.BoxGeometry(0.86, 1.72, 0.03), 0.95, 0.86, BKF);
-    add(darkMat, new THREE.BoxGeometry(0.74, 1.58, 0.04), 0.97, 0.8, BKF + 0.02);
+    // Back door: pale jamb/header FRAME around a recessed dark leaf. The old
+    // solid frame box sat proud of the leaf and occluded it completely —
+    // the "door" rendered as one blank pale plank rectangle (s71).
+    {
+      const jx = 0.95, fw = 0.86, fh = 1.72, jw = 0.08, jd = 0.06;
+      const fz = BKF - jd / 2; // frame front 3cm proud of the wall, like before
+      // two jambs + header leave a 0.70 x 1.58 opening
+      add(wood2Mat, new THREE.BoxGeometry(jw, fh, jd), jx - fw / 2 + jw / 2, fh / 2, fz);
+      add(wood2Mat, new THREE.BoxGeometry(jw, fh, jd), jx + fw / 2 - jw / 2, fh / 2, fz);
+      add(wood2Mat, new THREE.BoxGeometry(fw - 2 * jw, fh - 1.58, jd), jx, 1.58 + (fh - 1.58) / 2, fz);
+      // dark leaf recessed 4cm behind the frame front, just proud of the wall
+      add(darkMat, new THREE.BoxGeometry(0.72, 1.6, 0.04), jx, 0.8, BKF + 0.02);
+      // steel handle bar + pale lintel above the opening
+      add(steelMat, new THREE.CylinderGeometry(0.018, 0.018, 0.28, 6), jx + 0.24, 1.02, BKF - 0.02, 0, Math.PI / 2);
+      add(wood2Mat, new THREE.BoxGeometry(0.8, 0.07, 0.05), jx, 1.62, BKF - 0.015);
+    }
     // Small back window (dark glass, pale lintel + sill)
     add(wood2Mat, new THREE.BoxGeometry(0.78, 0.06, 0.03), -0.85, 1.62, BKF);
     add(wood2Mat, new THREE.BoxGeometry(0.78, 0.06, 0.03), -0.85, 1.05, BKF);
@@ -241,6 +261,7 @@ export class ChaiStop {
         x.fillRect(Math.random() * 256, Math.random() * 128, 2 + Math.random() * 5, 1.5);
       }
       const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
       const ad = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7),
         new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, transparent: true, opacity: 0.9 }));
       // Painted on the +X roll-up canvas half-wall (faces the street SW)
@@ -251,6 +272,17 @@ export class ChaiStop {
     const signBack = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.7, 0.08), woodMat);
     signBack.position.set(0, 2.95, D / 2 + 0.22);
     g.add(signBack);
+    // s71: from the square you see the board's BACK — a blank pale slab on
+    // posts. Cross-battens make it read as built boardwork, not plywood.
+    {
+      const batGeos = [];
+      for (const [bx, by] of [[-1.05, 0.22], [1.05, 0.22], [0, -0.22]]) {
+        batGeos.push(new THREE.BoxGeometry(0.16, 0.7, 0.03).translate(bx, by, -0.055));
+        if (by > 0) batGeos.push(new THREE.BoxGeometry(2.6, 0.14, 0.03).translate(0, by - 0.28, -0.055));
+      }
+      const battens = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(batGeos), weatherMat);
+      signBack.add(battens);
+    }
 
     // String of bulbs under the front roof edge (merged into one mesh)
     this.bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd68c });

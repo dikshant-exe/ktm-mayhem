@@ -3553,3 +3553,32 @@ drapery, strongest at noon eye level from the plaza.
 - NEW CARRY: plaza-edge market stall/shop reads as blank plywood slabs with a
   black window hole at eye level (s70g_ridge_baseline mid-frame). Needs
   texture/colour/prop work; gameplay-distance nits unknown.
+
+## Session 71 (Dec 2026) — the "blank plywood" pasal was a missing colorSpace
+The s70 carry item, judged at the s70g carry pose + straight back/front views
+(tools/s71chai.mjs, frozen-frame camera per the s70 present-without-pump rule).
+- [x] ROOT CAUSE — not missing dressing: the pasal was ALREADY dressed (s24
+      door, window, patches, mural, crates) but every chai.js canvas texture
+      (plank x2, tin, sign, mural) lacked `colorSpace = SRGBColorSpace`, so
+      the GPU sampled the #7a5230 brown as LINEAR data — ~2.6x too bright.
+      The pasal rendered as bleached cream plywood; every other texture maker
+      in the codebase sets it (city/market/shops/missions/races all do).
+      One-line class fix, verified: walls now read as weathered dark plank
+      wood, the sign reads crisp green/gold (s71_pasal_*).
+- [x] Same bleach class found by a "which files have canvases but no
+      colorSpace" grep: police.js barrier board (coloured TRAFFIC POLICE
+      legend) — fixed. fireworks/story/weatherfx canvases are grayscale
+      alpha masks where linear sampling is correct — left alone.
+- [x] THE "DOOR" WAS A BLANK PALE RECTANGLE (second real bug, found reading
+      the builder while judging): the solid frame box sat 1.5cm PROUD of the
+      dark leaf (frame front -1.245 vs leaf front -1.23) and fully occluded
+      it. Rebuilt as two jambs + header around a 0.70x1.58 opening with the
+      dark leaf recessed 4cm behind the frame front, plus a steel handle bar
+      and pale lintel. Now reads as a door (s71_pasal_back/carry).
+- [x] SIGN BOARD BACK read as a blank 2.8x0.7 pale slab floating on posts
+      from the square; added cross-battens (merged, free) — reads as built
+      boardwork from behind.
+- Gates: build passes; bughunt re-run after the changes.
+- Carries: none new. (Front-view nit: the steel pastry case reads as a plain
+  grey slab head-on at 4m — gameplay-distance acceptable; the s68-deferred
+  ambulance glass nit stands.)

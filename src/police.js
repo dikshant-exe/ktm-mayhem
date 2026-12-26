@@ -44,6 +44,7 @@ function barrierBoardTexture() {
   ctx.textAlign = 'center';
   ctx.fillText('TRAFFIC POLICE', 128, 75);
   const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; // s71: same bleach class as chai planks
   t.anisotropy = 4;
   return t;
 }
