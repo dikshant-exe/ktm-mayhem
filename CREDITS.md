@@ -18,6 +18,12 @@ vans, trucks and the scooter are real third-party models; the auto-rickshaw
     fleet and the police cruiser (`.glb`, converted from the pack's OBJ+MTL
     on the public Google Drive folder; wheels re-pivoted, materials remapped;
     see BOSS.md s61).
+- **Quaternius** — *Public Transport* pack (https://quaternius.com, CC0)
+  - Ambulance — the rescue van in traffic (`.glb`, converted from the pack's
+    FBX via FBX2glTF; wheels re-pivoted, materials remapped; see BOSS.md
+    s66). Sourced from the GitHub mirror
+    https://github.com/beep2bleep/FreeAssetsByKenneyNLandQuaternius (CC0) —
+    the quaternius.com Drive folder stayed quota-blocked on file downloads.
 - **Kenney** — https://kenney.nl, "Car Kit"
   - Car wheels (`.glb`, shared `colormap.png`) under the composed micro fleet
     and the tempo. The kit's van/delivery/truck/garbage-truck/ambulance BODIES
@@ -46,9 +52,9 @@ from the https://github.com/shorepine/kenney mirror.
 
 - Tempo (auto-rickshaw) body: composed geometry over Kenney wheels (no CC0
   GLB of one exists yet — see BOSS.md).
-- Micro fleet (van/microbus, delivery, pickup, garbage truck, ambulance)
-  bodies: composed extruded profile shells over Kenney wheels (s62; no CC0
-  van/truck pack was reachable — Drive quota-blocked, poly.pizza gated).
+- Micro fleet (van/microbus, delivery, pickup, garbage truck) bodies:
+  composed extruded profile shells over Kenney wheels (s62; no CC0 van/truck
+  pack was reachable — Drive quota-blocked, poly.pizza gated).
 - Streets, buildings, shopfronts, signs, trees, street furniture: procedural.
 - Audio: 100% WebAudio synthesis (engine, siren, radio stations, SFX).
 - All names, characters, story text and liveries are original.

@@ -1025,8 +1025,49 @@ const MICRO_BUILDS = {
   },
 };
 
+// s66: the ambulance is the Quaternius Public Transport body (CC0) — a real
+// boxy rescue van replacing the last composed micro shell. Same builder
+// contract as the micros: wheel/steer pivots, driver, light slabs, merge.
+export function buildAmbulanceMicro() {
+  const built = Assets.cloneAmbulance();
+  if (!built) return null;
+  const g = built.scene;
+  const { wheels, steer } = collectWheels(g);
+  const lights = addVehicleLights(g);
+  const driver = addDriver(g, 0.72, 0.85);
+  driver.traverse((o) => { o.userData.keep = true; });
+  // roof pod: slim rescue light strip (static — the old composed pod, kept
+  // because the GLB carries none; parked ambulances don't flash, chases do
+  // it with police.js cruisers)
+  const box = new THREE.Box3().setFromObject(g);
+  const s = g.scale.x || 1;
+  const top = box.max.y / s;
+  const pod = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.18, 0.34),
+    new THREE.MeshStandardMaterial({ color: 0xe9e7e1, roughness: 0.6 }));
+  pod.position.set(0, top + 0.09, -0.25);
+  g.add(pod);
+  const red = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.12, 0.3),
+    new THREE.MeshStandardMaterial({ color: 0x8a1414, emissive: 0xff2020, emissiveIntensity: 0.6, roughness: 0.4 }));
+  red.position.set(-0.24, top + 0.22, -0.25);
+  g.add(red);
+  const blue = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.12, 0.3),
+    new THREE.MeshStandardMaterial({ color: 0x14306a, emissive: 0x2255ff, emissiveIntensity: 0.6, roughness: 0.4 }));
+  blue.position.set(0.24, top + 0.22, -0.25);
+  g.add(blue);
+  mergeVehicleBody(g);
+  g.userData.carName = 'ambulance';
+  g.userData.paint = null; // rescue white is baked (no atlas respray here)
+  return { group: g, wheels, steer, driver, tailMat: lights.tailMat, headlight: lights.headMat };
+}
+
 export function buildMicroModel() {
   const name = MICRO_MODELS[Math.floor(Math.random() * MICRO_MODELS.length)];
+  if (name === 'ambulance') {
+    // s66: the real Quaternius body; falls back to the composed micro when
+    // the GLB didn't load (never spawn a shell).
+    const amb = buildAmbulanceMicro();
+    if (amb) return amb;
+  }
   const build = MICRO_BUILDS[name] || MICRO_BUILDS.van;
   const b = build();
   const g = b.g;

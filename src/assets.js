@@ -46,7 +46,7 @@ const CAR_FILES = [
 // no per-object pivots, so every wheel mesh is re-pivoted at its own hub by
 // prepQCarWheels; materials are plain-colour (no atlas), which the paint/
 // soot/respray pipeline handles directly. Micro fleet stays Kenney for now.
-const QCAR_FILES = ['Cop', 'NormalCar1', 'NormalCar2', 'SportsCar', 'SportsCar2', 'SUV', 'Taxi'];
+const QCAR_FILES = ['Cop', 'NormalCar1', 'NormalCar2', 'SportsCar', 'SportsCar2', 'SUV', 'Taxi', 'Ambulance'];
 // Which baked material is the BODY paint per model (repaint target).
 const QCAR_PAINT = {
   NormalCar1: 'Blue', NormalCar2: 'LightBlue', SportsCar: 'Orange',
@@ -248,7 +248,12 @@ export const Assets = {
     // s61 Quaternius fleet: natural scale (the pack is authored at real-world
     // metres — 3.3-4.2m long), feet on the ground, +Z forward as loaded.
     for (const [f, gltf] of await loadAll(QCAR_FILES, PATHS.qcar)) {
-      this.qcars[f] = normalize(prepQCarWheels(gltf.scene), {});
+      // s66: the ambulance is authored bigger than the micro fleet slot it
+      // fills (3.2m tall as loaded) — pull it to the composed body's 4.8m
+      // footprint so collision radius, lane width and parking bays still fit.
+      this.qcars[f] = f === 'Ambulance'
+        ? normalize(prepQCarWheels(gltf.scene), { targetLength: 4.8 })
+        : normalize(prepQCarWheels(gltf.scene), {});
     }
 
     for (const [f, gltf] of await loadAll(WHEEL_FILES, PATHS.car)) {
@@ -272,6 +277,15 @@ export const Assets = {
     // then paintCar() bakes per-colour repainted textures (cached) so traffic
     // wears dusty street paint instead of catalogue colours.
     await this._classifyCars();
+
+    // s66: remap the standalone wheels' ±axle sidewall faces to a planar
+    // disc map inside a reserved atlas square, so the outer face can carry a
+    // painted rim design. Before this, every sidewall face sampled a single
+    // atlas point (Kenney's flat-colour mapping), and cloneWheel repainted
+    // all non-rubber cells to one silver — the kerbside read was a flat
+    // puck ("flat black disc", carried since s61). Runs AFTER _classifyCars
+    // so the hub-cell classification sees the ORIGINAL UVs.
+    for (const t of Object.values(this.wheels)) this._remapWheelDiscUV(t);
 
     for (const [f, gltf] of await loadAll(ANIMAL_FILES, PATHS.cow)) {
       const template = normalize(gltf.scene, { targetLength: f === 'Cow' ? 2.2 : 0.85 });
@@ -517,6 +531,47 @@ export const Assets = {
       if (o.name && o.name.startsWith('wheel-')) wheels.push(o);
     });
     return { scene, wheels, paint: paintMat, headMat, tailMat, lightbar: barRed && barBlue ? [barRed, barBlue] : null };
+  },
+
+  // s66: the Quaternius Public Transport ambulance (CC0, FBX->GLB via
+  // FBX2glTF — the Drive file quota never reset, but the beep2bleep GitHub
+  // mirror carries the pack's FBX). Named nodes FrontWheels/BackWheels are
+  // re-pivoted by prepQCarWheels at load; this remaps its baked material
+  // names to the street-fleet look. Lights (one material for all lamps)
+  // goes dark lens — head/tail lens slabs are added by the vehicle builder.
+  cloneAmbulance() {
+    const t = this.qcars['Ambulance'];
+    if (!t) return null;
+    const scene = deepClone(t);
+    scene.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        const nm = m.name || '';
+        if (/^material$/i.test(nm)) {
+          // the wheels' raw material — FBX2glTF bakes it as unnamed grey 0.8,
+          // which read as white-painted wheels; dark rubber instead
+          m.color.setHex(0x2e3236); m.roughness = 0.85; m.metalness = 0.05; m.name = 'amb-tyre';
+        } else if (/^white$/i.test(nm)) {
+          m.color.setHex(0xeceae4); m.roughness = 0.5; m.metalness = 0.1; m.name = 'amb-paint';
+        } else if (/^red$/i.test(nm)) {
+          m.color.setHex(0xb3202a); m.roughness = 0.55; m.metalness = 0.1; m.name = 'amb-stripe';
+        } else if (/^windows/i.test(nm)) {
+          m.color.setHex(0x2a3440); m.roughness = 0.18; m.metalness = 0.55; m.name = 'smoked-glass';
+        } else if (/^grey$/i.test(nm)) {
+          m.color.setHex(0x4a4f55); m.roughness = 0.7; m.metalness = 0.15; m.name = 'amb-trim';
+        } else if (/^lights$/i.test(nm)) {
+          m.color.setHex(0x2e3236); m.roughness = 0.4; m.metalness = 0.1; m.name = 'amb-lens';
+        } else if (/^bumper/i.test(nm)) {
+          m.color.setHex(0x2b3035); m.roughness = 0.8; m.metalness = 0.1; m.name = 'amb-bumper';
+        }
+      }
+    });
+    const wheels = [];
+    scene.traverse((o) => {
+      if (o.name && o.name.startsWith('wheel-')) wheels.push(o);
+    });
+    return { scene, wheels };
   },
 
   // ---- Car colormap classification & repaint (see init) ----
@@ -1054,9 +1109,8 @@ export const Assets = {
     const t = this.wheels[name];
     if (!t) return null;
     const clone = deepClone(t);
-    const cream = this.wheelSkins && this.wheelSkins[name];
-    if (cream && cream.length && this._carMap) {
-      const tex = this._paintedCarTex('__wheel_' + name, 0xa6adb5, cream);
+    const tex = this._wheelSkin(name);
+    if (tex) {
       clone.traverse((o) => {
         if (!o.isMesh || !o.material || !o.material.map) return;
         o.material.map = tex;
@@ -1064,6 +1118,199 @@ export const Assets = {
       });
     }
     return clone;
+  },
+
+  // ---- s66 wheel disc map ----
+  // Reserved atlas square for the disc map: atlas cells (cols 0-5) x
+  // (rows 0-5), i.e. u,v 0..0.375. wheel-default occupies cells
+  // {5,13}x{8..11}, wheel-dark {5,7}x{8..11} — nothing of either wheel
+  // lands in this square.
+  _wheelDiscBox: { u0: 0.1875, v0: 0.1875, half: 0.172 },
+
+  // Planar-map every ±axle-facing sidewall triangle's UVs into the reserved
+  // square, centred with radius = the face's max hub radius. Faces on both
+  // ends share one map (the design is angularly symmetric, so the mirrored
+  // parametrisation on the far face is invisible). Vertex sets of the
+  // flat/bevel/tread groups are disjoint in the Kenney GLB (verified), but
+  // the remap still skips any vertex that also belongs to a non-flat tri.
+  _remapWheelDiscUV(root) {
+    root.updateMatrixWorld(true);
+    const box = this._wheelDiscBox;
+    root.traverse((o) => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.uv ||
+          !o.geometry.attributes.normal) return;
+      const g = o.geometry;
+      const pos = g.attributes.position, nrm = g.attributes.normal, uv = g.attributes.uv;
+      const idx = g.index;
+      const tris = idx ? idx.count / 3 : pos.count / 3;
+      const comp = (attr, vi, a) => attr.getX
+        ? (a === 0 ? attr.getX(vi) : a === 1 ? attr.getY(vi) : attr.getZ(vi))
+        : attr.getComponent(a);
+      // axle axis = the dominant |normal| component across the mesh
+      const axisSum = [0, 0, 0];
+      for (let f = 0; f < tris; f++) for (let c = 0; c < 3; c++) {
+        const vi = idx ? idx.getX(f * 3 + c) : f * 3 + c;
+        axisSum[0] += Math.abs(comp(nrm, vi, 0));
+        axisSum[1] += Math.abs(comp(nrm, vi, 1));
+        axisSum[2] += Math.abs(comp(nrm, vi, 2));
+      }
+      const axis = axisSum.indexOf(Math.max(...axisSum));
+      const perp = [0, 1, 2].filter((a) => a !== axis);
+      const flatVerts = new Set(), otherVerts = new Set(), flatTris = [];
+      for (let f = 0; f < tris; f++) {
+        const vi = [0, 1, 2].map((c) => (idx ? idx.getX(f * 3 + c) : f * 3 + c));
+        const nx = vi.reduce((s, i) => s + Math.abs(comp(nrm, i, axis)), 0) / 3;
+        const set = nx > 0.92 ? flatVerts : otherVerts;
+        for (const i of vi) set.add(i);
+        if (nx > 0.92) flatTris.push(vi);
+      }
+      if (!flatTris.length) return;
+      // Centre on the flat faces' own cross-section bbox — NOT the origin:
+      // the Kenney wheel mesh sits ~0.35 above its root inside the template
+      // (s62b), so origin-relative coords would offset and shrink the map.
+      const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+      const pv = new THREE.Vector3();
+      const centres = [];
+      for (const vi of flatVerts) {
+        pv.fromBufferAttribute(pos, vi).applyMatrix4(o.matrixWorld);
+        const r1 = comp(pv, 0, perp[0]), r2 = comp(pv, 0, perp[1]);
+        centres.push(r1, r2);
+        lo[0] = Math.min(lo[0], r1); hi[0] = Math.max(hi[0], r1);
+        lo[1] = Math.min(lo[1], r2); hi[1] = Math.max(hi[1], r2);
+      }
+      const m1 = (lo[0] + hi[0]) / 2, m2 = (lo[1] + hi[1]) / 2;
+      let rm = 0;
+      for (let i = 0; i < centres.length; i += 2) {
+        rm = Math.max(rm, Math.hypot(centres[i] - m1, centres[i + 1] - m2));
+      }
+      for (const vi of flatVerts) {
+        if (otherVerts.has(vi)) continue; // never shared in practice
+        pv.fromBufferAttribute(pos, vi).applyMatrix4(o.matrixWorld);
+        const r1 = comp(pv, 0, perp[0]) - m1, r2 = comp(pv, 0, perp[1]) - m2;
+        uv.setXY(vi, box.u0 + (r1 / rm) * box.half, box.v0 + (r2 / rm) * box.half);
+      }
+      uv.needsUpdate = true;
+    });
+  },
+
+  // The wheel texture: the repainted atlas (tyre rubber + silver bevel
+  // rings, as before) with the rim design overdrawn into the reserved
+  // square. One cached CanvasTexture per wheel name — zero extra draw
+  // calls; every clone shares it.
+  _wheelSkin(name) {
+    if (!this._wheelSkinCache) this._wheelSkinCache = {};
+    if (this._wheelSkinCache[name]) return this._wheelSkinCache[name];
+    const cream = this.wheelSkins && this.wheelSkins[name];
+    const base = cream && cream.length && this._carMap
+      ? this._paintedCarTex('__wheel_' + name, 0xa6adb5, cream)
+      : null;
+    if (!base) return null;
+    const size = base.image.width;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const x = c.getContext('2d');
+    x.drawImage(base.image, 0, 0, size, size);
+    this._paintWheelFace(x, size);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = base.colorSpace || THREE.SRGBColorSpace;
+    tex.flipY = base.flipY;
+    tex.wrapS = base.wrapS; tex.wrapT = base.wrapT;
+    tex.anisotropy = 8;
+    tex.name = 'wheelDisc_' + name;
+    this._wheelSkinCache[name] = tex;
+    return tex;
+  },
+
+  // Paint the wheel cross-section into the reserved square. Radii are
+  // fractions of the disc radius (which maps the GLB's rm=0.25 hub radius):
+  // tyre sidewall >0.80, rim face 0.50-0.78, recessed step ring ~0.42,
+  // hub cap <0.35.
+  _paintWheelFace(x, size) {
+    const box = this._wheelDiscBox;
+    const S = box.half * 2 * size;           // square edge in px
+    const px = (box.u0 - box.half) * size, py = (box.v0 - box.half) * size; // square origin
+    const cx = px + S / 2, cy = py + S / 2;
+    const R = S / 2 - 1;
+    x.save();
+    // whole square starts as tyre rubber (unsampled corners included)
+    x.fillStyle = '#232527';
+    x.fillRect(px, py, S, S);
+    // tyre sidewall annulus with faint radial moulding streaks
+    const ring = (r0, r1, fill) => {
+      x.beginPath();
+      x.arc(cx, cy, r1, 0, Math.PI * 2);
+      x.arc(cx, cy, r0, 0, Math.PI * 2, true);
+      x.fillStyle = fill; x.fill();
+    };
+    ring(R * 0.76, R, '#303236');
+    x.strokeStyle = 'rgba(255,255,255,0.045)';
+    x.lineWidth = Math.max(1, R * 0.02);
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2 + 0.13;
+      x.beginPath();
+      x.moveTo(cx + Math.cos(a) * R * 0.78, cy + Math.sin(a) * R * 0.78);
+      x.lineTo(cx + Math.cos(a) * R * 0.99, cy + Math.sin(a) * R * 0.99);
+      x.stroke();
+    }
+    // sidewall lettering suggestion: broken darker ring
+    x.strokeStyle = 'rgba(0,0,0,0.28)';
+    x.setLineDash([R * 0.16, R * 0.10]);
+    x.lineWidth = Math.max(1.5, R * 0.05);
+    x.beginPath(); x.arc(cx, cy, R * 0.885, 0, Math.PI * 2); x.stroke();
+    x.setLineDash([]);
+    // outer edge rolls into shadow (blends with the bevel's dark atlas cells)
+    ring(R * 0.965, R, 'rgba(10,11,12,0.85)');
+    // rim face: silver with a soft radial sheen
+    const rg = x.createRadialGradient(cx, cy, R * 0.4, cx, cy, R * 0.78);
+    rg.addColorStop(0, '#9fa6ae');
+    rg.addColorStop(0.75, '#adb4bc');
+    rg.addColorStop(1, '#98a0a8');
+    ring(R * 0.44, R * 0.78, rg);
+    // 6 spoke slots (stamped steel), soft-edged
+    const slot = (a0) => {
+      x.beginPath();
+      x.arc(cx, cy, R * 0.72, a0, a0 + Math.PI / 3.1);
+      x.arc(cx, cy, R * 0.53, a0 + Math.PI / 3.1, a0, true);
+      x.closePath();
+      x.fillStyle = '#26292d'; x.fill();
+    };
+    for (let i = 0; i < 6; i++) slot(i * Math.PI / 3 + 0.26);
+    // spoke faces pick up a touch of light between slots
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3 + Math.PI / 6 + 0.26;
+      x.beginPath();
+      x.moveTo(cx + Math.cos(a - 0.16) * R * 0.54, cy + Math.sin(a - 0.16) * R * 0.54);
+      x.lineTo(cx + Math.cos(a + 0.16) * R * 0.54, cy + Math.sin(a + 0.16) * R * 0.54);
+      x.lineTo(cx + Math.cos(a + 0.11) * R * 0.70, cy + Math.sin(a + 0.11) * R * 0.70);
+      x.lineTo(cx + Math.cos(a - 0.11) * R * 0.70, cy + Math.sin(a - 0.11) * R * 0.70);
+      x.closePath();
+      x.fillStyle = 'rgba(255,255,255,0.10)'; x.fill();
+    }
+    // rim outer lip (catches light) + brake-dust shadow inside it
+    ring(R * 0.74, R * 0.78, '#c2c9d1');
+    ring(R * 0.70, R * 0.74, 'rgba(40,44,48,0.5)');
+    // recessed step ring down to the hub
+    ring(R * 0.40, R * 0.50, '#767d85');
+    ring(R * 0.36, R * 0.42, 'rgba(20,22,24,0.75)');
+    // hub cap + bolt circle
+    ring(0, R * 0.36, '#9aa1a9');
+    ring(0, R * 0.13, '#6d7379');
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + Math.PI / 4;
+      x.beginPath();
+      x.arc(cx + Math.cos(a) * R * 0.24, cy + Math.sin(a) * R * 0.24, R * 0.055, 0, Math.PI * 2);
+      x.fillStyle = '#33373b'; x.fill();
+    }
+    // grime: brake dust near the lip, mud flecks low
+    for (let i = 0; i < 26; i++) {
+      const a = (i * 2.399) % (Math.PI * 2);
+      const r = R * (i % 3 === 0 ? 0.66 + (i % 5) * 0.02 : 0.30 + (i % 7) * 0.06);
+      x.beginPath();
+      x.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, R * 0.03, 0, Math.PI * 2);
+      x.fillStyle = i % 4 === 0 ? 'rgba(52,48,44,0.25)' : 'rgba(30,32,34,0.22)';
+      x.fill();
+    }
+    x.restore();
   },
 
   // City kit module, shared materials (static, cheap).

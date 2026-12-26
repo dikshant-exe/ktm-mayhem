@@ -3286,3 +3286,58 @@ ambulance bodies are slab toys. Phase rule says finish 1 first.
 - Carried after this session: Kenney wheel outer face (needs isolate rig
   first); ambulance Quaternius Public Transport retry (Drive quota);
   real-device GPU profiling (needs hardware).
+
+## Session 66 — the Kenney wheel gets a face (and the ambulance finally lands)
+- ISOLATE RIG (the s65c prerequisite, now solved): tools/s66_wheelrig.mjs
+  spawns a vehicle, teleports it ONTO the road centreline (x=0.8 can never
+  intersect props — moves BOTH v.pos and mesh), pauses the sim AND kills rAF
+  (manual renderer.render + 120ms wait before screenshot — a live loop
+  re-stamps the chase camera and the headless compositor never settles for
+  page.screenshot; that combination is what hung every earlier isolate
+  attempt). Frames a chosen wheel's outward face head-on at any distance.
+  tools/s66_ambshot.mjs rolls the micro fleet until an ambulance appears.
+- WHEEL ROOT CAUSE (probe chain: GLB buffer parse in node — no browser
+  needed): every ±axle sidewall face in the Kenney wheel GLB maps to a
+  near-degenerate UV POINT (u pinned to one column per face), so no texture
+  could ever give it radial detail; cloneWheel then repainted every
+  non-rubber cell to one silver, and the -X face (which points OUTWARD on
+  the left side — microWheels never mirrors the clone) samples a black
+  column. Net read: a flat pale puck or flat black disc.
+- FIX (assets.js, zero extra draw calls): _remapWheelDiscUV planar-maps the
+  ±axle faces into a reserved atlas square (cells 0-5 x 0-5; vertex groups
+  of flat/bevel/tread are disjoint in this GLB, verified — shared verts are
+  skipped by guard anyway; centre taken from the FACES' bbox, not the
+  origin, because the mesh sits 0.35 above its root inside the template,
+  s62b). _wheelSkin overdraws that square with a painted cross-section:
+  tyre sidewall ring with moulding streaks + lettering suggestion, rim lip,
+  6 stamped-steel spoke slots, recessed step ring, hub cap with bolt
+  circle, brake-dust grime. One cached CanvasTexture per wheel name.
+  Runs AFTER _classifyCars so hub classification sees the original UVs.
+- PASS: 1.8m head-on reads as a real steel wheel (s66_after_rig2); 4m
+  kerbside reads on both sides (s66_after_left_wide — the left side was the
+  flat-black one); tempo spare wheel (wheel-dark) correct (s66_after_tempo).
+- AMBULANCE (carried since s62 as "retry when the Drive quota resets"):
+  the Drive folder LIST works again but file downloads still 403-quota —
+  however the beep2bleep/FreeAssetsByKenneyNLandQuaternius GitHub mirror
+  carries the Public Transport pack's FBX (OBJ meshes stripped, FBX kept).
+  FBX -> GLB via the fbx2gltf npm package (node fbx2gltf/index.js, Linux
+  binary in bin/Linux/). cloneAmbulance() remaps its baked names: White ->
+  rescue white, Red -> stripe, Windows -> smoked glass, Grey -> trim,
+  Lights -> dark lens (head/tail slabs come from addVehicleLights like the
+  micros), Bumper -> dark plastic, raw 'Material' (wheels) -> dark rubber.
+  prepQCarWheels re-pivots FrontWheels/BackWheels; normalize to
+  targetLength 4.8 (loaded 3.2m tall — taller than the micro slot it fills);
+  buildAmbulanceMicro adds the static red/blue roof pod + driver, same
+  builder contract as buildPoliceModel. Note: the pack's MTL is ALL grey
+  (Quaternius authored colours in Blender) — the by-name remap defines the
+  look; the semantically-named materials make that safe.
+- PASS: flank + kerbside (s66_amb_flank) read as a real cab-over rescue
+  van; stripe wraps correctly; wheels dark and grounded.
+- Gates: build passes; bughunt 40s clean x2 (bad:[], no errors, 134
+  vehicles); story 7/7, Rs 3350, posOk; perf2 phone 2537 calls / 3.88M
+  tris, desktop 9763 / 9.35M — in band (the ambulance adds ~1 skinned mesh
+  + pod boxes vs the composed body it replaces).
+- Carried forward: real-device GPU profiling (needs hardware); scooter
+  still a stylized read very close up; qcar/ambulance hub faces are
+  Quaternius geometry (flat-ish but dark-on-dark, passes at 2m — re-judge
+  only if a close-up pass targets them specifically).
