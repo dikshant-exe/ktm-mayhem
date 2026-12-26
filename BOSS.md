@@ -3582,3 +3582,33 @@ The s70 carry item, judged at the s70g carry pose + straight back/front views
 - Carries: none new. (Front-view nit: the steel pastry case reads as a plain
   grey slab head-on at 4m — gameplay-distance acceptable; the s68-deferred
   ambulance glass nit stands.)
+
+## Session 71b — fresh sweep: the NIGHT FACADE VOID found and fixed
+Fresh 5-pose sweep (tools/s71sweep.mjs — frozen-frame cam + the s69 stub-pump
+applied BEFORE freezing; the first version skipped the pumps and rendered the
+default day lighting over ?time — dusk worked only via __applyFog, and its
+"night" frame was invalid; re-shot as s71y/z).
+- [x] NIGHT FACADES READ AS BLACK VOIDS (worst finding; any stretch without
+      lamps/neon/shopfront glow — e.g. the west road): the night hemi floor
+      was intensity 0.5 x the sunWarmth trim 0.68 = 0.34, and the tint
+      lerped to dark navy 0x2a3560 (lum ~0.2) — effective ambient ~0.07.
+      Thamel centre hides this behind artificial light; unlit blocks were
+      pure black with floating glowing-window rectangles (s71y_night_street).
+      Probe first (tools/s71nightprobe.mjs: live hemi 0.34 x 2a3560,
+      powerOn true, no loadshedding). Fix: hemi intensity += effNight * 0.55
+      and night tint 0x2a3560 -> 0x3e4e82. effNight is 0 through dusk, so
+      the s16 dusk verdict is untouched (s71z_dusk_regress confirms).
+      Night facades now read as moonlit navy brick with shutters and glowing
+      windows, moody not void (s71z_night_street2); Thamel night richer, not
+      washed (s71z_night_thamel).
+- Verdicts, not bugs: the canyon-dusk sweep frame HOLDS (warm sky, banners,
+  canopies, cruisers); market/plaza day frame HOLDS (stupa, pilgrim crowds,
+  canopies, wires); the s71x_market_day camera was inside the stall row —
+  the engulf trap again, re-shot from road centre. Noon shadowed-road corner
+  reads dark but holds detail (s18-measured floors; left alone).
+- Carried: pastry case reads as a plain grey slab head-on at 4m (mild);
+  tempo side profile slab-like at close range (s10 verdict stands);
+  Quaternius ped clothing contrast at distance is weak for some models
+  (mild — red-dress reads well); traffic-light head not visible from the
+  s71x_traffic_close pose (re-probe before assuming missing).
+- Gates: build passes; bughunt re-run after the daynight change.

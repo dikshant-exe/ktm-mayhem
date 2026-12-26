@@ -104,7 +104,7 @@ export class DayNight {
     // Day fill: warm dust-grey (KTM shade bounce is dust-colored, not
     // sky-blue). The old 0xc9d6de read navy-violet on shadowed asphalt.
     // Rain pushes it overcast-gray.
-    this.hemi.color.setHex(0xd3d6cb).lerp(new THREE.Color(0x2a3560), this.effNight)
+    this.hemi.color.setHex(0xd3d6cb).lerp(new THREE.Color(0x3e4e82), this.effNight)
       .lerp(new THREE.Color(0x9aa7b4), rain * 0.7)
       .lerp(new THREE.Color(0xd9b088), sunWarmth * 0.45 * (1 - this.effNight));
     if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color).lerp(new THREE.Color(0x3a2f26), this.effNight * 0.6);
@@ -123,6 +123,16 @@ export class DayNight {
     // tracks the sky curve for those; artificial night systems (lamps, neon,
     // windows, headlights) keep _night, which keys on real darkness.
     this.effNight = 1 - skyDaylight;
+    // s71 NIGHT VOID: the night hemi floor was intensity 0.5 x warmth-trim
+    // 0.68 = 0.34, and the tint lerped to dark navy 0x2a3560 (lum ~0.2) —
+    // effective ambient ~0.07. Thamel centre hides it behind lamps/neon/
+    // shopfront glow, but any unlit stretch (measured west-road probe,
+    // tools/s71nightprobe.mjs: hemi 0.34 x 2a3560) rendered as a black void
+    // with floating glowing-window rectangles. Lift the floor on the sky
+    // curve (effNight is 0 through dusk, so the s16 dusk verdict is
+    // untouched) and lighten the night tint to moonlit-navy 0x3e4e82.
+    // Pools/neon/windows stay far brighter: the moody contrast survives.
+    this.hemi.intensity += this.effNight * 0.55;
     const c = this._c.copy(SKY_NIGHT).lerp(SKY_DAY, skyDaylight);
     // Warm band used to die by |sunHeight|*4, so 0.28 (sun 0.19 up) got NO
     // sunset tint — dawn read as a hazy blue day while windows glowed.
