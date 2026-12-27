@@ -724,7 +724,17 @@ void main() {
     // closeup camera the (t,y)-keyed cells stretched into vertical
     // watercolor curtains down the apron folds. Fields live on near-flat
     // ground; grazing slopes melt back to terrain albedo.
-    alb = mix(alb, palb, fieldK * (1.0 - far * 0.62)
+    // s76 THE PALE BAND (plainmid/oblique term kills: nofield + noterrace
+    // clean, nohz/nogentle/noparity leave it -> ALBEDO mean, not haze): the
+    // palette's mean tone sits lighter and warmer than the olive base, so a
+    // HALF-faded mosaic — cells blurred by mip, strength still ~50% —
+    // resolved as one flat pale stripe with hard edges at the terrace ramps
+    // (and the same class was the aerial carry "plain melts into olive
+    // blobs"). Fix: melt the palette toward the LOCAL base albedo with
+    // distance — pattern amplitude and mean tone converge together, so
+    // blurred cells can never leave a tone step.
+    float fieldMelt = smoothstep(150.0, 460.0, dist);
+    alb = mix(alb, mix(palb, alb, fieldMelt), fieldK * (1.0 - far * 0.62)
                            * (0.25 + 0.75 * smoothstep(0.30, 0.52, n.y)));
   }
 

@@ -1,0 +1,22 @@
+[
+  {"name":"s76_aerial_430","time":0.5,
+   "code":"(() => { const g=window.__game; g.camera.position.set(0,430,0); for(let i=0;i<14;i++) window.__applyFog(1); })()",
+   "ex":0,"ey":430,"ez":0,"tx":0,"ty":0,"tz":-80},
+  {"name":"s76_aerial_430_east","time":0.5,
+   "code":"(() => { const g=window.__game; g.camera.position.set(0,430,0); for(let i=0;i<14;i++) window.__applyFog(1); })()",
+   "ex":0,"ey":430,"ez":0,"tx":180,"ty":0,"tz":0},
+  {"name":"s76_oblique_plain","time":0.5,
+   "code":"(() => { const g=window.__game; g.camera.position.set(0,42,-260); for(let i=0;i<14;i++) window.__applyFog(1); })()",
+   "ex":0,"ey":42,"ez":-260,"tx":0,"ty":8,"tz":-560},
+  {"name":"s76_plain_mid","time":0.5,
+   "code":"(() => { const g=window.__game; g.camera.position.set(0,180,-150); for(let i=0;i<14;i++) window.__applyFog(1); })()",
+   "ex":0,"ey":180,"ez":-150,"tx":0,"ty":0,"tz":-500},
+  {"name":"s76_mtn_north_eye","time":0.5,"ex":0,"ey":1.7,"ez":-225,"tx":0,"ty":90,"tz":-800},
+  {"name":"s76_mtn_closeup","time":0.5,"ex":0,"ey":40,"ez":-330,"tx":60,"ty":160,"tz":-780},
+  {"name":"s76_golden_street","time":0.70,"ex":-46,"ey":1.7,"ez":-30,"tx":-46,"ty":2.2,"tz":-90},
+  {"name":"s76_crowd_12m","time":0.5,
+   "code":"(() => { const g=window.__game; const ps=g.peds.peds.slice(0,9).map(p=>{const w=new g.THREE.Vector3(); (p.model||p.rig&&p.rig.root||p.mesh).getWorldPosition(w); return w;}); const c=new g.THREE.Vector3(); ps.forEach(w=>c.add(w)); c.divideScalar(ps.length); window.__pose={ex:c.x+10,ey:1.75,ez:c.z+8,tx:c.x,ty:1.2,tz:c.z}; })()"},
+  {"name":"s76_street_day","time":0.5,"ex":0,"ey":1.7,"ez":-8,"tx":0,"ty":2.0,"tz":-60},
+  {"name":"s74_drive","name2":"s76_drive","time":0.5,
+   "code":"(() => { const g=window.__game; const v=g.vehicles.nearest(g.player.pos,99999); if(v&&g.player.enterVehicle) g.player.enterVehicle(v); const w=new g.THREE.Vector3(); v.mesh.getWorldPosition(w); const f=new g.THREE.Vector3(Math.sin(v.heading),0,Math.cos(v.heading)); window.__pose={ex:w.x-f.x*6,ey:2.7,ez:w.z-f.z*6,tx:w.x+f.x*9,ty:1.2,tz:w.z+f.z*9}; })()"}
+]
