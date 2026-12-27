@@ -352,6 +352,26 @@ export const Assets = {
     return this.ready;
   },
 
+  // s77 HAIR PALETTE: two of the six templates ship golden/blond hair
+  // (Female_Dress 0.21,0.16,0.03; Male_Shirt 0.35,0.26,0.06) and daylight
+  // crowds kept resolving blondes — one plaza frame caught THREE (s77_crowd
+  // verdict). In Kathmandu hair is overwhelmingly jet black to dark brown.
+  // The Quaternius hair is a NAMED material (Hair/HairBase/Hair2), flat
+  // colour, no texture — and materials are deep-cloned per clone, so tinting
+  // here is per-instance safe. Rare lighter browns survive as variance.
+  tintHair(model) {
+    const HAIR = [0x14100d, 0x1a1410, 0x211a13, 0x2a1f16, 0x33261b, 0x0f0d0b];
+    model.traverse((o) => {
+      if (!(o.isMesh || o.isSkinnedMesh)) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!/^Hair/.test(m.name || '') || !m.color) continue;
+        const c = new THREE.Color(HAIR[Math.floor(Math.random() * HAIR.length)]);
+        m.color.copy(c).multiplyScalar(0.85 + Math.random() * 0.3);
+      }
+    });
+  },
+
   // Random rigged character, ready to animate. The hero's outfit
   // (Male_LongSleeve — the green shirt + jeans GLB) is excluded so
   // pedestrians never spawn as clones of the player (s14 evidence: two peds
@@ -362,6 +382,7 @@ export const Assets = {
       : this.chars;
     const pick = pool[Math.floor(Math.random() * pool.length)];
     const scene = deepClone(pick.template);
+    this.tintHair(scene); // s77: before any cloth tint reads m.color
     const rig = new Rig(scene);
     rig.clips = pick.rig.clips;
     return { scene, rig };
@@ -371,6 +392,7 @@ export const Assets = {
   cloneCharNamed(name) {
     const pick = this.chars.find((c) => c.template.name === name) || this.chars[0];
     const scene = deepClone(pick.template);
+    this.tintHair(scene); // s77: story givers / constables too — same crowd
     const rig = new Rig(scene);
     rig.clips = pick.rig.clips;
     return { scene, rig };
