@@ -11,6 +11,28 @@ const SIDEWALK = ROAD_HALF + 1.1;
 const PLAZA = roads[Math.floor(roads.length / 2)] + SPACING / 2;
 const PLAZA_R = 15; // stroll radius inside the temple square
 
+// s74 CLOTHING UNIFORMITY (s73 crowd_18m verdict: "army of white/blue
+// t-shirts"): the 6-template Quaternius pool leans hard on white and blue
+// tops, so every crowd resolved as one washed-out uniform. Per-ped tint of
+// the Shirt/Dress materials (materials are deep-cloned per ped, safe) from
+// Kathmandu street colours — women's kurti/sari brights, men's muted shirt
+// tones — with brightness jitter so adjacent same-hue peds don't twin.
+const KURTA = [0x8c2f39, 0xc46a1b, 0x2e6d64, 0xa83a5a, 0x3f6b35, 0xd99b2b, 0x7a4a8c, 0xb5527a, 0x27698c];
+const SHIRT = [0x6b5a3e, 0x7a3430, 0x3e5a48, 0x846a4a, 0x4a4a5e, 0x96502e, 0x5e6b46, 0x6e3d5c, 0x38566b, 0x9c8a54];
+function tintClothes(model) {
+  model.traverse((o) => {
+    if (!(o.isMesh || o.isSkinnedMesh)) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (!/^(Shirt|Dress)/.test(m.name || '') || !m.color) continue;
+      const pool = /^Dress/.test(m.name || '') ? KURTA : (Math.random() < 0.3 ? KURTA : SHIRT);
+      const c = new THREE.Color(pool[Math.floor(Math.random() * pool.length)]);
+      c.multiplyScalar(0.82 + Math.random() * 0.36); // SRGB-space jitter is fine for flat cloth
+      m.color.copy(c);
+    }
+  });
+}
+
 class Ped {
   // `core` peds haunt the central Thamel streets; others roam anywhere.
   // `plaza` peds wander the temple square instead of the sidewalks — the
@@ -19,6 +41,7 @@ class Ped {
     const { scene: model, rig } = Assets.cloneChar();
     this.model = model;
     this.rig = rig;
+    tintClothes(this.model); // s74: before the emissive pass below — it copies the tinted colour
     this.model.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = true; });
     scene.add(this.model);
     this.obstacles = obstacles;
