@@ -263,6 +263,11 @@ function peakField(t, r) {
   // The s64 height-keyed calm never fired on mid-envelope giants (their
   // apexes sit under 150 m pre-envelope), so the needle comb survived.
   let apex = 0;
+  // s77: gully depth of the WINNING cone (the one that produced the max h).
+  // Read by heightAt into _lastFlute right after the call — the bake then
+  // stores it per vertex so the shader can anchor its couloir shadows to
+  // the actual carved gullies instead of painting free-floating noise blobs.
+  let winFlute = 0;
   const rMin = Math.min(r, 1050);
   const list = BUCKETS[Math.floor((((t % 1) + 1) % 1) * AZ_CELLS)];
   for (let i = 0; i < list.length; i++) {
@@ -317,7 +322,10 @@ function peakField(t, r) {
     // Medium facet grain: LINEAR lattice noise inside each cone breaks the
     // corrugations into planar breaks (det's ±13 m was invisible on a 300 m
     // flank — the s46 closeup had zero rock structure). ~40-200 m cells.
-    const f = vnL(t, r / 190, 23, 3, p.fs);
+    // s77: facet grain moved vnL -> vnXL as well — its 63 m radial lattice
+    // rows (240/190*3) benched the giant flanks at r ~633/696/760, the same
+    // contour-row class as the det fix below; azimuth facet breaks stay.
+    const f = vnXL(t, r / 190, 23, 3, p.fs);
     // Gullies deepen toward the toe (real drainage cuts grow downslope) and
     // run right into the apron — the s45 carry-forward toe aprons were the
     // old fade-out zone. Apex keeps its calm (sharp carving at a summit tip
@@ -386,21 +394,41 @@ function peakField(t, r) {
     // Real horns are sharp but not IDENTICAL. Parabolic ease-out over the top
     // 15% of every cone (zero slope at the apex) turns each point into a
     // small dome — bulkier tips that hold snow like real summits.
-    const cr = c <= 0.85 ? c : 0.85 + 0.15 * (1 - Math.pow((1 - c) / 0.15, 2));
+    // s77 JOIN CREASE FIX (the s74 carry "faint contour-band arcs on the
+    // giants' snow faces", re-attributed in s77: the arcs survive every
+    // shader term kill — nosnowtex/nostrat/nopat/nogul/nobasehaze — so they
+    // are BAKED). The old parabolic dome cr = 0.85 + 0.15*(1-u^2) has slope
+    // 2 at the join (u=1) against the cone's slope 1 — a C1 break on a
+    // constant-c ring, which on a cone IS a contour arc. Every giant is
+    // 2-4 overlapping lobes at different heights, so each contributes its
+    // own ring: the family of concentric ripples under every summit
+    // (s77_leftgiant_crop). Hermite f(w) = -w^3+w^2+w, w=(c-0.85)/0.15:
+    // same endpoints (cr(0.85)=0.85, cr(1)=1), slope 1 at the join and 0 at
+    // the apex — the dome survives, the ring dies.
+    const w = (c - 0.85) / 0.15;
+    const cr = c <= 0.85 ? c : 0.85 + 0.15 * (-w * w * w + w * w + w);
     const h = p.H * cr * fl;
-    if (h > mx) mx = h;
+    if (h > mx) { mx = h; winFlute = fade * giantK * gully; }
   }
   _apexK = apex;
+  _lastFlute = winFlute;
   return mx;
 }
 // s64b: apex halo written by the last peakField call (single-threaded bake).
 let _apexK = 0;
+// s77: gully depth of the last peakField call's winning cone — heightAt
+// copies it out so the bake can store one flute value per grid vertex.
+let _lastFlute = 0;
 
 // The heightfield. az in radians (period TAU), r in metres. Returns metres.
+// s77: after each call, fluteAt() returns the winning cone's gully depth
+// (0 = uncarved). The bake reads it right after heightAt — single-threaded,
+// sequential, no extra peakField pass.
+export function fluteAt() { return _lastFlute; }
 export function heightAt(az, r) {
   const t = az / TAU;
   const env = envelope(r);
-  if (env <= 0.0001) return plainH(t, r);
+  if (env <= 0.0001) { _lastFlute = 0; return plainH(t, r); }
 
   // Highland pedestal under the giant band: massif gaps are passes at
   // ~14 m, not flat floor — the range never cuts to zero. (v2: 14 m and
@@ -437,7 +465,20 @@ export function heightAt(az, r) {
   // vengeance in s74v_crown5). Snow buries metre-scale relief: nearly all
   // of it. Surface interest at distance is the shader's snow texture +
   // couloir terms, not baked grain.
-  const snowCalm = 1.0 - smooth(150.0, 205.0, h) * 0.94;
+  // s77 SNOW-RAMP BAND FIX (the s74 carry re-attributed at term level: the
+  // two broad dark arcs on the NEAREST giant's face survive every shader
+  // kill — snowtex/strat/pat/gul/haze/couloir/scour/patch/detrelief — so
+  // they are baked). The near giant (r 560-700) is the only one where
+  // farCalm hasn't yet buried the det octaves, so its sub-snowline flank
+  // carries full-strength det that then fades out across the H-KEYED
+  // smooth(150,205,h) ramp — and any h-keyed amplitude ramp on a cone flank
+  // is a CONTOUR-ALIGNED band. s74 already ruled the giants carry no fine
+  // grain ("fine baked grain belongs to the foothill band"), so key the
+  // burial on r with a WIDE span: det fades over 545-700 (155 m, ~3x the
+  // old height band) — the tone change per metre drops below the band-
+  // perception threshold and merges with farCalm into one soft depth fade.
+  // Foothills (r < 540, h < 150) are untouched either way.
+  const snowCalm = 1.0 - smooth(545.0, 700.0, r) * 0.94;
   // s74 CONTOUR-TERRACE FIX (band probes s74_bandprobe: the wavy bands on
   // the giants survive no_snowtex AND no_snowrelief — they are BAKED det,
   // sub-snowline where snowCalm never fires). At giant distance every
@@ -458,15 +499,22 @@ export function heightAt(az, r) {
   // at the apex like everything else, only half-buried under snow (broad
   // ridge undulation shows through real snowfields; it was the 40-115 m
   // octaves that terraced), and it survives farCalm — that's its whole job.
+  // s77: its half-burial moves from the h ramp (a contour band, same class
+  // as the snowCalm fix above) to the same wide r fade.
   const broadCalm = calm * (0.30 + 0.70 * farCalm)
-                  * (1.0 - smooth(150.0, 205.0, h) * 0.45);
+                  * (1.0 - smooth(545.0, 700.0, r) * 0.45);
   h += (vnXL(t, v * 0.96, 17, 1, SEED + 55) - 0.5) * 26.0 * broadCalm * inBand;
   // The broad 92-lattice octave keeps a floor at the crest (a perfectly
   // clean edge = extruded plastic); fine octaves die into the halo.
-  const det = (vnL(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 28.0 * calmAll
-            + (vnL(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 12.0 * calmAll
-            + (vnL(t, v * 1.05, 92, 2, SEED + 33) - 0.5) * 14.0 * farCalm * (0.30 + 0.70 * calmAll)
-            + (vnL(t, v * 6.2, 320, 3, SEED + 45) - 0.5) * 5.0 * calmAll;
+  // s77: all four det octaves moved from vnL to vnXL — the LINEAR radial
+  // lattice benched cone flanks at every constant-r lattice row (100/67/229/
+  // 39 m rows) and the near giant's lower flank (the only place farCalm≈1)
+  // wore them as horizontal slope bands (s77_ny_map — row creases at r 600/
+  // 686). Azimuth stays linear: the planar facet raggedness is untouched.
+  const det = (vnXL(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 28.0 * calmAll
+            + (vnXL(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 12.0 * calmAll
+            + (vnXL(t, v * 1.05, 92, 2, SEED + 33) - 0.5) * 14.0 * farCalm * (0.30 + 0.70 * calmAll)
+            + (vnXL(t, v * 6.2, 320, 3, SEED + 45) - 0.5) * 5.0 * calmAll;
   h += det * inBand;
 
   // s48b APRON DRAINAGE: the 380-600 m apron (between the city edge and the
@@ -519,11 +567,14 @@ export function heightParts(az, r) {
 }
 
 const FIELD_VERT = `
+attribute float aFlute;
 varying vec3 vWorld;
 varying vec3 vNorm;
+varying float vFlute;
 void main() {
   vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
   vNorm = normalize(normal);
+  vFlute = aFlute;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
@@ -548,6 +599,7 @@ uniform sampler2D uSnowDiff;
 uniform sampler2D uSnowNor;
 varying vec3 vWorld;
 varying vec3 vNorm;
+varying float vFlute;
 
 const float TAU = 6.28318530718;
 float hash1(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
@@ -842,7 +894,16 @@ void main() {
   // sub-pixel steep flicker turned them into radiating white spikes with
   // dotted dark rows on the summits (5x zoom evidence).
   float couloir = smoothstep(0.40, 0.52, rib) * (1.0 - far * 0.18)
-                * mix(smoothstep(0.28, 0.50, steep), 0.5, far * 0.6);
+                * mix(smoothstep(0.28, 0.50, steep), 0.5, far * 0.6)
+  // s77 FLUTE ANCHOR (term isolation in s77_iso: with every other term
+  // killed the two dark arcs on the near giant's smooth crest face tracked
+  // EXACTLY to this term — the rib product painted free-floating shadow
+  // blobs where nothing is carved, and the eye reads them as smudges).
+  // The bake now stores each vertex's gully depth (aFlute/vFlute, 0 on
+  // smooth faces) — couloir shadow may only paint inside actual carved
+  // gullies, which is what s64's "gated on the giants' broad flutes"
+  // meant all along.
+                * smoothstep(0.03, 0.18, vFlute);
   // s64 WIND-SCOUR: irregular patches where the cap thins to bare rock
   // (steep-biased, hard thresholded). Without any rock through the snow the
   // cap is one continuous white blanket — the "pasted cardboard" read.
@@ -1142,10 +1203,16 @@ export function buildRidgeField(scene) {
 
   // Height grid, azimuth-wrapping
   const H = new Float32Array(AZ * RRt);
+  // s77: per-vertex gully depth of the winning cone — the shader anchors its
+  // couloir shadows to actual carved gullies (s77 couloir-blob attribution:
+  // the (t,y)-keyed rib product painted two free-floating dark blobs on the
+  // near giant's smooth crest face, term-isolated in s77_iso).
+  const FL = new Float32Array(AZ * RRt);
   for (let j = 0; j < RRt; j++) {
     const r = radii[j];
     for (let i = 0; i < AZ; i++) {
       H[j * AZ + i] = heightAt((i / AZ) * TAU, r);
+      FL[j * AZ + i] = fluteAt();
     }
   }
 
@@ -1221,6 +1288,7 @@ export function buildRidgeField(scene) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute('aFlute', new THREE.BufferAttribute(FL, 1));
   geo.setIndex(indices);
   geo.computeBoundingSphere();
 

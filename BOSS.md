@@ -3924,3 +3924,49 @@ Crowd re-judge tools/s76_crowd.mjs (18 m / 8 m / plaza-wide). s76c_crowd_18m:
 tops now teal / green / white / cream / tan / brick / rose / steel blue, no
 adjacent purple pair, foreground pair no longer twins. PASS. (8 m shot was a
 plinth closeup — camera framing, not a defect.)
+
+## Session 77 (this env) — fresh-eyes sweep: hair palette; the s74 "contour
+## band" carry finally dies by term isolation (with a harness lesson)
+Battery tools/s77_fresheyes.mjs (11 views) + corrected re-sweep tools/s77b_resweep.mjs
+(dawn/dusk times fixed — 0.05/0.80 are night by design; 0.22-0.26/0.74 are the real
+windows), term-kill batteries tools/s77_mtnterms*.mjs, isolation tools/s77_iso.mjs,
+verify tools/s77_verify.mjs.
+
+### Verdicts and fixes
+- PED HAIR: one plaza frame caught THREE blondes (Female_Dress 0.21,0.16,0.03 and
+  Male_Shirt 0.35,0.26,0.06 ship golden hair; 2 of 6 templates). cloneChar/
+  cloneCharNamed now tint Hair* with a jet-black..dark-brown palette (s77h verify:
+  no blondes, plausible mix). PASS.
+- MOUNTAIN GIANTS, left: concentric RIPPLE RINGS under every summit — the s74
+  "tip round" parabolic dome has slope 2 at the c=0.85 join vs the cone's slope 1
+  (C1 break on a constant-c ring = contour arc; every lobe contributes one).
+  Hermite f(w)=-w^3+w^2+w, w=(c-0.85)/0.15: same endpoints, slope 1 at the join,
+  0 at apex. Rings gone (s77f crop). Numeric probe: jumps cluster at the old join.
+- MOUNTAIN GIANTS, right: TWO BROAD DARK ARCS on the smooth crest face. Kill
+  journey: every shader term kill SURVIVED individually — because the probe
+  harness RESET the fragment shader on every patch call, so every "stack" only
+  ever had its LAST patch active. Fixed with __patchAll (one combined replace set).
+  Real bisect: all-killed = CLEAN; h1 clean; h2 arcs; q2 isolates; single-active
+  attribution (tools/s77_iso.mjs): ONLY couloir shows them. The s64 rib product
+  painted free-floating shadow blobs on smooth crest faces where nothing is
+  carved (visualized with a couloir-grayscale probe: 2 isolated tadpole blobs).
+  FIX: the bake now stores per-vertex gully depth (aFlute -> vFlute, written by
+  heightAt/fluteAt from the winning cone) and the couloir shadow is gated by
+  smoothstep(0.03, 0.18, vFlute) — shadows only inside actual carved gullies.
+  Arcs GONE (s77h crop); couloir cue survives on carved flanks (s77v2_closeup).
+- Also landed (each A/B'd, no regression): snowCalm/broadCalm snow ramps re-keyed
+  from the h band smooth(150,205) (a contour-aligned amplitude ramp) to a wide
+  r fade smooth(545,700); the four det octaves + facet grain f moved vnL -> vnXL
+  (linear radial lattice rows benched cone flanks at constant-r rows — s77_ny_map
+  showed the row creases; azimuth facet raggedness kept).
+
+### Judged after (harsh)
+mtn_eye: giants clean — no rings, no arcs, no streaks; couloirs only in flutes.
+mtn_closeup: flute chevrons read as carving, not stains. golden/street/night/
+aerial/oblique/drive: hold at the accepted s76 state; hair fix verified in-crowd.
+- CARRY: aerial still reads as a uniform haze disc at 430 m (matches the accepted
+  s76 verdict — city intentionally melts; revisit only if the fog model changes);
+  giants' faces could still take more slab form at closeup (s75 broad octave is
+  subtle at the closest views).
+- GATES: build passes; bughunt clean (bad:[], ERRORS none, 127 vehicles, all
+  finite); story end-to-end 7/7 chapters, cash 3350, posOk, no errors.
