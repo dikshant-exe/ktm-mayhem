@@ -3819,3 +3819,64 @@ still show soft radial-fold "theater curtain" reads at grazing angles.
   errors; perf2 desktop 9315 calls / 9.14M tris, phone 2546 / 3.86M
   (phone slightly BETTER than s73; desktop +4% = variance, zero geometry
   added — all changes are heightfield/shader math).
+
+## Session 75 (this env) — the s74 carries die at term level: scrawl =
+## rock diffuse tint, terrace band = paddy-roll creases, curtains = uniform
+## drainage, herringbone = flute sawtooth
+Battery through tools/s72judge.mjs, term kills through tools/s75_termkill.mjs
+(9 kills x 3 cameras), snow kills tools/s75_snowkill.mjs, geometry probes via
+node heightAt sampling. Every fix below is term-attributed, not guessed.
+
+### Verdicts, each root-caused
+- DARK SCRAWL/SMUDGE STAINS on every foothill face, every view (the s73
+  "soft dark smudge" carry, s74's 120-320 m death gate did NOT cure it):
+  s75 term kills — norocktint cleans all three cameras, nogul/nopat/nostrat/
+  norocknor leave it. It is the rock_06 DIFFUSE tint, mipping into mud marks
+  at dist 100-350 m — and its clean window (inside ~120 m) is unreachable:
+  no gameplay camera gets within 300 m of these faces (city corner 325 m,
+  foothills 400+). Dead weight everywhere it can be seen. REMOVED (tint +
+  texture load; normals kept — lighting can't stain).
+- PALE CONTOUR BAND + terraced slopes across the foothill rim: NOT shader
+  (nobasehaze/noparity leave it). heightAt curvature probe: spikes at
+  r 456/504/552/600 — exactly plainH's roll lattice rows (48/150 m LINEAR
+  interp, C1 creases). The paddy roll ran at full strength on MOUNTAIN
+  FLANKS past r 470: horizontal derivative breaks at 11-22 deg slope jumps.
+  Fix: roll fades out over 415-470 (paddy roll belongs on the plain).
+- APRAON THEATER CURTAINS at grazing: the apron drainage was 72 uniformly-
+  present radial gullies = one regular corrugation. Fix: (1) drainage
+  CLIMBS — gullies keyed to local h (carve only where ground rises; flat
+  inter-cone apron stays quiet), (2) DROPOUT — ~half absent via
+  smooth(0.28,0.52,gd), spacing 72->61, amp 20->16.
+- FLAT SATIN GIANTS: farCalm buried all baked form past r 700 and every
+  surviving shader term is stripe or dither. Fix: one BROAD slab octave
+  (~250 m cells, 17 az x r/240*0.96 radial, +-13 m) surviving farCalm,
+  calmed at apex, half-buried under snow. Interp is LINEAR in azimuth /
+  SMOOTH in radius (new vnXL): vertical slab-edge creases survive, radial
+  creases (contour benches on a cone) cannot.
+- Faint contour arcs on giant snow faces (s74 carry): the flute modulating
+  fields (sel/mw/sw) were LINEAR-lattice -> crease rows on flanks. Switched
+  to smoothstep interp (they only modulate amplitude/phase, never form;
+  the gully/spur triangle wave stays linear).
+- HERRINGBONE zigzag on the giants' upper snow faces (exposed once the
+  tint scrawl died): s75z_nosnowtex proved it BAKED — the flute carving's
+  lit/shade, meander-bent into chevrons, no longer masked. Two-part fix:
+  (a) apex flute floor 0.07 -> 0.02 (safe now: fade actually applies, tips
+  rounded, facet noise calmed — the real needle fixes), (b) GIANT SAWTOOTH
+  CALM — flute/facet deviations x 0.6 in the giant band (smooth 560-700 r);
+  foothill carving untouched.
+
+### Judged state after fixes (harsh)
+mtn_north_eye: PASS — faceted sage foothills, structured giants, no
+scrawl/bands/needles. mtn_closeup: chevrons now read as soft natural
+fluting; faces carry slab form. oblique_plain: curtains gone, remaining
+soft base wash reads as valley haze. golden_street/street views: clean
+peak backdrop. Night + drive + aerial regression-checked: hold.
+- CARRY: outer plain at 430 m aerial still melts into soft olive blobs
+  (voronoi paddy at far mip) — pre-existing, needs term probes; ped
+  clothing uniformity (s71b); base-haze band could spread its y ramp if it
+  ever sharpens; perf2 teardown crash (known, non-fatal).
+- GATES: build passes; bughunt clean (bad:[], ERRORS none, 125 vehicles,
+  all finite); story end-to-end 7/7 chapters, cash 3350, posOk, no errors;
+  perf2 desktop 9345 calls / 9.03M tris, phone 2593 / 3.93M (variance band,
+  zero geometry added — all heightfield/shader edits; one 0.9 MB texture
+  load REMOVED).

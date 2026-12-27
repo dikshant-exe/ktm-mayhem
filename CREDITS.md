@@ -50,10 +50,13 @@ from the https://github.com/shorepine/kenney mirror.
 
 ## Mountain backdrop textures (s73, CC0, Poly Haven)
 
-- Rock: Poly Haven "rock_06" (diffuse + normal, 1k, tiled in the ridge
-  shader) — https://polyhaven.com/a/rock_06 (CC0).
 - Snow: Poly Haven "snow_02" (diffuse + normal, 1k, tiled on the snow
   fields) — https://polyhaven.com/a/snow_02 (CC0).
+- Rock: Poly Haven "rock_06" normal map (1k) —
+  https://polyhaven.com/a/rock_06 (CC0). s75: the rock_06 DIFFUSE tint
+  was removed from the shader (it mipped into dark scrawl stains at every
+  gameplay-reachable distance); only the normal map is still used, so
+  ridge_cliff_diff.jpg is no longer loaded.
 - Files: public/textures/ridge_cliff_*.jpg, ridge_snow_*.jpg (renamed
   copies; ridge_cliff_* now carries rock_06 after the s73v1 cliff_side
   strata-aliasing verdict).

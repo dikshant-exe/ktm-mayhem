@@ -81,6 +81,20 @@ function ridgedL(tu, tv, fu, fv, s) {
   return r * r;
 }
 
+// s75: mixed-interpolation twin — LINEAR in u (azimuth) so broad-octave
+// cells keep their vertical slab-edge creases, SMOOTH in v (radius) so the
+// lattice rows never bench a cone flank horizontally (r ~ height on a cone,
+// so radial creases = contour terraces — the s70 lesson at octave scale).
+function vnXL(tu, tv, fu, fv, s) {
+  const x = tu * fu, y = tv * fv;
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const uy = fy * fy * (3 - 2 * fy);
+  const x0 = ((ix % fu) + fu) % fu, x1 = (x0 + 1) % fu;
+  const a = ih(x0, iy, s), b = ih(x1, iy, s), c = ih(x0, iy + 1, s), d = ih(x1, iy + 1, s);
+  return a + (b - a) * fx + (c - a) * uy + (a - b - c + d) * fx * uy;
+}
+
 const TAU = Math.PI * 2;
 const SEED = 7137;
 
@@ -117,9 +131,17 @@ function plainH(t, r) {
   // Fades in past the city annulus (flat at y=0.01, so the roll is ~0 at
   // r=336) and is floored at +0.3 so the surface never dips under it.
   const k = smooth(336, 420, r);
+  // s75 CONTOUR-BAND ROOT CAUSE (s75_hprobe2: curvature spikes at r 456 /
+  // 504 / 552 / 600 — exactly the 48 and 150 lattice rows): the roll's
+  // LINEAR lattice has C1 crease rows, and the roll ran at full strength on
+  // the mountain flanks past r 470 — every slope carried horizontal
+  // derivative breaks at 11-22 deg slope jumps, rendered as the pale
+  // contour band across the foothill rim plus general terracing. Paddy roll
+  // belongs on the plain only: fade it out where the peak field takes over.
+  const rollK = k * (1.0 - smooth(415, 470, r));
   const roll = (vnL(t, r / 150, 240, 1, SEED + 23) - 0.5) * 7.0
              + (vnL(t, r / 48, 620, 1, SEED + 87) - 0.5) * 2.4;
-  return k * (5.0 + roll);
+  return k * 5.0 + roll * rollK;
 }
 
 // ---------- s45 EXPLICIT PEAK FIELD ----------
@@ -276,15 +298,22 @@ function peakField(t, r) {
     // swirls (s48 closeup verdict) and on rock faces as wavy drapery folds
     // (the s47b carried-forward east verdict). Real gullies run STRAIGHT
     // courses: meander cut to 0.3 and stretched to 520 m.
-    const mw = (vnL(t, r / 520, 41, 2, p.fs + 31) - 0.5) * 0.3;
+    // s75 FLUTE-JOIN CREASES (the s74 carry "faint contour-band arcs on the
+    // left giant's snow face"): these three slow modulating fields were
+    // LINEAR-lattice — C1 crease rows at every lattice line, which on a cone
+    // flank (r ~ height) rendered as faint horizontal arcs across the
+    // carving. They only modulate amplitude/phase, never form, so smoothstep
+    // interpolation is strictly better here: same variation, no crease rows.
+    // (The gully/spur triangle wave stays linear — those cusps ARE the rock.)
+    const mw = (vn(t, r / 520, 41, 2, p.fs + 31) - 0.5) * 0.3;
     // s64b IRREGULAR SPACING: uniform flute rhythm = pleated drapery, the
     // exact fabric read that keeps coming back on the snow faces. A slow
     // spacing warp slides the gully lines apart and together so the rhythm
     // is irregular the way real spurs are.
-    const sw = (vnL(t * 2.3, r / 260, 19, 2, p.fs + 71) - 0.5) * 1.6;
+    const sw = (vn(t * 2.3, r / 260, 19, 2, p.fs + 71) - 0.5) * 1.6;
     const x = th * p.nS + p.ph + mw * p.nS + sw;
     const tri = Math.abs(((x / Math.PI) % 2 + 2) % 2 - 1); // 0 gully .. 1 spur crest
-    const sel = vnL(th / 4.0 + p.ph, r / 320, 5, 2, p.fs + 47);
+    const sel = vn(th / 4.0 + p.ph, r / 320, 5, 2, p.fs + 47);
     // Medium facet grain: LINEAR lattice noise inside each cone breaks the
     // corrugations into planar breaks (det's ±13 m was invisible on a 300 m
     // flank — the s46 closeup had zero rock structure). ~40-200 m cells.
@@ -309,7 +338,13 @@ function peakField(t, r) {
       // The flutes converge at the tip by construction, so even a quarter
       // strength there reads as spikes. Floor 0.07: the summit is one clean
       // point; the flanks keep their carving.
-      smooth(0.06, 0.16, c) * (0.07 + 0.74 * smooth(1.0, 0.5, c)),
+      // s75 HERRINGBONE FIX (s75 closeup after the tint kill exposed it):
+      // 0.07 still left ~3% flute deviation on the upper face — on snow that
+      // resolved as periodic chevron zigzag shading (woven herringbone) at
+      // closeup range. With fade actually applied, tips rounded and facet
+      // noise calmed (the real needle fixes), the floor can go near zero:
+      // flutes die completely at the tip, the flanks keep everything.
+      smooth(0.06, 0.16, c) * (0.02 + 0.79 * smooth(1.0, 0.5, c)),
       smooth(0.04, 0.12, c),
       small);
     // s48 IRON-SHEET FIX: amp now swings 0.28..1.0 — weak spurs carve as
@@ -329,11 +364,21 @@ function peakField(t, r) {
     // or lobes). Calm f in the top band; the flanks keep their planar
     // breaks.
     const facCalm = 1.0 - 0.9 * smooth(0.55, 0.93, c);
+    // s75 GIANT SAWTOOTH CALM (s75z_nosnowtex probe: with the snow texture
+    // masked the left giant's face shows periodic zigzag lit/shade — the
+    // BAKED flute carving itself, meander-bent into chevrons, shading on
+    // snow where shader stripes used to hide it). The giants' form comes
+    // from cones/arêtes/lobes and the shader's couloir stripes; their flute
+    // corrugation only adds the sawtooth read at distance. Calm the flute
+    // deviations 40% for giant-band samples; foothills (430-640) keep
+    // everything — their crisp facet carving is what makes the front read.
+    const giantK = 1.0 - smooth(560.0, 700.0, r) * 0.4;
     // s74: `fade` was computed but NEVER APPLIED — the fl refactor dropped
     // the multiplication, so every s64/s74 apex-calm tuning was dead code
     // and converging flute crests carved the tips at full strength (the
     // immortal needle crown). Applied to the flute deviations again.
-    const fl = (1 + fade * (0.20 * spur - (0.22 + 0.22 * (1 - c)) * gully)) * (1 + (f - 0.5) * 0.3 * facCalm);
+    const fl = (1 + fade * giantK * (0.20 * spur - (0.22 + 0.22 * (1 - c)) * gully))
+             * (1 + (f - 0.5) * 0.3 * facCalm * giantK);
     // s74 TIP ROUND: the silhouetted "needle crown" is a cluster of separate
     // cone tips (silprobe2: peaks at -151/-99/-20 m arc within ~150 m), and
     // each straight-flank cone point is ~3 px wide at city distance — a comb
@@ -402,6 +447,20 @@ export function heightAt(az, r) {
   // foothill band, where it still reads as facets.
   const farCalm = 1.0 - smooth(560.0, 700.0, r) * 0.85;
   const calmAll = calm * snowCalm * farCalm;
+  // s75 BROAD SLAB FORM (the s74 carry "giant faces read slightly flat"):
+  // farCalm buried ALL baked relief past r 700 — the s74 terrace fix threw
+  // out the form with the noise. Every surviving shader term on a giant is
+  // either a stripe (couloir) or dither; real massifs read at distance
+  // through 200-400 m SLABS — whole flank segments standing proud or sunk,
+  // catching the sun as facets. One broad, near-isotropic octave (~250 m
+  // cells: 17 az cells at the giant band + r/240*0.96 radial), far too wide
+  // to alias into contour terraces (each cell spans the whole flank). Calmed
+  // at the apex like everything else, only half-buried under snow (broad
+  // ridge undulation shows through real snowfields; it was the 40-115 m
+  // octaves that terraced), and it survives farCalm — that's its whole job.
+  const broadCalm = calm * (0.30 + 0.70 * farCalm)
+                  * (1.0 - smooth(150.0, 205.0, h) * 0.45);
+  h += (vnXL(t, v * 0.96, 17, 1, SEED + 55) - 0.5) * 26.0 * broadCalm * inBand;
   // The broad 92-lattice octave keeps a floor at the crest (a perfectly
   // clean edge = extruded plastic); fine octaves die into the halo.
   const det = (vnL(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 28.0 * calmAll
@@ -422,12 +481,24 @@ export function heightAt(az, r) {
   // lattice; spurs between gullies lift slightly so the cuts read.
   const apron = smooth(355, 430, r) * (1.0 - smooth(540, 680, r));
   if (apron > 0.001) {
-    const gw = (vnL(t, r / 130, 60, 2, SEED + 555) - 0.5) * 2.6;
-    const gx = t * 72 + gw;
+    const gw = (vnL(t, r / 130, 60, 2, SEED + 555) - 0.5) * 3.2;
+    const gx = t * 61 + gw;
     const tri = Math.abs((((gx % 1) + 1) % 1) * 2 - 1); // 1 at gully centre-line
     const gd = vnL(t, r / 210, 24, 2, SEED + 777);
-    const gully = Math.pow(tri, 1.7) * (0.35 + 0.65 * gd * gd) * 20.0;
-    const spur = Math.pow(1 - tri, 2.2) * 5.0 * (0.3 + 0.7 * gd);
+    // s75 CURTAIN FIX: 72 uniformly-present gullies = one regular radial
+    // corrugation around the whole valley — at grazing angles that IS a
+    // theater curtain, whatever the intent. Two changes: (1) DRAINAGE
+    // CLIMBS — gullies only carve where the ground actually rises (cone
+    // toes, the rim ramp); on the flat inter-cone apron the old field kept
+    // carving full-depth channels over horizontal ground, the exact
+    // "radiating folds on a flat sheet" read. (2) DROPOUT — ~half the
+    // gullies (low gd) are absent: one deep channel, then quiet surface,
+    // then another — clumpy drainage instead of uniform pleats. Spacing
+    // 72 -> 61 so the surviving channels read individually.
+    const gullOn = smooth(0.28, 0.52, gd);
+    const climbK = smooth(8.0, 26.0, h);
+    const gully = Math.pow(tri, 1.7) * (0.35 + 0.65 * gd * gd) * 16.0 * gullOn * climbK;
+    const spur = Math.pow(1 - tri, 2.2) * 4.0 * (0.3 + 0.7 * gd) * gullOn * climbK;
     h += (-gully + spur) * apron;
   }
 
@@ -855,18 +926,12 @@ void main() {
   // ~520 m where the foothill front's own facets take over.
   float rockTexK = smoothstep(0.30, 0.55, steep) * (1.0 - smoothstep(0.35, 0.75, snowK))
                  * (1.0 - smoothstep(300.0, 520.0, dist));
-  // s74 TINT/FORM SPLIT (s74k term kills — the s73 "soft dark smudge" carry),
-  // TIGHTENED after the s74 term probes (no_rocktex = clean faceted green
-  // foothills, baseline = rust-brown mud smears): the tint's 16 m tiles mip
-  // into smudges wherever the faces sit 250 m+ out — which is EVERY city
-  // view of the foothill front (430-640 m out, dist 250-450). Death moved
-  // to 120-320 m: only genuinely close faces keep photographic grain.
-  // The fracture NORMALS keep their own far fade (they read as rock at mid).
-  float rockTintK = rockTexK * (1.0 - smoothstep(120.0, 320.0, dist));
-  if (rockTintK > 0.02) {
-    vec3 rt = texture2D(uRockDiff, tuv).rgb * 1.35;
-    alb *= mix(vec3(1.0), rt, rockTintK);
-  }
+  // s75 TINT REMOVED (root cause, s75 term kills): the rock_06 DIFFUSE tint
+  // was the dark scrawl/smudge stain on every foothill face in every view —
+  // at 16 m/tile it mips into mud marks well inside its old gates, and its
+  // usable window (inside ~120 m) is unreachable: no gameplay camera gets
+  // within 300 m of these faces. Killed outright; the fracture NORMALS stay
+  // (lighting-only, no stain possible) with the same distance gate.
   if (rockTexK > 0.02) {
     vec3 rn = texture2D(uRockNor, tuv).xyz * 2.0 - 1.0;
     n = normalize(n + rockTexK * 0.5 * (rn.x * Tg + rn.y * vec3(0.0, 1.0, 0.0)));
@@ -1183,7 +1248,8 @@ export function buildRidgeField(scene) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   };
-  tex('textures/ridge_cliff_diff.jpg', true, (t) => { uniforms.uRockDiff.value = t; });
+  // s75: rock_06 DIFFUSE no longer loaded (tint removed — scrawl root cause);
+  // uRockDiff stays as a white 1x1 placeholder (probe harness keys on it).
   tex('textures/ridge_cliff_nor.jpg', false, (t) => { uniforms.uRockNor.value = t; });
   tex('textures/ridge_snow_diff.jpg', true, (t) => { uniforms.uSnowDiff.value = t; });
   tex('textures/ridge_snow_nor.jpg', false, (t) => { uniforms.uSnowNor.value = t; });
