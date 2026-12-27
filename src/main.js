@@ -100,6 +100,32 @@ const sky = new Sky(scene);
   if (btn) btn.textContent = original;
 }
 const WORLD = { half: WORLD_HALF };
+// s74 AERIAL POLKA ROOT CAUSE: every plain texture is ONE tile repeated
+// (groundTex 14x14, outerTex 3x3). Random stamps give each tile a random
+// MEAN colour, and trilinear mip cross-fade between neighbours turns that
+// per-tile DC error into soft polka circles at the tile period — 37.7 m on
+// groundTex, 333 m on outerTex: exactly the blob sizes in the s74 aerial
+// probes. balanceTileMean() pulls the tile's average back to a fixed target
+// (a uniform half-alpha overlay toward C = 2*target - mean hits the target
+// exactly), so every mip level averages to the same tone and the cross-fade
+// is invisible. High-frequency detail survives; blob contrast halves, which
+// the far field wants anyway.
+function balanceTileMean(ctx, w, h, target) {
+  const d = ctx.getImageData(0, 0, w, h).data;
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < d.length; i += 16) { // every 4th px is plenty
+    r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
+  }
+  r /= n; g /= n; b /= n;
+  const cr = Math.max(0, Math.min(255, 2 * target[0] - r));
+  const cg = Math.max(0, Math.min(255, 2 * target[1] - g));
+  const cb = Math.max(0, Math.min(255, 2 * target[2] - b));
+  ctx.fillStyle = `rgb(${cr | 0},${cg | 0},${cb | 0})`;
+  ctx.globalAlpha = 0.5;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = 1;
+}
 // Kathmandu valley floor: dusty tan dirt, patchy dry grass, scattered grit.
 // One tiled detail texture + one huge soft blotch overlay to kill the tiling.
 function makeGroundDetailTexture() {
@@ -150,6 +176,17 @@ function makeGroundDetailTexture() {
     ctx.ellipse(x, y, 1 + Math.random() * 2.2, 1 + Math.random() * 1.8, Math.random() * 3, 0, Math.PI * 2);
     ctx.fill();
   }
+  // s74: zero-mean fine grain — bright/dark speck pairs keep the tile's DC
+  // stable so mips average to a flat tone (kills the tile-period polka) while
+  // the near field keeps visible grit.
+  for (let i = 0; i < 3600; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512;
+    const dk = Math.random() < 0.5;
+    const v = dk ? 60 + Math.random() * 30 : 190 + Math.random() * 40;
+    ctx.fillStyle = `rgba(${v},${v - 8},${dk ? v - 26 : v - 20},0.5)`;
+    ctx.fillRect(x, y, 1.2, 1.2);
+  }
+  balanceTileMean(ctx, 512, 512, [150, 127, 95]); // #967f5f base mean
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
@@ -197,6 +234,10 @@ function makeGroundMacroTexture() {
       18 + Math.random() * 46, 14 + Math.random() * 40, Math.random() * 3,
       214, 202, 172, 0.06 + Math.random() * 0.09);
   }
+  // s74: NOT tile-mean-balanced — the same texture covers every city block
+  // interior, so a mean-fixing veil would tint the whole district. Its ring
+  // piece is a mild polka contributor; accept unless the post-fix aerial
+  // still shows ring-period circles.
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
@@ -211,6 +252,7 @@ const ground = new THREE.Mesh(
 );
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
+ground.userData.probe = 'groundtex'; // s74: evidence rigs toggle plain layers
 scene.add(ground);
 // Macro blotch overlay (slightly above, multiply blend, no tiling read).
 // s14 BUG: as one whole-world plane it multiplied OVER the dark asphalt too —
@@ -260,6 +302,7 @@ macroTex.repeat.set(2, 2);
   const macroGeo = BufferGeometryUtils.mergeGeometries(pieces);
   macroGeo.rotateX(-Math.PI / 2);
   const macroGround = new THREE.Mesh(macroGeo, macroMat);
+  macroGround.userData.probe = 'macro'; // s74
   macroGround.position.y = 0.008;
   macroGround.renderOrder = 1;
   scene.add(macroGround);
@@ -288,18 +331,22 @@ const m4 = new THREE.Matrix4();
     // s46: the big 60-180px ellipses at alpha 0.3-0.5 resolved as giant
     // smooth pancake blobs (fresh-eyes aerial + south-band verdict) —
     // smaller, fainter, and more numerous for texture without the blobs.
+    // s74: alpha 0.15-0.28 still polka'd at the 333 m tile period from the
+    // 430 m game camera (s74_no_outer_macro: the ellipses ARE the polka).
+    // Smaller + fainter again, and the tile gets mean-balanced below so the
+    // trilinear cross-fade has no DC error to circle.
     const v = 84 + Math.random() * 70;
-    octx.fillStyle = `rgba(${v},${v - 6},${v - 32},${0.15 + Math.random() * 0.13})`;
+    octx.fillStyle = `rgba(${v},${v - 6},${v - 32},${0.10 + Math.random() * 0.09})`;
     octx.beginPath();
-    octx.ellipse(Math.random() * 1024, Math.random() * 1024, 26 + Math.random() * 90, 20 + Math.random() * 70, Math.random() * 3, 0, Math.PI * 2);
+    octx.ellipse(Math.random() * 1024, Math.random() * 1024, 14 + Math.random() * 46, 10 + Math.random() * 34, Math.random() * 3, 0, Math.PI * 2);
     octx.fill();
   }
-  for (let i = 0; i < 110; i++) {
+  for (let i = 0; i < 130; i++) {
     // dry-grass olive sweeps
     const g = 78 + Math.random() * 36;
-    octx.fillStyle = `rgba(${g + 18},${g + 6},${g - 32},${0.13 + Math.random() * 0.12})`;
+    octx.fillStyle = `rgba(${g + 18},${g + 6},${g - 32},${0.10 + Math.random() * 0.09})`;
     octx.beginPath();
-    octx.ellipse(Math.random() * 1024, Math.random() * 1024, 20 + Math.random() * 70, 14 + Math.random() * 50, Math.random() * 3, 0, Math.PI * 2);
+    octx.ellipse(Math.random() * 1024, Math.random() * 1024, 12 + Math.random() * 40, 8 + Math.random() * 28, Math.random() * 3, 0, Math.PI * 2);
     octx.fill();
   }
   for (let i = 0; i < 3000; i++) {
@@ -307,11 +354,21 @@ const m4 = new THREE.Matrix4();
     octx.fillStyle = `rgba(${v},${v - 8},${v - 26},${0.1 + Math.random() * 0.18})`;
     octx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
   }
+  // s74: zero-mean fine grain + tile-mean balance (see balanceTileMean) —
+  // the outer annulus owns the far plain's identity, so its per-tile DC
+  // error was the loudest polka of all.
+  for (let i = 0; i < 5200; i++) {
+    const dk = Math.random() < 0.5;
+    const v = dk ? 66 + Math.random() * 30 : 178 + Math.random() * 42;
+    octx.fillStyle = `rgba(${v},${v - 6},${dk ? v - 30 : v - 22},0.45)`;
+    octx.fillRect(Math.random() * 1024, Math.random() * 1024, 1.6, 1.6);
+  }
+  balanceTileMean(octx, 1024, 1024, [110, 108, 86]); // #6e6c56 base mean
   const outerTex = new THREE.CanvasTexture(oc);
   outerTex.wrapS = outerTex.wrapT = THREE.RepeatWrapping;
   outerTex.colorSpace = THREE.SRGBColorSpace;
   outerTex.anisotropy = 4;
-  outerTex.repeat.set(3, 3);
+  outerTex.repeat.set(5, 5); // s74: was 3 — smaller tile shrinks any residual tile-period read
   // Soft inner edge: the annulus tone boundary used to cut across the view
   // from the city-edge roads as a hard brown band (s14 A/B). Ramp alpha in
   // over its first ~38m via a radial alphaMap on the planar ring UVs.
@@ -334,6 +391,7 @@ const m4 = new THREE.Matrix4();
     new THREE.RingGeometry(WORLD.half - 12, 500, 64, 1),
     new THREE.MeshLambertMaterial({ color: 0xffffff, map: outerTex, alphaMap: fadeTex, transparent: true, roughness: 1, depthWrite: false })
   );
+  outer.userData.probe = 'outer'; // s74
   outer.rotation.x = -Math.PI / 2;
   outer.position.y = 0.01;
   outer.receiveShadow = false;
