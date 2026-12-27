@@ -3918,3 +3918,9 @@ s75d state (no regression — the mosaic was already invisible at that range).
 - GATES: build passes; bughunt clean (bad:[], ERRORS none, 119 vehicles, all
   finite); story end-to-end 7/7, cash 3350, posOk, no errors; perf2 desktop
   9193 calls / 9.10M tris, phone 2771 / 3.96M (variance band, shader-only).
+
+## Session 76b — ped clothing rebalance (the s71b carry)
+Crowd re-judge tools/s76_crowd.mjs (18 m / 8 m / plaza-wide). s76c_crowd_18m:
+tops now teal / green / white / cream / tan / brick / rose / steel blue, no
+adjacent purple pair, foreground pair no longer twins. PASS. (8 m shot was a
+plinth closeup — camera framing, not a defect.)
