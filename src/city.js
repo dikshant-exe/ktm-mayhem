@@ -438,7 +438,7 @@ function makeAsphaltTexture() {
       const x = cx + (Math.random() - 0.5) * 90, y = cy + (Math.random() - 0.5) * 90;
       const r = 40 + Math.random() * 80;
       const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, 'rgba(112,105,94,0.13)');
+      grad.addColorStop(0, 'rgba(112,105,94,0.20)');
       grad.addColorStop(1, 'rgba(112,105,94,0)');
       ctx.fillStyle = grad;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -450,7 +450,7 @@ function makeAsphaltTexture() {
       const x = cx + (Math.random() - 0.5) * 80, y = cy + (Math.random() - 0.5) * 80;
       const r = 35 + Math.random() * 70;
       const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, 'rgba(30,27,24,0.16)');
+      grad.addColorStop(0, 'rgba(30,27,24,0.26)');
       grad.addColorStop(1, 'rgba(30,27,24,0)');
       ctx.fillStyle = grad;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -459,14 +459,18 @@ function makeAsphaltTexture() {
   // Aggregate speckle — two passes, fine and coarse, tones relative to the
   // darker base. Still quiet in alpha (the s23 salt-blotch lesson stands);
   // relief lives in the bump/roughness map.
+  // s76: aggregate + patch alphas up ~1.6x — at mip + ACES the old quiet
+  // values compressed to one flat value and the near road read as poured
+  // clay (s76_fresheyes verdict; ani A/B 1/4/8/16 proved filtering was NOT
+  // the cause). Still under the s23 salt-blotch ceiling.
   for (let i = 0; i < 9000; i++) {
     const g = 76 + Math.random() * 34;
-    ctx.fillStyle = `rgba(${g},${g - 2},${g - 9},${0.07 + Math.random() * 0.09})`;
+    ctx.fillStyle = `rgba(${g},${g - 2},${g - 9},${0.10 + Math.random() * 0.14})`;
     ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 1.5);
   }
   for (let i = 0; i < 1600; i++) {
     const g = 58 + Math.random() * 30;
-    ctx.fillStyle = `rgba(${g},${g - 2},${g - 8},${0.08 + Math.random() * 0.08})`;
+    ctx.fillStyle = `rgba(${g},${g - 2},${g - 8},${0.11 + Math.random() * 0.12})`;
     ctx.fillRect(Math.random() * 512, Math.random() * 512, 2.6, 2.6);
   }
   // Wheel tracks: polished (darker + slightly oily) CONTINUOUS bands where
@@ -478,9 +482,9 @@ function makeAsphaltTexture() {
     const x = laneCenter(u);
     const band = ctx.createLinearGradient(x - 30, 0, x + 30, 0);
     band.addColorStop(0, 'rgba(32,29,26,0)');
-    band.addColorStop(0.28, 'rgba(32,29,26,0.10)');
-    band.addColorStop(0.5, 'rgba(32,29,26,0.24)');
-    band.addColorStop(0.72, 'rgba(32,29,26,0.10)');
+    band.addColorStop(0.28, 'rgba(32,29,26,0.14)');
+    band.addColorStop(0.5, 'rgba(32,29,26,0.34)');
+    band.addColorStop(0.72, 'rgba(32,29,26,0.14)');
     band.addColorStop(1, 'rgba(32,29,26,0)');
     ctx.fillStyle = band;
     ctx.fillRect(x - 30, 0, 60, 512);
@@ -489,12 +493,12 @@ function makeAsphaltTexture() {
   // meets footpath (everything the street doesn't sweep away). Warm tan,
   // fading inward over ~40px (≈0.8m).
   const edge = ctx.createLinearGradient(0, 0, 512, 0);
-  edge.addColorStop(0, 'rgba(148,136,112,0.30)');
-  edge.addColorStop(0.09, 'rgba(148,136,112,0.10)');
+  edge.addColorStop(0, 'rgba(148,136,112,0.40)');
+  edge.addColorStop(0.09, 'rgba(148,136,112,0.14)');
   edge.addColorStop(0.2, 'rgba(148,136,112,0)');
   edge.addColorStop(0.8, 'rgba(148,136,112,0)');
-  edge.addColorStop(0.91, 'rgba(148,136,112,0.10)');
-  edge.addColorStop(1, 'rgba(148,136,112,0.30)');
+  edge.addColorStop(0.91, 'rgba(148,136,112,0.14)');
+  edge.addColorStop(1, 'rgba(148,136,112,0.40)');
   ctx.fillStyle = edge;
   ctx.fillRect(0, 0, 512, 512);
   // Cracks: hairline, faint — heavy black scribbles tile every 12m and read
@@ -2776,6 +2780,129 @@ export function buildCity(scene) {
       holes.setMatrixAt(i, m4);
     }
     cityGroup.add(holes);
+  }
+
+  // --- Manhole covers (instanced decals, s76) ---
+  // The near-field carriageway had literally nothing on it for 10 m at a
+  // stretch — flat clay read. Iron covers in the wheel tracks are the
+  // constant of every KTM street (and they double as a scale cue).
+  function makeManholeTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    const R = 52;
+    ctx.save();
+    ctx.translate(64, 64);
+    // iron body
+    ctx.fillStyle = 'rgba(46,42,38,1)';
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+    // raised rim: lighter ring + bolt studs
+    ctx.strokeStyle = 'rgba(88,80,70,0.9)';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(0, 0, R - 4, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(104,94,80,0.9)';
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * (R - 10), Math.sin(a) * (R - 10), 2.4, 0, Math.PI * 2); ctx.fill();
+    }
+    // inner pattern: concentric worn arcs + two sweep slots
+    ctx.strokeStyle = 'rgba(30,27,24,0.7)';
+    for (const rr of [10, 18, 26, 34]) { ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(24,22,19,0.8)';
+    ctx.fillRect(-16, -3, 12, 6); ctx.fillRect(6, -3, 12, 6);
+    // rust + dust weathering
+    for (let i = 0; i < 30; i++) {
+      const a = Math.random() * Math.PI * 2, rr = Math.random() * (R - 6);
+      ctx.fillStyle = `rgba(${110 + Math.random() * 40},${60 + Math.random() * 30},30,${0.10 + Math.random() * 0.15})`;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr, 2 + Math.random() * 5, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let i = 0; i < 24; i++) {
+      const a = Math.random() * Math.PI * 2, rr = Math.random() * R;
+      ctx.fillStyle = `rgba(150,138,116,${0.08 + Math.random() * 0.12})`;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr, 2 + Math.random() * 6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
+  {
+    const mhTex = makeManholeTexture();
+    const geo = new THREE.PlaneGeometry(1.05, 1.05);
+    const mat = new THREE.MeshLambertMaterial({ map: mhTex, transparent: true, depthWrite: false });
+    const count = 130;
+    const mhs = new THREE.InstancedMesh(geo, mat, count);
+    const qMH = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    const inCross = (a) => roads.some((r) => Math.abs(a - r) < ROAD_HALF + 2.2);
+    for (let i = 0; i < count; i++) {
+      const vertical = Math.random() < 0.5;
+      const line = roads[Math.floor(Math.random() * roads.length)];
+      const along = roads[0] + Math.random() * (roads[roads.length - 1] - roads[0]);
+      // sit in a wheel track (lanes ±2.2m) with jitter, dodge intersections
+      const track = (Math.random() < 0.5 ? -1 : 1) * (2.2 + (Math.random() - 0.5) * 0.7);
+      if (inCross(along)) { m4.compose(new THREE.Vector3(-999, 0, -999), qMH, new THREE.Vector3(0.001, 0.001, 0.001)); mhs.setMatrixAt(i, m4); continue; }
+      m4.compose(
+        new THREE.Vector3(vertical ? line + track : along, 0.036, vertical ? along : line + track),
+        qMH,
+        new THREE.Vector3(0.9 + Math.random() * 0.25, 0.9 + Math.random() * 0.25, 1));
+      mhs.setMatrixAt(i, m4);
+    }
+    mhs.receiveShadow = true;
+    cityGroup.add(mhs);
+  }
+
+  // --- Oil stains (instanced decals, s76) ---
+  // Dark umber drip blooms where tempos queue and park — the other constant
+  // the bare carriageway lacked. Irregular overlapping ellipses, quiet alpha.
+  function makeStainTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    for (let i = 0; i < 7; i++) {
+      const x = 64 + (Math.random() - 0.5) * 44, y = 64 + (Math.random() - 0.5) * 44;
+      const r = 10 + Math.random() * 26;
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, 'rgba(34,26,20,0.30)');
+      grad.addColorStop(0.6, 'rgba(34,26,20,0.18)');
+      grad.addColorStop(1, 'rgba(34,26,20,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // fresh dark drips at the core
+    for (let i = 0; i < 4; i++) {
+      const x = 64 + (Math.random() - 0.5) * 26, y = 64 + (Math.random() - 0.5) * 26;
+      ctx.fillStyle = 'rgba(22,17,13,0.35)';
+      ctx.beginPath(); ctx.arc(x, y, 3 + Math.random() * 7, 0, Math.PI * 2); ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
+  {
+    const stTex = makeStainTexture();
+    const geo = new THREE.PlaneGeometry(2.6, 1.9);
+    const mat = new THREE.MeshLambertMaterial({ map: stTex, transparent: true, depthWrite: false });
+    const count = 110;
+    const sts = new THREE.InstancedMesh(geo, mat, count);
+    const qST = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    const qSH = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, Math.PI / 2));
+    for (let i = 0; i < count; i++) {
+      const vertical = Math.random() < 0.5;
+      const line = roads[Math.floor(Math.random() * roads.length)];
+      const along = roads[0] + Math.random() * (roads[roads.length - 1] - roads[0]);
+      const q = vertical ? qST : qSH;
+      m4.compose(
+        new THREE.Vector3(vertical ? line + (Math.random() - 0.5) * 7 : along, 0.034, vertical ? along : line + (Math.random() - 0.5) * 7),
+        q,
+        new THREE.Vector3(0.7 + Math.random() * 0.8, 0.7 + Math.random() * 0.8, 1).multiplyScalar(1));
+      sts.setMatrixAt(i, m4);
+    }
+    sts.receiveShadow = true;
+    cityGroup.add(sts);
   }
 
   // --- Center lane dashes (instanced) ---
