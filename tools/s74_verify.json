@@ -1,0 +1,12 @@
+[
+  {"name":"s74v_mtn_north_eye","time":0.5,"ex":0,"ey":1.7,"ez":-225,"tx":0,"ty":90,"tz":-800},
+  {"name":"s74v_mtn_closeup","time":0.5,"ex":0,"ey":40,"ez":-330,"tx":60,"ty":160,"tz":-780},
+  {"name":"s74v_golden_street","time":0.70,"ex":-46,"ey":1.7,"ez":-30,"tx":-46,"ty":2.2,"tz":-90},
+  {"name":"s74v_street_day","time":0.5,"ex":0,"ey":1.7,"ez":-8,"tx":0,"ty":2.0,"tz":-60},
+  {"name":"s74v_oblique_plain","time":0.5,
+   "code":"(() => { const g=window.__game; g.camera.position.set(0,42,-260); for(let i=0;i<14;i++) window.__applyFog(1); })()",
+   "ex":0,"ey":42,"ez":-260,"tx":0,"ty":8,"tz":-560},
+  {"name":"s74v_aerial_high","time":0.5,
+   "code":"(() => { const g=window.__game; g.camera.position.set(0,430,0); for(let i=0;i<14;i++) window.__applyFog(1); })()",
+   "ex":0,"ey":430,"ez":0,"tx":0,"ty":0,"tz":-80}
+]

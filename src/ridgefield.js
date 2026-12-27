@@ -161,19 +161,27 @@ const PEAKS = [];
       fs: SEED + 921 + (i % 16),                     // per-peak facet-noise seed
     });
     // Lobes: every giant is 2-4 overlapping horns — never a lone cone.
+    // s74 NEEDLE-CROWN FIX: lobes offset up to ~0.7*base sideways with base
+    // 0.32-0.66*main meant a narrow lobe tucked at the SUMMIT showed only
+    // its cone tip past the main silhouette — 3-4 thin needles combed every
+    // giant tip (s74v_crown crop; the s64 apex-calms never touched it because
+    // the spikes are OTHER CONES, not flutes). Lobes now sit on the FLANK:
+    // pushed ~50% farther out laterally/radially (below the shoulder line),
+    // wider footprints (0.42-0.82), lower heights (0.26-0.70) — shoulder
+    // bumps that build a massif instead of summit needles.
     const nL = 2 + Math.floor(h6 * 2);
     for (let k = 0; k < nL; k++) {
       const l1 = ih(i, 10 + k * 3, SEED + 907),
             l2 = ih(i, 11 + k * 3, SEED + 907),
             l3 = ih(i, 12 + k * 3, SEED + 907);
       PEAKS.push({
-        t: az / TAU + (l1 - 0.5) * base * 1.4 / (TAU * r),
-        r: r + (l2 - 0.5) * base * 0.55,
+        t: az / TAU + (l1 - 0.5) * base * 2.1 / (TAU * r),
+        r: r + (l2 - 0.5) * base * 0.75,
         // s48: wider lobe height spread (was 0.42+0.42) — with the plain max
         // joining cones, equal-height lobes are what made the wall read as
         // corrugation; now some lobes are mere satellite bumps.
-        H: H * (0.30 + l3 * 0.55),
-        base: base * (0.32 + l1 * 0.34),
+        H: H * (0.26 + l3 * 0.44),
+        base: base * (0.42 + l1 * 0.40),
         nS: 4 + Math.floor(l2 * 4),
         ph: l3 * TAU,
         as: (l3 - 0.5) * 0.9,
@@ -296,7 +304,12 @@ function peakField(t, r) {
       // stacked on the fine det grain and combed every summit into a crown of
       // needle spikes (the s64 street-gap crop: paper crown of teeth). A real
       // summit is ONE clean point: flutes die almost fully at the apex.
-      smooth(0.06, 0.16, c) * (0.26 + 0.55 * smooth(1.0, 0.5, c)),
+      // s74: 0.26 still left a visible needle coronet on every giant tip
+      // (s74_mtn_north_eye / s74_golden_street crops — the crown survived).
+      // The flutes converge at the tip by construction, so even a quarter
+      // strength there reads as spikes. Floor 0.07: the summit is one clean
+      // point; the flanks keep their carving.
+      smooth(0.06, 0.16, c) * (0.07 + 0.74 * smooth(1.0, 0.5, c)),
       smooth(0.04, 0.12, c),
       small);
     // s48 IRON-SHEET FIX: amp now swings 0.28..1.0 — weak spurs carve as
@@ -307,8 +320,29 @@ function peakField(t, r) {
     const amp = lerp(0.28 + 0.72 * sel * sel, 0.45 + 0.55 * sel * sel, small);
     const gully = Math.pow(1 - tri, 1.6) * amp;
     const spur = Math.pow(tri, 2.4) * amp;
-    const fl = (1 + 0.20 * spur - (0.22 + 0.22 * (1 - c)) * gully) * (1 + (f - 0.5) * 0.3);
-    const h = p.H * c * fl;
+    // s74 NEEDLE-CROWN ROOT CAUSE: the facet-noise factor ran at FULL
+    // strength at the apex (only the gully/spur terms had the s64 apex
+    // fade). f's 40-200 m cells are ~the bake grid pitch at the giant band,
+    // so adjacent tip samples jumped +-15% of H and the tip triangulated
+    // into a comb of thin needles (s74v_crown: survived the lobe re-layout
+    // and the flute floors — the spikes are GRID SAMPLING of f, not flutes
+    // or lobes). Calm f in the top band; the flanks keep their planar
+    // breaks.
+    const facCalm = 1.0 - 0.9 * smooth(0.55, 0.93, c);
+    // s74: `fade` was computed but NEVER APPLIED — the fl refactor dropped
+    // the multiplication, so every s64/s74 apex-calm tuning was dead code
+    // and converging flute crests carved the tips at full strength (the
+    // immortal needle crown). Applied to the flute deviations again.
+    const fl = (1 + fade * (0.20 * spur - (0.22 + 0.22 * (1 - c)) * gully)) * (1 + (f - 0.5) * 0.3 * facCalm);
+    // s74 TIP ROUND: the silhouetted "needle crown" is a cluster of separate
+    // cone tips (silprobe2: peaks at -151/-99/-20 m arc within ~150 m), and
+    // each straight-flank cone point is ~3 px wide at city distance — a comb
+    // of congruent thin triangles no matter what the flutes/lobes/noise do.
+    // Real horns are sharp but not IDENTICAL. Parabolic ease-out over the top
+    // 15% of every cone (zero slope at the apex) turns each point into a
+    // small dome — bulkier tips that hold snow like real summits.
+    const cr = c <= 0.85 ? c : 0.85 + 0.15 * (1 - Math.pow((1 - c) / 0.15, 2));
+    const h = p.H * cr * fl;
     if (h > mx) mx = h;
   }
   _apexK = apex;
@@ -352,13 +386,27 @@ export function heightAt(az, r) {
   // Real snow buries metre-scale relief: calm the grain above the snowline
   // like the apex halo does. The shader's couloir ribs + wind-scour stay
   // and keep the snowfields from reading as satin (s64 lesson).
-  const snowCalm = 1.0 - smooth(150.0, 205.0, h) * 0.85;
-  const calmAll = calm * snowCalm;
+  // s74: 0.85 -> 0.94 — applying the long-dead `fade` calm cleaned the tips,
+  // and the faces under the snowline resolved the det octaves as wavy
+  // CONTOUR TERRACES on the now-smooth snow (the s70 artifact, back with a
+  // vengeance in s74v_crown5). Snow buries metre-scale relief: nearly all
+  // of it. Surface interest at distance is the shader's snow texture +
+  // couloir terms, not baked grain.
+  const snowCalm = 1.0 - smooth(150.0, 205.0, h) * 0.94;
+  // s74 CONTOUR-TERRACE FIX (band probes s74_bandprobe: the wavy bands on
+  // the giants survive no_snowtex AND no_snowrelief — they are BAKED det,
+  // sub-snowline where snowCalm never fires). At giant distance every
+  // 40-115 m octave resolves as a lit/shade contour terrace on the now-smooth
+  // flutes-calm faces. The giants get their form from cones/arêtes/flutes and
+  // the shader's couloir/patch/texture terms; fine baked grain belongs to the
+  // foothill band, where it still reads as facets.
+  const farCalm = 1.0 - smooth(560.0, 700.0, r) * 0.85;
+  const calmAll = calm * snowCalm * farCalm;
   // The broad 92-lattice octave keeps a floor at the crest (a perfectly
   // clean edge = extruded plastic); fine octaves die into the halo.
   const det = (vnL(t, v * 2.4, 200, 4, SEED + 77) - 0.5) * 28.0 * calmAll
             + (vnL(t, v * 3.6, 250, 2, SEED + 61) - 0.5) * 12.0 * calmAll
-            + (vnL(t, v * 1.05, 92, 2, SEED + 33) - 0.5) * 14.0 * (0.30 + 0.70 * calmAll)
+            + (vnL(t, v * 1.05, 92, 2, SEED + 33) - 0.5) * 14.0 * farCalm * (0.30 + 0.70 * calmAll)
             + (vnL(t, v * 6.2, 320, 3, SEED + 45) - 0.5) * 5.0 * calmAll;
   h += det * inBand;
 
@@ -678,16 +726,23 @@ void main() {
   // coverage with no spatial structure, so every cap was a smooth white
   // sheet and the giants read as cardboard cutouts from the city and bent
   // plastic up close. Real Himalayan faces hold snow in PATCHES: basins
-  // and flutes white, ridges/spurs/couloir walls showing dark rock. Two
-  // WIDE linear-lattice octaves (~55 m arc x 150 m vert, + ~28 m arc x 90
-  // m vert) gate coverage 0.30..1.0 — broad enough to survive giant
-  // distance without the s64c sub-pixel aliasing that killed rockThrough,
-  // and it does the far job rockThrough was melted for. A mild steep bias
-  // sheds snow off the steepest walls the same way the near shed gate does.
-  float snowPatch = vnRingL(t2 * 1.1 + 0.19, y2 / 150.0, 96.0, 1.0, 311.7) * 0.6
-              + vnRingL(t2 * 2.2 + 0.44, y2 / 90.0, 210.0, 1.0, 331.3) * 0.4;
-  float patchK = mix(0.30, 1.0, smoothstep(0.28, 0.74, snowPatch));
-  patchK *= mix(1.0, 0.62, smoothstep(0.48, 0.72, steep) * (1.0 - far * 0.7));
+  // and flutes white, ridges/spurs/couloir walls showing dark rock.
+  // s74 CURTAIN FIX (term probes s74_termprobe: no_snowpatch cleans the
+  // face, every other kill leaves the bands): s73's cells were VERTICAL BY
+  // CONSTRUCTION (~55 m arc x 150 m vert, + 28 x 90) — every patch ran
+  // apex-to-toe as a full-height drape, and where patchK cut snowK the DARK
+  // rock albedo bled through mix(col, snowCol, snowK) in exactly those
+  // bands. The satin-vs-curtain trap: coverage structure needs cells that
+  // are ROUGHLY ISOTROPIC in arc x height, and the rock-through floor must
+  // stay high (patches THIN the snow toward rock, never open to full slate).
+  // Two octaves: ~42x42 m structure + ~165x90 m broad basin layout (cells
+  // keyed on (t, y) scale arc with radius; at the giant band these are
+  // near-square). Wider threshold transition — hard 0.28-0.74 gate drew
+  // crisp band edges; 0.30-0.60 melts them.
+  float snowPatch = vnRingL(t2 * 1.1 + 0.19, y2 / 42.0, 96.0, 1.0, 311.7) * 0.45
+              + vnRingL(t2 * 0.55 + 0.44, y2 / 90.0, 48.0, 1.0, 331.3) * 0.55;
+  float patchK = mix(0.55, 1.0, smoothstep(0.30, 0.60, snowPatch));
+  patchK *= mix(1.0, 0.78, smoothstep(0.48, 0.72, steep) * (1.0 - far * 0.7));
   snowK *= patchK;
   // Rock ribs + couloirs stripe the snowfields. s64 REBUILD — the s46
   // version is what kept every giant cap a satin sheet from the street:
@@ -792,15 +847,22 @@ void main() {
   // albedo.
   vec2 tuv = vec2(t2 * 620.0, y / 16.0);
   vec3 Tg = vec3(cos(az), 0.0, -sin(az));
+  // s74: far fade -> HARD distance gate. rock_06 at the giant band is
+  // 7 mm/texel; the mipped residual was a dense grey SPECKLE CARPET on the
+  // giants' lower faces (s74v_mtn_closeup), and the old far-fades never
+  // reached zero there (the giants are 400 m+ out from EVERY reachable
+  // camera, so far plateaus below 1). Grain lives inside ~300 m; gone by
+  // ~520 m where the foothill front's own facets take over.
   float rockTexK = smoothstep(0.30, 0.55, steep) * (1.0 - smoothstep(0.35, 0.75, snowK))
-                 * (1.0 - far * 0.62);
-  // s74 TINT/FORM SPLIT (s74k term kills — the s73 "soft dark smudge" carry):
-  // at mid distance the tint's 16 m tiles mip into flat grey-brown smudge
-  // patches over the mid band; the fracture NORMALS still read as rock there
-  // (killing the tint cleaned the whole band). The tint now dies by ~480 m;
-  // near faces keep full photographic grain, mid/far faces keep procedural
-  // albedo + texture normals.
-  float rockTintK = rockTexK * (1.0 - smoothstep(160.0, 480.0, dist));
+                 * (1.0 - smoothstep(300.0, 520.0, dist));
+  // s74 TINT/FORM SPLIT (s74k term kills — the s73 "soft dark smudge" carry),
+  // TIGHTENED after the s74 term probes (no_rocktex = clean faceted green
+  // foothills, baseline = rust-brown mud smears): the tint's 16 m tiles mip
+  // into smudges wherever the faces sit 250 m+ out — which is EVERY city
+  // view of the foothill front (430-640 m out, dist 250-450). Death moved
+  // to 120-320 m: only genuinely close faces keep photographic grain.
+  // The fracture NORMALS keep their own far fade (they read as rock at mid).
+  float rockTintK = rockTexK * (1.0 - smoothstep(120.0, 320.0, dist));
   if (rockTintK > 0.02) {
     vec3 rt = texture2D(uRockDiff, tuv).rgb * 1.35;
     alb *= mix(vec3(1.0), rt, rockTintK);
@@ -809,7 +871,10 @@ void main() {
     vec3 rn = texture2D(uRockNor, tuv).xyz * 2.0 - 1.0;
     n = normalize(n + rockTexK * 0.5 * (rn.x * Tg + rn.y * vec3(0.0, 1.0, 0.0)));
   }
-  float snowTexK = snowK * (1.0 - far * 0.45);
+  // s74: far fade 0.45 -> 0.25 — with baked det buried under the snow
+  // (terrace fix) the photographic grain is the only surface interest the
+  // caps have at city distance; melting 45% of it off left them satin.
+  float snowTexK = snowK * (1.0 - far * 0.25);
 
   // Lighting from the REAL normal: wrap diffuse keeps the anti-sun flanks
   // readable; sun term strengthened (0.10 + 1.45 wrap) so lit faces vs shade

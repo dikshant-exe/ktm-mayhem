@@ -3749,3 +3749,73 @@ standing-player fix holds; the toast is the AI shout, not a fine.
       (desktop +5% calls vs s72, phone +9% — zero geometry added, variance
       band; the 4 texture fetches are shader-side only). perf2 teardown
       crash remains the known non-fatal one.
+
+## Session 74 (this env) — the mountains stop being satin curtains with
+## needle crowns: one dead-code bug, three probe-confirmed root causes
+Battery: tools/s74_battery.json through tools/s72judge.mjs. FIRST valid
+aerials in ~25 sessions (fog now pumped against the GAME camera before the
+throwaway render — the s72 fog-blob trap closed). PASS (hold): Thamel street
+density day+night, night streets, stupa plaza crowd, market (anchored via
+market.groups), cow, chai case (anchored via chaiStop.pos), drive view,
+aerial polka (the prior session's ground-tile fix holds — crops clean).
+Ped clothing variety visibly better than the s73 sweep (the committed
+clothing-pass work was judged here for the first time).
+
+### Verdicts, each root-caused by runtime term-kill probes
+- VERTICAL CURTAINS on every giant face (full-height light/dark bands,
+  the s73 "snow giants read soft" carry): s73's patchy-snow gate was
+  VERTICAL BY CONSTRUCTION (~55 m arc x 150 m vert cells) and its
+  rock-through bled dark albedo in those bands. Probe: no_snowpatch
+  cleans the face; no_couloir/no_gully/no_scour/no_pat don't.
+- RUST-BROWN SMUDGE PATCHES on the foothill band (s73 carry): the rock
+  DIFFUSE tint at 250-480 m mips into mud smears (no_rocktex = clean
+  faceted green foothills, baseline = smears).
+- NEEDLE-SPIKE CROWN on every summit: NOT flutes (apex floor 0.26->0.07
+  did nothing), NOT lobes (re-layout to shoulder bumps did nothing),
+  NOT facet noise (tip calm did nothing) — silprobe2 + band probes proved
+  the tips are clusters of separate cone points AND that the s64 apex
+  calm `fade` was computed and NEVER APPLIED (the fl refactor dropped the
+  multiplication — every apex-calm tuning since s64 was dead code).
+- CONTOUR-TERRACE BANDS on the smoothed faces (revealed once flutes were
+  calmed): survive no_snowtex AND no_snowrelief AND baked-det calm —
+  they are the baked flute/cone-join creases themselves plus residual
+  det grain, rendered soft by the smoothed normals.
+- SPECKLE CARPET on the giants' lower faces (closeup): rock_06 at 750 m
+  is 7 mm/texel; the mipped residual under the far-fades (which never
+  reach 1 there — giants are 400 m+ out from every camera) is pure noise.
+
+### Fixes, each verified by re-shots (s74v_* battery)
+- [x] snowPatch rebuilt ISOTROPIC (~42x42 m + ~165x90 m octaves),
+      rock-through floor 0.30 -> 0.55 (patches THIN snow, never open to
+      full slate), threshold widened 0.28-0.74 -> 0.30-0.60. Curtains gone.
+- [x] rockTintK death 160-480 -> 120-320 m (smudges gone; foothills read
+      as faceted slopes in every street view).
+- [x] `fade` APPLIED to the flute deviations (fl = 1 + fade*(...)).
+      This is the one-line fix that three sessions of apex tuning were
+      trying to make. Needle crown gone.
+- [x] TIP ROUND: parabolic ease-out over each cone's top 15% (zero slope
+      at apex) — clustered tips read as domed summits, not congruent
+      needle points.
+- [x] snowCalm 0.85 -> 0.94 + farCalm (det fades 85% by r 700) — baked
+      grain buried under snow and at giant distance; terrace bands
+      reduced. Facet structure now belongs to foothills, shader terms
+      carry the giants.
+- [x] snowTexK far fade 0.45 -> 0.25 (texture grain carries distant caps).
+- [x] rockTexK hard distance gate (full inside 300 m, gone by 520 m) —
+      speckle carpet gone; near foothill faces keep photographic grain.
+
+### Judged state after fixes (harsh)
+mtn_north_eye: massif cluster reads REAL — white giants, dark rock
+faces, faceted green foothills, no needles/drapes/smudges. golden_street
+backdrop: clean pale peak + green ridge (was the satin drape cone).
+CARRY: faint contour-band arcs still visible on the left giant's snow
+face (baked flute-join creases; every shader kill survives them — next
+lever is geometry: vary flute depth/width per spur or add a 2D rock
+texture octave keyed on the BAKED NORMAL, not (t,y)); giant faces read
+slightly flat where farCalm buried all grain; foothill apron closeups
+still show soft radial-fold "theater curtain" reads at grazing angles.
+- Gates: build passes; bughunt clean (bad:[], ERRORS none, 125 vehicles,
+  all finite); story end-to-end 7/7 chapters, cash 3350, posOk, no
+  errors; perf2 desktop 9315 calls / 9.14M tris, phone 2546 / 3.86M
+  (phone slightly BETTER than s73; desktop +4% = variance, zero geometry
+  added — all changes are heightfield/shader math).
