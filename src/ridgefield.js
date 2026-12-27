@@ -717,6 +717,15 @@ void main() {
   // into gully-vs-spur tone pairs instead of pure lit/shade;
   // (2) broad dry-grass patches (~500 x 260 m) from a smoothstep field —
   // adjacent cones pick different greens/browns the way real fronts do.
+  // s79 FIX: this block samples (t2, y2), which used to be declared ~130
+  // lines further down (s22 face-wobble). Declaring them here — identical
+  // terms, moved not changed. Declared-after-use killed the WHOLE fragment
+  // program (GLSL has no hoisting), so the ridge mesh rendered nothing:
+  // every mountain vanished behind a silently-failed shader compile.
+  float wob = (n.x + n.z) * 0.5;
+  float wob2 = (n.x - n.z) * 0.5;
+  float t2 = t + wob * 0.004;
+  float y2 = y + wob2 * 120.0;
   float scrubG = smoothstep(0.04, 0.30, vFlute)
                * smoothstep(4.0, 20.0, y) * (1.0 - smoothstep(110.0, 200.0, y));
   alb = mix(alb, vec3(0.268, 0.286, 0.208), scrubG * 0.5);
@@ -845,10 +854,7 @@ void main() {
   // azimuthal column — that was the drapery: every ray down the face got
   // the same streak. n.xz varies face to face, so faces at the same
   // azimuth but different orientation now sample different noise.
-  float wob = (n.x + n.z) * 0.5;
-  float wob2 = (n.x - n.z) * 0.5;
-  float t2 = t + wob * 0.004;
-  float y2 = y + wob2 * 120.0;
+  // (wob/wob2/t2/y2 now declared up at the s79 scrub block, their first use.)
 
   // Gullies: dark streaks running down the face. s22: 1 m vertical cells
   // (y*0.010*100) blended into 25 m az cells — a warped 1 m stripe grid

@@ -4027,3 +4027,64 @@ accepted darkness). aerial: unchanged accepted fog disc.
   finite); story end-to-end 7/7 chapters, cash 3350, posOk, no errors;
   perf2 desktop 8971 calls / 9.28M tris, phone 2683 / 3.91M (variance band,
   shader-only edits; traffic light change is transforms only).
+
+## Session 79 (this env) — the mountains were GONE (silent shader death);
+## the "mint stripe" was a probe artifact; floating scrub fixed
+### Mountain-vanishing regression (worst possible class: silent)
+Fresh-eyes sweep on the committed state showed NO mountains at all — flat sand
+to a razor horizon. Root cause: the s79 SCRUB KEYING block in the ridge
+fragment shader sampled (t2, y2) declared ~130 lines LATER (the s22 face-
+wobble terms); GLSL has no hoisting, so the whole fragment program failed to
+compile and three.js dropped the ridge draws after one console.error. The
+session that wrote the scrub edit died before running gates, so the broken
+state was committed. Fix: declarations moved to first use (identical terms).
+- GUARD RAIL added: after the first frame, tick() walks renderer.info.programs
+  and console.errors any p.diagnostics (compile failure) for ~600 frames — a
+  dead material can now never pass a gate/sweep silently.
+- Also fixed: roughness set on a MeshLambertMaterial (outer annulus) —
+  warning noise on every boot.
+- heightAt now exported on window.__game for probes.
+
+### The "pale stripe across the range base" (s79 carry) — PROBE ARTIFACT
+Every detached-camera sweep (incl. s76-s78 verdict batteries) renders with
+uHazeAnchor/uHazeBase/fog tuned for the LIVE game camera; from a detached pose
+the haze profile shifts and paints a fake fluorescent mint band at the toe.
+Term batteries (albedo kills, valley-haze kills, toe kills) all left it;
+hiding the ridge mesh removed it; matching the uniforms to the detached pose
+(replicating main.js's farT/edgeK formulas per pose) removes it; LIVE camera
+views never had it. Verdict: not game content. The stripe verdicts in the
+s79_mtnterms notes (nofield attribution) were chasing this ghost.
+- tools/s79_fresheyes.mjs now sets matched uniforms per pose — future sweeps
+  judge the real render. Battery scripts s79c/s79h/s79m/o/q/s left as
+  evidence of the null results.
+
+### Closeup "serpentine scribbles" (s78 carry) — pose aliasing, not content
+The dark meandering lines on the s79_mtn_closeup face survive EVERY shader
+kill (det/couloir/scour/strata/snowtex/snownor), every carve-profile change,
+the apron-drainage kill, and the mesh-det kill — pixel-identical throughout —
+but VANISH when the camera moves 40 m (s79u_shiftx). They are a view-dependent
+aliasing of the probe pose (0,220,-500), which sits INSIDE the heightfield
+ring — unreachable in gameplay (clamped at 244). At real gameplay distances
+(s79l_street_day / edge_day) the range reads clean. Carry CLOSED.
+
+### Judged with matched uniforms (harsh)
+street_day: clean valley read — tan plain, green fluted front, hazed snow
+giants; no band. edge_day: the real player-facing view, passes. high_day:
+paddy mosaic cells read slightly hard-edged from 120 m (minor, carry).
+street_dusk: black silhouette masses against star sky, acceptable. Remaining
+carry: the two flanking giants still read as near-mirror cones (shape
+variety), and close faces are satin between flutes — both only visible from
+out-of-bounds probes now; revisit only with a real in-bounds closeup rig.
+
+### Floating scrub (real bug, fixed)
+A big olive clump hovered ~0.5 m over the ring road at the golden city edge.
+Two causes: (1) main scrub scatter placed at (cos a, sin a) but sampled
+heightAt(a) — ridgefield az convention is (sin, cos), so past r=336 every
+clump read the MIRRORED azimuth's paddy roll (±3.5 m wrong ground); (2) the
+jittered clump geometry's lowest vertex varies -0.43..-1.04 while placement
+sunk a fixed fraction, so shallow-bottomed clumps floated regardless.
+Fixes: sample heightAt(PI/2 - a, r); normalise geometry floor to exactly
+-0.5 and sink half the squashed height (4% tuck); inward jitter clamped to
+WORLD.half+4 so clumps can't land on city streets.
+- GATES: build passes; bughunt clean (bad:[], ERRORS none, 130 vehicles, all
+  finite); story end-to-end 7/7 chapters, cash 3350, posOk, no errors.

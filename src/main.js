@@ -389,7 +389,7 @@ const m4 = new THREE.Matrix4();
   const fadeTex = new THREE.CanvasTexture(fade);
   const outer = new THREE.Mesh(
     new THREE.RingGeometry(WORLD.half - 12, 500, 64, 1),
-    new THREE.MeshLambertMaterial({ color: 0xffffff, map: outerTex, alphaMap: fadeTex, transparent: true, roughness: 1, depthWrite: false })
+    new THREE.MeshLambertMaterial({ color: 0xffffff, map: outerTex, alphaMap: fadeTex, transparent: true, depthWrite: false })
   );
   outer.userData.probe = 'outer'; // s74
   outer.rotation.x = -Math.PI / 2;
@@ -413,6 +413,17 @@ const m4 = new THREE.Matrix4();
       const j = 0.72 + 0.5 * ((Math.imul(key, 2654435761) >>> 24) / 255);
       sp.setXYZ(i, x * j, yy * j * (0.6 + 0.25 * ((key % 7) / 7)), zz * j);
     }
+    // s79 FLOAT FIX: the per-vertex jitter moved each clump's lowest vertex
+    // anywhere in -0.43..-1.04, but every placement sunk the instance by one
+    // FIXED fraction of its scale — clumps whose jitter left a shallow
+    // bottom hung a visible ~0.3-0.5 m above the ground (caught at the
+    // golden-hour city edge). Normalise the geometry: translateY so the
+    // bbox floor sits at exactly -0.5; every placement can then sink by the
+    // same known amount and touch the ground regardless of its jitter.
+    let minY = Infinity;
+    for (let i = 0; i < sp.count; i++) minY = Math.min(minY, sp.getY(i));
+    const lift = -0.5 - minY;
+    for (let i = 0; i < sp.count; i++) sp.setY(i, sp.getY(i) + lift);
     scrubGeo.computeVertexNormals();
   }
   const scrub = new THREE.InstancedMesh(scrubGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), N);
@@ -433,16 +444,26 @@ const m4 = new THREE.Matrix4();
   }
   for (let k = 0; k < N; k++) {
     const ci = k % CLUMP;
-    const r = clumpR[ci] + (Math.random() - 0.5) * 22;
+    // s79: clamp inward jitter — clumps could reach WORLD.half-5 and land on
+    // city streets (a bush hovering over the ring road read as a floating rock).
+    const r = Math.max(WORLD.half + 4, clumpR[ci] + (Math.random() - 0.5) * 22);
     const a = clumpA[ci] + (Math.random() - 0.5) * 0.12;
     const s = 0.55 + Math.random() * 1.0;
     // s44: bushes sit ON the paddy plain past the city corner, not under it
     // (terrain rises ~1.1m there — the old flat y buried the outer half).
-    const by = heightAt(a, r) + s * 0.30;
+    // s79 AZIMUTH FIX: this loop places at (cos a, sin a) but sampled
+    // heightAt(a) — the ridgefield's az convention is (sin, cos), so past
+    // r=336 (where the paddy roll lives) every clump read the ground of the
+    // MIRRORED azimuth and could float/bury by the roll's full ±3.5 m.
+    // Sample the az the POSITION actually corresponds to.
+    // s79 FLOAT FIX: sink by half the squashed height (geometry floor now
+    // normalised to -0.5) minus a 4% tuck so ground roll can't part them.
+    const sy = s * (0.4 + Math.random() * 0.5);
+    const by = heightAt(Math.PI / 2 - a, r) + sy * 0.5 - 0.04 * s;
     m4.compose(
       new THREE.Vector3(Math.cos(a) * r, by, Math.sin(a) * r),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * TAU, 0)),
-      new THREE.Vector3(s, s * (0.4 + Math.random() * 0.5), s)
+      new THREE.Vector3(s, sy, s)
     );
     scrub.setMatrixAt(k, m4);
     c.setHex(tones[Math.floor(Math.random() * tones.length)]);
@@ -521,16 +542,22 @@ const m4 = new THREE.Matrix4();
     walls.computeBoundingSphere(); roofs.computeBoundingSphere();
     scene.add(walls); scene.add(roofs);
     // a few scrub clumps right around each farmstead (dooryard bushes)
+    // s79 FLOAT FIX: same normalised-floor sink as the main scatter, and
+    // inward jitter clamped past the city corner (bushes used to reach
+    // WORLD.half-6 and hover over edge-street ground).
     for (let i = 0; i < HF * 5; i++) {
       const s = spots[i % HF];
       const a2 = Math.random() * TAU2, r2 = 4 + Math.random() * 16;
-      const bx = s.x + Math.sin(a2) * r2, bz = s.z + Math.cos(a2) * r2;
+      let bx = s.x + Math.sin(a2) * r2, bz = s.z + Math.cos(a2) * r2;
+      const br = Math.hypot(bx, bz);
+      if (br < WORLD.half + 4) { bx *= (WORLD.half + 4) / br; bz *= (WORLD.half + 4) / br; }
       const by = heightAt(Math.atan2(bx, bz), Math.hypot(bx, bz));
       const ss = 0.8 + Math.random() * 1.3;
+      const ssy = ss * (0.4 + Math.random() * 0.5);
       m4.compose(
-        new THREE.Vector3(bx, by + ss * 0.42, bz),
+        new THREE.Vector3(bx, by + ssy * 0.5 - 0.04 * ss, bz),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * TAU2, 0)),
-        new THREE.Vector3(ss, ss * (0.4 + Math.random() * 0.5), ss)
+        new THREE.Vector3(ss, ssy, ss)
       );
       scrub.setMatrixAt(N - 1 - i, m4);
     }
@@ -1204,6 +1231,9 @@ function cullStatic(camPos) {
   }
 }
 
+let shaderCheckLeft = 600;             // ~10s of frames: lazy programs all compiled by then
+const shaderFailLogged = new Set();
+
 function tick() {
   const t0 = performance.now();
   let dt = 0;
@@ -1216,6 +1246,21 @@ function tick() {
   cullStatic(focus().pos);
   adaptPerf(performance.now() - t0, dt);
   post.composer.render();
+  // s79 SHADER SELF-CHECK: a failed GLSL compile makes three.js drop the
+  // draw SILENTLY (one console.error at first use) — the s79 ridge regression
+  // erased every mountain for a whole session behind exactly that. After the
+  // first real frame, demand that every program compiled; a failure is
+  // surfaced every frame until fixed so no gate or sweep can miss it.
+  if (shaderCheckLeft > 0) {
+    shaderCheckLeft--;
+    for (const p of renderer.info.programs || []) {
+      if (p.diagnostics && !shaderFailLogged.has(p.id)) {
+        shaderFailLogged.add(p.id);
+        console.error('SHADER COMPILE FAILED:', p.name || p.id,
+          (p.diagnostics.fragmentShader?.log || p.diagnostics.vertexShader?.log || '').slice(0, 400));
+      }
+    }
+  }
   window.__frameN = (window.__frameN || 0) + 1; // probe hook: harness waits on real rendered frames
   requestAnimationFrame(tick);
 }
@@ -1703,7 +1748,7 @@ startBtn.addEventListener('click', () => {
 });
 
 // Debug/test hook
-window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, explosions, fireworks, market, smoke, scene, camera, renderer, dayNight, post, assets: Assets, audio, THREE, sky, trafficLights, monsoon };
+window.__game = { player, state, vehicles, missions, cows, city, chaiStop, swarm, focus, police, input, peds, story, shops, radio, races, stunts, explosions, fireworks, market, smoke, scene, camera, renderer, dayNight, post, assets: Assets, audio, THREE, sky, trafficLights, monsoon, heightAt };
 window.THREE = THREE; // probe hook for tools/*.mjs raycasts
 window.__setPaused = (v) => { paused = v; }; // probe hook: freeze the world
 // probe hook: harness freeze() swaps requestAnimationFrame for a no-op, which

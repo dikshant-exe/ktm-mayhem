@@ -50,7 +50,22 @@ for (const s of shots) {
     const cam = new (window.__game.camera.constructor)(55, 16 / 9, 0.05, 4000);
     cam.position.set(p.ex, p.ey, p.ez);
     cam.lookAt(p.tx, p.ty, p.tz);
-    window.__game.renderer.render(window.__game.scene, cam);
+    // s79 PROBE FIX: uHazeAnchor/uHazeBase/fog follow the LIVE game camera
+    // every tick (main.js); a detached camera without matched uniforms hazes
+    // by a stale anchor and paints a fake pale contour band across the range
+    // base (the "mint stripe" chased in s79c/s79h batteries was THIS, not a
+    // shader term — every term kill left it, hiding the ridge did not).
+    // Replicate the per-frame formulas for the detached pose.
+    const g = window.__game;
+    const farT = THREE.MathUtils.smoothstep(cam.position.y, 30, 300);
+    const camR = Math.hypot(cam.position.x, cam.position.z);
+    const edgeK = THREE.MathUtils.smoothstep(camR, 100, 225);
+    const u = g.sky.field.uniforms;
+    u.uHazeAnchor.value = 235 * (1 - farT) * (1 - edgeK);
+    u.uHazeBase.value = 235 * (1 - farT);
+    g.scene.fog.near = 70;
+    g.scene.fog.far = 470 + 1200 * farT;
+    g.renderer.render(g.scene, cam);
   }, s);
   await page.screenshot({ path: `shots/${s.name}.png` });
   console.log('shot', s.name, errors[0] || ''); errors.length = 0;
