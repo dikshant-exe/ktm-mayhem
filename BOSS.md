@@ -3880,3 +3880,41 @@ peak backdrop. Night + drive + aerial regression-checked: hold.
   perf2 desktop 9345 calls / 9.03M tris, phone 2593 / 3.93M (variance band,
   zero geometry added — all heightfield/shader edits; one 0.9 MB texture
   load REMOVED).
+
+## Session 76 (this env) — the "base-haze band" carry dies at term level: it
+## is the paddy mosaic mipping into a mean-tone stripe, not haze at all
+Battery tools/s76_battery.json (10 views), term kills tools/s76_bandkill.mjs
+(9 kills x 3 cams) + tools/s76_bandkill2.mjs (5 kills x 2 cams), verify
+tools/s76_verify.mjs. Every fix term-attributed.
+
+### Root cause (the s75 carry "base-haze band could spread its y ramp")
+The pale stripe with hard edges across plainmid/oblique/eye wide views was
+NEVER haze: with the ENTIRE haze mix killed (s76_nohz) the band survives —
+albedo. Kill matrix: nofield (mosaic off) CLEAN, noterrace CLEAN,
+nohz/nogentle/noparity/nobasehaze/noband/noanchor/noflank/noanti/notint all
+LEAVE it. So: the terrace paddy mosaic. The palb palette's mean (R +0.010,
+B -0.035 vs foot olive) sits lighter and warmer than the base albedo it
+replaces, and the old melt (`1.0 - far * 0.62`) was a HALF melt — at
+150-460 m cells blur by mip while strength stays ~50%, so the mosaic
+resolves as one flat pale stripe with edges at the terrace ramps. The same
+class was the other s75 carry (aerial "plain melts into olive blobs").
+
+### Fix
+fieldMelt = smoothstep(150, 460, dist); palette melts toward the LOCAL base
+albedo (mix(palb, alb, fieldMelt)) inside the existing fieldK chain —
+pattern amplitude AND mean tone converge together, so blurred cells cannot
+leave a tone step. One term kills both carries.
+
+### Judged after (harsh)
+v_plainmid: hard band GONE, smooth melt, near cells crisp. v_oblique: band
+GONE. v_eye: boundary now soft mist (reads as haze — fine). v_aerial: blob
+field GONE, plain uniform under haze. v_closeup: byte-for-byte the accepted
+s75d state (no regression — the mosaic was already invisible at that range).
+- CARRY: oblique/foothill slopes still read soft-satin at 300-700 m
+  (pre-existing; drainage structure only reaches upper faces); aerial plain
+  featureless beyond the mosaic ring (scattered villages/ponds/roads are an
+  expansion ask, not a defect); ped clothing still clusters magenta/purple
+  (s71b carry, next).
+- GATES: build passes; bughunt clean (bad:[], ERRORS none, 119 vehicles, all
+  finite); story end-to-end 7/7, cash 3350, posOk, no errors; perf2 desktop
+  9193 calls / 9.10M tris, phone 2771 / 3.96M (variance band, shader-only).
