@@ -794,9 +794,18 @@ void main() {
   vec3 Tg = vec3(cos(az), 0.0, -sin(az));
   float rockTexK = smoothstep(0.30, 0.55, steep) * (1.0 - smoothstep(0.35, 0.75, snowK))
                  * (1.0 - far * 0.62);
-  if (rockTexK > 0.02) {
+  // s74 TINT/FORM SPLIT (s74k term kills — the s73 "soft dark smudge" carry):
+  // at mid distance the tint's 16 m tiles mip into flat grey-brown smudge
+  // patches over the mid band; the fracture NORMALS still read as rock there
+  // (killing the tint cleaned the whole band). The tint now dies by ~480 m;
+  // near faces keep full photographic grain, mid/far faces keep procedural
+  // albedo + texture normals.
+  float rockTintK = rockTexK * (1.0 - smoothstep(160.0, 480.0, dist));
+  if (rockTintK > 0.02) {
     vec3 rt = texture2D(uRockDiff, tuv).rgb * 1.35;
-    alb *= mix(vec3(1.0), rt, rockTexK);
+    alb *= mix(vec3(1.0), rt, rockTintK);
+  }
+  if (rockTexK > 0.02) {
     vec3 rn = texture2D(uRockNor, tuv).xyz * 2.0 - 1.0;
     n = normalize(n + rockTexK * 0.5 * (rn.x * Tg + rn.y * vec3(0.0, 1.0, 0.0)));
   }
