@@ -19,6 +19,13 @@ const PLAZA_R = 15; // stroll radius inside the temple square
 // tones — with brightness jitter so adjacent same-hue peds don't twin.
 const KURTA = [0x8c2f39, 0xc46a1b, 0x2e6d64, 0xa83a5a, 0x3f6b35, 0xd99b2b, 0x7a4a8c, 0xb5527a, 0x27698c];
 const SHIRT = [0x6b5a3e, 0x7a3430, 0x3e5a48, 0x846a4a, 0x4a4a5e, 0x96502e, 0x5e6b46, 0x6e3d5c, 0x38566b, 0x9c8a54];
+// s76 CROWD VERDICT: 3 of 9 KURTA entries sat in the magenta/purple/pink
+// family, so every plaza crowd clustered into adjacent purple+rose pairs
+// (s76_crowd_12m). Rebalanced with the tones real Thamel crowds actually
+// carry — pale/cream kurtis are everywhere and they break up the brights —
+// and the shirt pool gains the pale shirt + charcoal every street has.
+KURTA.push(0xddc9a3, 0xe8e2d4, 0x9c3d2e, 0x557a6c); // cream, pale, brick, sage
+SHIRT.push(0xd8d0be, 0x3a3f4a); // pale, charcoal
 function tintClothes(model) {
   model.traverse((o) => {
     if (!(o.isMesh || o.isSkinnedMesh)) return;
