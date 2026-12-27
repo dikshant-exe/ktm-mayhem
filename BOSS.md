@@ -3970,3 +3970,60 @@ aerial/oblique/drive: hold at the accepted s76 state; hair fix verified in-crowd
   subtle at the closest views).
 - GATES: build passes; bughunt clean (bad:[], ERRORS none, 127 vehicles, all
   finite); story end-to-end 7/7 chapters, cash 3350, posOk, no errors.
+
+## Session 78 (this env) — the horizon "line" was the mesh rim, not the
+## horizon; chevron decorrelation; the traffic light that showed red AND green
+Battery tools/s78_fresheyes.mjs (11 views), seam probes tools/s78_horizon.mjs +
+tools/s78_hzp.mjs + tools/s78_hzp2.mjs (mag/green dome orientation), mountain
+term battery tools/s78_mtnterms.mjs, regression tools/s78_dawndusk.mjs.
+
+### Verdicts and fixes
+- MTN_CLOSEUP HORIZON LINE (worst shot of the sweep): a razor-straight
+  horizontal boundary where blue sky met a pale band. Kill journey: dome
+  fog-mix/dust/cloud kills and the ridge hz kill all LEFT it; pixel profiles
+  (pngjs, after fixing a row-flip bug in the first probe) showed sky
+  (75,131,190) vs terrain (136,156,171) with a 3px transition. Dome
+  magenta/green orientation probe: dome ends EXACTLY at the line, no green
+  below — the line is ~8 deg ABOVE the true horizon. Root cause: the
+  heightfield RING's outer rim (~2600 m) still carries full-height
+  mountains, so past the rim the mesh chops fogged slopes along a perfect
+  horizontal circle, and the dome painted full sky above it. Three-part
+  fix: (1) DOME fog band now runs smoothstep(0.16, 0.34, vDir.y) — pure fog
+  tone through the whole band the rim can cut, washing back to sky by ~20
+  deg, the way valley haze swallows far ranges; (2) RIM PARITY — the
+  directional tint faded out with hbK (camera height), leaving ~17% tint in
+  the fully-hazed tone, so ridge and dome disagreed from the SAME fog
+  uniform (hazeTint = mix(hazeTint, uHazeColor, smoothstep(0.80, 0.98, hz)));
+  (3) measured post-fix delta across the cut: 1/255 (was 61/255).
+- GIANT-FACE CHEVRONS: term battery found NO single kill removes them and
+  ALL killed cleans them — stacked dark terms anchored to one flute family.
+  Two bake-side fixes: (a) PER-FLUTE MEANDER — mw depended only on (t, r),
+  so every gully of a cone bent IN PHASE into congruent chevrons; meander is
+  now keyed on the flute index, smoothly blended across flute boundaries
+  (keeps the C1 wins of s75/s77). (b) GIANT FLUTE CALM 0.4 -> 0.62 — the
+  corrugation itself read as uniform wax-drip bands at 500-900 m; the
+  distance couloir cue is shader-side and survives. Also raised the s77
+  couloir vFlute gate 0.03/0.18 -> 0.08/0.28: the thin "M" scribbles on
+  smooth faces are gone, deep-gully couloirs stay.
+- TRAFFIC LIGHT RED+GREEN (s78_golden): the corner pole stacked the NS head
+  (3.55 m, red active) directly above the EW head (2.15 m, green active) and
+  from oblique views the two ACTIVE lenses read as one broken signal. Dim
+  lenses now go desaturated near-black (0.22 hue still read as lit under a
+  bright sky); EW head moved to 3.35 m with a 0.85 m lateral offset — two
+  separate signal boxes (s78_golden post-fix: one lit lens per head).
+
+### Judged after (harsh)
+mtn_closeup: line GONE (sky melts into haze band), chevrons reduced to soft
+fluting; the closest faces still read satin between flutes (carry). mtn: left
+giant's serpentine scrawl fainter, silhouette hold. street/golden: haze band
+above the foothills reads as valley air; signal heads correct. night/dawn/
+dusk: hold at the accepted s77 states (dusk at 0.75 matches s77b_dusk's
+accepted darkness). aerial: unchanged accepted fog disc.
+- CARRY: giant faces could still take more slab/rock form at the closest
+  views; aerial haze disc (accepted s76/s77, revisit only with the fog
+  model); perf2 teardown crash (known, non-fatal); ped clothing clusters
+  (s71b, re-check next fresh sweep).
+- GATES: build passes; bughunt clean (bad:[], ERRORS none, 128 vehicles, all
+  finite); story end-to-end 7/7 chapters, cash 3350, posOk, no errors;
+  perf2 desktop 8971 calls / 9.28M tris, phone 2683 / 3.91M (variance band,
+  shader-only edits; traffic light change is transforms only).

@@ -63,7 +63,24 @@ void main() {
   // (the s46 "disc edge gone" claim never survived other aim angles).
   // Real ground past the haze limit IS the fog colour, so the below-horizon
   // dome paints uFogColor (kept in sync from scene.fog by main.js).
-  c = mix(uFogColor, c, smoothstep(-0.10, 0.004, vDir.y));
+  // s78: the old blend ended at +0.004 — the sky right at the horizon kept
+  // its full saturated gradient while the plain below had already faded to
+  // the fog tone. From any high camera the ridge rim sat exactly at that
+  // junction: a razor-straight full-contrast step (s78_mtn_closeup, term-
+  // attributed with a dome paint probe — magenta/green orientation pass).
+  // Real airlight: the haze band STRADDLES the horizon — and then some.
+  // s78, second attribution: the ridge heightfield is a RING whose outer
+  // rim (~2600 m) still carries full-height mountains, so past the rim the
+  // mesh CHOPS fogged slopes mid-face along a perfect horizontal circle —
+  // from the s78 closeup camera that cut sits ~8 deg ABOVE the true horizon
+  // (dome magenta/green orientation probe: dome ends exactly at the cut,
+  // no green below it, and the sky pixels just above the cut kept their
+  // full saturated gradient through every blend that completed near 0).
+  // So the dome must be pure fog tone through the whole band the rim can
+  // cut (up to ~+0.16) and only wash back to sky by ~+0.34 — the chopped
+  // fogged silhouette then melts into matching haze with a soft top edge,
+  // the way a real hazy valley swallows its far ranges.
+  c = mix(uFogColor, c, smoothstep(0.16, 0.34, vDir.y));
   // Dust band hugging the horizon, strongest just above it
   float dust = exp(-abs(vDir.y - 0.02) * 26.0);
   c = mix(c, horizonColor * vec3(1.05, 1.0, 0.9), dust * (1.0 - nightFactor) * 0.4);

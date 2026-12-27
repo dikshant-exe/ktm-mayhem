@@ -52,7 +52,12 @@ function lensGeo() {
 class AxisHead {
   constructor(scene, headMatrices, dimColors) {
     this.meshes = LENS_Y.map((ly, i) => {
-      const dim = new THREE.Color(dimColors[i]).multiplyScalar(0.22);
+      // s78: 0.22 of the hue still read as a LIT lens under a bright sky —
+      // from oblique views the NS head (red active) and the EW head on the
+      // same corner pole (green active) visually stack, and the pole read as
+      // one broken signal showing red AND green (s78_golden). Real dead
+      // optics go dark grey, not dim colour: desaturate hard toward black.
+      const dim = new THREE.Color(dimColors[i]).multiplyScalar(0.16).lerp(new THREE.Color(0x101216), 0.72);
       const mat = new THREE.MeshStandardMaterial({
         color: dim, emissive: dim, emissiveIntensity: 0.05, roughness: 0.35,
       });
@@ -67,7 +72,7 @@ class AxisHead {
       scene.add(m);
       return m;
     });
-    this.dim = [0, 1, 2].map((i) => new THREE.Color(dimColors[i]).multiplyScalar(0.22));
+    this.dim = [0, 1, 2].map((i) => new THREE.Color(dimColors[i]).multiplyScalar(0.16).lerp(new THREE.Color(0x101216), 0.72));
     this.full = [0, 1, 2].map((i) => new THREE.Color(dimColors[i]));
   }
 
@@ -117,9 +122,15 @@ export class TrafficLights {
         m4.compose(new THREE.Vector3(px, 3.55, pz), q, one);
         shellI.setMatrixAt(k * 2, m4);
         nsMats.push(m4.clone());
-        // EW head at 2.15m, front facing -X (toward eastbound drivers)
+        // EW head at 3.35m, front facing -X (toward eastbound drivers).
+        // s78: it used to sit at 2.15m directly under the NS head — from any
+        // oblique view the two ACTIVE lenses stacked vertically on one pole
+        // and read as a single broken signal (green above red, s78_golden).
+        // Same height, offset 0.85 m along the pole: two separate signal
+        // boxes, each street's driver sees their own head face-on.
         e.set(0, -Math.PI / 2, 0); q.setFromEuler(e);
-        m4.compose(new THREE.Vector3(px, 2.15, pz), q, one);
+        m4.compose(new THREE.Vector3(px, 3.35, pz), q, one)
+          .multiply(new THREE.Matrix4().makeTranslation(0.85, 0, 0));
         shellI.setMatrixAt(k * 2 + 1, m4);
         ewMats.push(m4.clone());
         k++;

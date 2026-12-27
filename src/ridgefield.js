@@ -303,6 +303,15 @@ function peakField(t, r) {
     // swirls (s48 closeup verdict) and on rock faces as wavy drapery folds
     // (the s47b carried-forward east verdict). Real gullies run STRAIGHT
     // courses: meander cut to 0.3 and stretched to 520 m.
+    // s78 CHEVRON DECORRELATION (s78 closeup term battery: NO single shader
+    // kill removes the zigzag ribbons, all killed cleans them — the bands are
+    // the baked flute carving shaded by several stacked dark terms, and every
+    // flute bent IN PHASE because mw depended only on (t, r): all gullies of a
+    // cone meandered with the same wave, so their lit/shade bands aligned into
+    // a family of congruent chevrons wrapping the whole face). Real gullies
+    // meander independently: the meander is now keyed per flute (index of the
+    // triangle wave, smoothly blended across flute boundaries so the C1
+    // continuity the s75/s77 crease fixes bought is kept).
     // s75 FLUTE-JOIN CREASES (the s74 carry "faint contour-band arcs on the
     // left giant's snow face"): these three slow modulating fields were
     // LINEAR-lattice — C1 crease rows at every lattice line, which on a cone
@@ -310,12 +319,18 @@ function peakField(t, r) {
     // carving. They only modulate amplitude/phase, never form, so smoothstep
     // interpolation is strictly better here: same variation, no crease rows.
     // (The gully/spur triangle wave stays linear — those cusps ARE the rock.)
-    const mw = (vn(t, r / 520, 41, 2, p.fs + 31) - 0.5) * 0.3;
     // s64b IRREGULAR SPACING: uniform flute rhythm = pleated drapery, the
     // exact fabric read that keeps coming back on the snow faces. A slow
     // spacing warp slides the gully lines apart and together so the rhythm
     // is irregular the way real spurs are.
     const sw = (vn(t * 2.3, r / 260, 19, 2, p.fs + 71) - 0.5) * 1.6;
+    const u0 = (th * p.nS + p.ph + sw) / Math.PI;
+    const k0 = Math.floor(u0);
+    const mf = u0 - k0;
+    const mb = mf * mf * (3 - 2 * mf);
+    const mwA = (vn(k0 * 0.913, r / 520, 41, 2, p.fs + 131) - 0.5) * 0.3;
+    const mwB = (vn((k0 + 1) * 0.913, r / 520, 41, 2, p.fs + 131) - 0.5) * 0.3;
+    const mw = mwA + (mwB - mwA) * mb;
     const x = th * p.nS + p.ph + mw * p.nS + sw;
     const tri = Math.abs(((x / Math.PI) % 2 + 2) % 2 - 1); // 0 gully .. 1 spur crest
     const sel = vn(th / 4.0 + p.ph, r / 320, 5, 2, p.fs + 47);
@@ -380,7 +395,14 @@ function peakField(t, r) {
     // corrugation only adds the sawtooth read at distance. Calm the flute
     // deviations 40% for giant-band samples; foothills (430-640) keep
     // everything — their crisp facet carving is what makes the front read.
-    const giantK = 1.0 - smooth(560.0, 700.0, r) * 0.4;
+    // s78 CALM DEEPENED: the closeup with per-flute meander still shows
+    // uniform-strength wax-drip bands on the giant faces — the corrugation
+    // itself, not its alignment, is the toy read at 500-900 m. The giants'
+    // form comes from cones/arêtes/lobes and the shader's own couloir
+    // stripes (independent of baked amplitude), so the baked flute
+    // deviations calm 0.4 -> 0.62 in the giant band; foothills keep
+    // everything.
+    const giantK = 1.0 - smooth(560.0, 700.0, r) * 0.62;
     // s74: `fade` was computed but NEVER APPLIED — the fl refactor dropped
     // the multiplication, so every s64/s74 apex-calm tuning was dead code
     // and converging flute crests carved the tips at full strength (the
@@ -903,7 +925,7 @@ void main() {
   // smooth faces) — couloir shadow may only paint inside actual carved
   // gullies, which is what s64's "gated on the giants' broad flutes"
   // meant all along.
-                * smoothstep(0.03, 0.18, vFlute);
+                * smoothstep(0.08, 0.28, vFlute);
   // s64 WIND-SCOUR: irregular patches where the cap thins to bare rock
   // (steep-biased, hard thresholded). Without any rock through the snow the
   // cap is one continuous white blanket — the "pasted cardboard" read.
@@ -1167,6 +1189,16 @@ void main() {
   // s47b: the tints break colour parity with the fogged Lambert ground, so
   // they fade out with hbK — the aerial plain melts to EXACT fog colour.
   hazeTint = mix(uHazeColor, hazeTint, hbK);
+  // s78 RIM PARITY: hbK is a CAMERA-HEIGHT gate — from a high camera it
+  // leaves ~17% of the directional tint in the fully-hazed tone, so the
+  // plain's rim never lands on the uHazeColor the dome paints at the
+  // horizon. Same uniforms, different pixels -> a straight value/hue step
+  // exactly at the ridge rim (s78 closeup; measured 136,156,171 vs the
+  // dome's 155,163,164 from the SAME fog uniform). Parity must key on the
+  // haze factor itself: wherever the sightline is fully hazed the colour is
+  // EXACTLY the dome's fog tone, tint or no tint. The directional tints
+  // keep working in the partial-haze band where they read.
+  hazeTint = mix(hazeTint, uHazeColor, smoothstep(0.80, 0.98, hz));
   col = mix(col, hazeTint, clamp(hz, 0.0, 1.0));
 
   col *= uNightK;
