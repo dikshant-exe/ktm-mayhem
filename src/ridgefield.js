@@ -707,6 +707,23 @@ void main() {
   // sides now carry grey rock streaks, breaking the green up.
   alb = mix(alb, rock, smoothstep(0.30, 0.62, steep) * (1.0 - smoothstep(105.0, 145.0, y)));
 
+  // s79 SCRUB KEYING (s79_mtnterms: nogul/nodet/nofar2/nopat/nostrat all
+  // leave the front's read — the "draped cloth" verdict on the foothill band
+  // is a UNIFORM-SAGE problem, not a missing-term problem: every cone wears
+  // the same tone, so its baked flutes light up as congruent silk folds on a
+  // one-colour sheet). Two albedo breaks, both keyed below the snow zone:
+  // (1) darker scrub green in the actual carved gullies (vFlute = winning
+  // cone's gully depth — vegetation follows drainage), so the folds split
+  // into gully-vs-spur tone pairs instead of pure lit/shade;
+  // (2) broad dry-grass patches (~500 x 260 m) from a smoothstep field —
+  // adjacent cones pick different greens/browns the way real fronts do.
+  float scrubG = smoothstep(0.04, 0.30, vFlute)
+               * smoothstep(4.0, 20.0, y) * (1.0 - smoothstep(110.0, 200.0, y));
+  alb = mix(alb, vec3(0.268, 0.286, 0.208), scrubG * 0.5);
+  float dryN = vnRing(t2 + 0.31, y2 / 260.0, 52.0, 1.0, 555.1);
+  alb = mix(alb, vec3(0.412, 0.386, 0.262),
+            smoothstep(0.58, 0.78, dryN) * (1.0 - smoothstep(70.0, 160.0, y)) * 0.4);
+
   // s47: fragment distance is needed EARLY now — the paddy plain below fades
   // its patch contrast with it, same as the snow dither does later.
   // s46 v2: the 235 m subtraction anchors haze for STREET cameras. From a
@@ -745,7 +762,18 @@ void main() {
   // one albedo.
   float terraceK = smoothstep(8.0, 14.0, y) * (1.0 - smoothstep(40.0, 95.0, y))
                  * (1.0 - smoothstep(0.20, 0.38, steep));
-  float fieldK = max(plainK, terraceK);
+  // s79 TERRACE BAND (s79_mtnterms: nofield is the ONLY kill that cleans the
+  // pale stripe across the range base — it is the mosaic, not haze, not
+  // albedo): terraceK paints mosaic on a NARROW horizontal strip of the toe,
+  // so from any street-side camera (toe at ~190-250 m) the 34 m cells are
+  // mip-blurred into their warm pale MEAN while the hillside above stays
+  // olive — a crisp pale stripe with the mosaic still at ~85% strength
+  // (s76's fieldMelt ramp 150-460 barely starts there). Terraces are a
+  // CLOSE-RANGE cue: melt the terrace leg with distance and keep the FLAT
+  // plain mosaic, which reads as fields at range because it is bounded by
+  // the tan ground, not by its own hillside.
+  float terraceMelt = 1.0 - smoothstep(110.0, 240.0, dist);
+  float fieldK = max(plainK, terraceK * terraceMelt);
   if (fieldK > 0.02) {
     // s47b GRID FIX: the cells were keyed in POLAR space (arc, radial) and
     // the eye read exactly that — concentric field bands curving around the
