@@ -1213,7 +1213,12 @@ function step(dt) {
     swarm.update(dt, f.pos, vehicles.vehicles);
     cows.update(dt, clock.elapsedTime, dayNight.nightFactor);
 
-    // Vehicle collisions with the focus
+    // Vehicle collisions with the focus. s72: an AI vehicle ramming a
+    // STANDING on-foot player charged the player -30 + wanted (repro'd 1 in
+    // 5 fresh loads at spawn) — the "watch it" penalty is for walking into
+    // traffic, not for being hit while still. Still on foot = shoved, not
+    // fined. (0.8 m/s ~ idle threshold; a walking player is ~2+ m/s.)
+    const onFootStill = !state.driving && player.vel.lengthSq() < 0.64;
     const tv = vehicles.collidePlayer(f.pos, state.driving ? state.vehicle.mesh.userData.radius * 0.75 : 0.5, state.vehicle);
     if (tv && f.crashCd <= 0) {
       const isCop = tv.vehicle.kind === 'police';
@@ -1228,9 +1233,13 @@ function step(dt) {
         state.vehicle.takeDamage(mySpeed * 0.5);
       } else {
         player.applyImpact(tv.normal.clone().multiplyScalar(3));
-        addScore(-30);
-        toast(isCop ? '🚓 Out of my way!' : '🚗 Hey! Watch it! -30');
-        police.addCrime(isCop ? 0.8 : 0.3);
+        if (!onFootStill) {
+          addScore(-30);
+          toast(isCop ? '🚓 Out of my way!' : '🚗 Hey! Watch it! -30');
+          police.addCrime(isCop ? 0.8 : 0.3);
+        } else {
+          toast(isCop ? '🚓 Out of my way!' : '🚗 Hey! Watch it!');
+        }
       }
     }
     const cow = cows.collidePlayer(f.pos, state.driving ? state.vehicle.mesh.userData.radius * 0.75 : 0.5);
@@ -1238,14 +1247,14 @@ function step(dt) {
       if (state.driving) {
         state.vehicle.applyImpact(new THREE.Vector3(state.vehicle.vel.x, 0, state.vehicle.vel.z).multiplyScalar(-0.8), 0.9);
         addScore(-150);
+        toast('🐄 MOOO! The police DID notice!');
+        audio.moo();
+        audio.bell();
+        police.addCrime(0.5);
       } else {
         player.applyImpact(new THREE.Vector3(player.vel.x, 0, player.vel.z).multiplyScalar(-0.8));
-        addScore(-50);
+        if (!onFootStill) { addScore(-50); police.addCrime(0.5); toast('🐄 MOOO! The police DID notice!'); }
       }
-      toast('🐄 MOOO! The police DID notice!');
-      audio.moo();
-      audio.bell();
-      police.addCrime(0.5);
     }
     const sv = swarm.collidePlayer(f.pos, state.driving ? state.vehicle.mesh.userData.radius * 0.75 : 0.5);
     if (sv && f.crashCd <= 0) {
@@ -1256,9 +1265,13 @@ function step(dt) {
         police.addCrime(0.4);
       } else {
         player.applyImpact(sv.normal.clone().multiplyScalar(3));
-        addScore(-30);
-        toast('🛺 Tempo hit! -30');
-        police.addCrime(0.3);
+        if (!onFootStill) {
+          addScore(-30);
+          toast('🛺 Tempo hit! -30');
+          police.addCrime(0.3);
+        } else {
+          toast('🛺 Tempo hit!');
+        }
       }
     }
 

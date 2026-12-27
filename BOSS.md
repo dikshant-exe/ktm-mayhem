@@ -3617,3 +3617,49 @@ default day lighting over ?time — dusk worked only via __applyFog, and its
   corner and caught the heads' BACKS. From the west (s71z_traffic4) the EW
   head reads exactly as the s7 build: dark housing, three recessed visored
   lenses, red active. No code change.
+
+## Session 72 (Dec 2026) — s72 battery judged fresh; the "player fined for
+being rammed" bug found and fixed
+The s72 code (chai pastry case rebuild, market panel recolor, tempo
+side/cowl/lamp work) landed in "More blast" unjudged — shots/ lost with the
+old checkout, so every verdict below is from a fresh rerun
+(tools/s72judge.mjs: frozen-frame cam + per-shot in-page pose code, s70
+present-without-pump rule, s69 stub-pump for ?time lighting).
+
+### Gates
+- [x] Build passes.
+- [x] bughunt clean after the main.js fix: 0 page/console errors, all
+      positions finite, no stuck states across the free-drive sweep.
+
+### Verdicts
+- PASTRY CASE GREY SLAB — FIXED, VERIFIED (s72_case_headon 2m head-on,
+  s72_case_34). The rebuilt case reads as a glass display volume: steel
+  tray/back/lid framing biscuits actually INSIDE the glass, not embedded in
+  a solid box. Biscuits are neat identical cubes (sugar-cube look) — mild,
+  gameplay-distance acceptable.
+- TEMPO SIDE SLAB/FLOATING COWL — FIXED, VERIFIED (s72c_tempo_side_road,
+  s72c_tempo_34front). Side now reads white crown + dark window band broken
+  by paint pillars + canvas doors + skirted floor + footboard rails to the
+  cowl; lamps read as flush pale discs, not punched holes; silhouette clean.
+  HARNESS: the parked tempo sits beside the market stall row — footpath-side
+  cameras engulf in stall props (twice). Shoot from the road side, and
+  placeAt the player away (the avatar walked into the first 3/4 frame).
+- MARKET PANEL CAMO — FIXED, VERIFIED (s72_market_row_noon: dusty clay/
+  khaki backs, collage intact; s72_market_row_dusk: bulb strings + lit
+  signs, moody not void).
+- NEW BUG (found via the stray WANTED HUD in shot 1, repro'd 1 in 5 fresh
+  loads, tools/s72wanted.mjs): an AI vehicle ramming the STANDING on-foot
+  player at spawn charged the PLAYER -30 + 0.3 wanted ("Hey! Watch it!" —
+  the penalty is designed for walking into traffic). Fix: on-foot impact
+  penalties (vehicle/cow/tempo in main.js) now require the player to be
+  moving (> 0.8 m/s); a still player is shoved, not fined (cow branch also
+  stopped adding an unexplained crime+toast on foot). VERIFIED 8/8 clean
+  fresh loads post-fix, lastCrime stays -996, score 0.
+  WATCH: bughunt covers driving collisions; walking-into-traffic still
+  penalises (onFootStill gate only).
+
+### Carries
+- Ambulance windshield cream squares: s68-deferred stands (atlas/triage
+  analysis unchanged; needs a dedicated close-up before touching).
+- Ped clothing contrast at distance (mild, s71b) — stands.
+- Pastry-case biscuit cubes read as sugar cubes up close (mild).
