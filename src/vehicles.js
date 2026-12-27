@@ -223,14 +223,34 @@ function addVehicleLights(g) {
       t.position.set(lx, y, tz + 0.028);
       g.add(t);
     }
-    let hx = sx, hz = surfaceZ(g, hx, y, zFront + 1.5, -1);
+    // s73: the headlamp y sat at 42% of the bbox height — right for
+    // sedan noses, but on the cab-forward Quaternius ambulance the first
+    // surface at that height from the front is the WINDSHIELD GLASS, so
+    // both amber lens slabs mounted on the glass and read as two cream
+    // Post-it notes (s73_ambu_34 zoom; bisect: not driver/pod/lens slab
+    // deletion — the slabs themselves). March the ray DOWN (stepping x
+    // inward if the nose tapers away) until the hit is on the
+    // near-vertical nose face (within 0.45 of zFront) — a lamp must mount
+    // on the nose, never on raked glass. Generic: any future cab-forward
+    // micro gets the same guard.
+    let lx2 = sx, hy = y, hz = surfaceZ(g, lx2, hy, zFront + 1.5, -1);
+    for (let i = 0; i < 14 && (hz === null || hz < zFront - 0.45); i++) {
+      if (hy - size.y * 0.06 > min.y + h) {
+        hy -= size.y * 0.06;
+      } else {
+        lx2 += (sx > (min.x + size.x / 2) ? -1 : 1) * 0.09;
+        if (Math.abs(lx2 - (min.x + size.x / 2)) > size.x * 0.30) break;
+      }
+      hz = surfaceZ(g, lx2, hy, zFront + 1.5, -1);
+    }
+    let hx = lx2;
     for (let i = 0; i < 6 && hz === null; i++) {
       hx += (sx > (min.x + size.x / 2) ? -1 : 1) * 0.09;
-      hz = surfaceZ(g, hx, y, zFront + 1.5, -1);
+      hz = surfaceZ(g, hx, hy, zFront + 1.5, -1);
     }
-    if (hz !== null) {
+    if (hz !== null && hz >= zFront - 0.45) {
       const hl = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), headMat);
-      hl.position.set(hx, y, hz - 0.028);
+      hl.position.set(hx, hy, hz - 0.028);
       g.add(hl);
     }
   }

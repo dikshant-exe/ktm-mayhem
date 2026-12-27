@@ -422,6 +422,11 @@ uniform float uHazeBase;
 uniform float uHazeAnchor;
 uniform float uFogNear;
 uniform float uFogFar;
+// s73 REAL TEXTURES (Poly Haven cliff_side + snow_02, CC0)
+uniform sampler2D uRockDiff;
+uniform sampler2D uRockNor;
+uniform sampler2D uSnowDiff;
+uniform sampler2D uSnowNor;
 varying vec3 vWorld;
 varying vec3 vNorm;
 
@@ -458,6 +463,15 @@ float detH(float tu, float ty){
   float a = vnRingL(tu, ty, 340.0, 1.0, 91.7) - 0.5;
   float b = vnRingL(tu, ty, 690.0, 1.0, 17.3) - 0.5;
   return a * 3.0 + b * 1.5;
+}
+// s73 SNOW GRAIN: sastrugi/crevasse relief on the snowfields. s64c killed
+// detH on snow (its 13/6 m cells dotted into contour trails at giant
+// distance) — which left every cap a mathematically FLAT sheet, the satin
+// verdict. This octave is ~2x coarser per axis (26 m cells, +-2.2 m) so it
+// stays >5 px at street-to-giant distance and fades with far2 like the
+// other relief; snow reads as textured ice, not poured plastic.
+float snowN(float tu, float ty){
+  return (vnRingL(tu, ty, 120.0, 1.0, 471.1) - 0.5) * 5.5;
 }
 // s47b: plain 2D lattice value noise in WORLD metres. vnRing's fu is both
 // frequency AND wrap modulus, so it can't run unwrapped over the 2300 m
@@ -587,7 +601,12 @@ void main() {
     // s47: the seam-fixed mosaic read as a crisp pixel-quilt from the city
     // edge (27 m cells surviving at 55% contrast half a kilometre out);
     // distant fields must melt toward the haze the way real paddies do.
-    alb = mix(alb, palb, fieldK * (1.0 - far * 0.62));
+    // s73: the mosaic ran at full strength on GRAZING faces too — at the
+    // closeup camera the (t,y)-keyed cells stretched into vertical
+    // watercolor curtains down the apron folds. Fields live on near-flat
+    // ground; grazing slopes melt back to terrain albedo.
+    alb = mix(alb, palb, fieldK * (1.0 - far * 0.62)
+                           * (0.25 + 0.75 * smoothstep(0.30, 0.52, n.y)));
   }
 
   // s22: all (t, y)-keyed terms get a face-wobble offset from the baked
@@ -654,6 +673,22 @@ void main() {
   float shed = smoothstep(0.62, 0.40, steep);
   shed = mix(shed, 1.0, far * 0.85);
   float snowK = smoothstep(line, line + 22.0, y) * shed;
+  // s73 PATCHY SNOW (the cardboard/satin verdict, fresh sweep): above the
+  // line the snow still painted ONE continuous blanket — elevation-keyed
+  // coverage with no spatial structure, so every cap was a smooth white
+  // sheet and the giants read as cardboard cutouts from the city and bent
+  // plastic up close. Real Himalayan faces hold snow in PATCHES: basins
+  // and flutes white, ridges/spurs/couloir walls showing dark rock. Two
+  // WIDE linear-lattice octaves (~55 m arc x 150 m vert, + ~28 m arc x 90
+  // m vert) gate coverage 0.30..1.0 — broad enough to survive giant
+  // distance without the s64c sub-pixel aliasing that killed rockThrough,
+  // and it does the far job rockThrough was melted for. A mild steep bias
+  // sheds snow off the steepest walls the same way the near shed gate does.
+  float snowPatch = vnRingL(t2 * 1.1 + 0.19, y2 / 150.0, 96.0, 1.0, 311.7) * 0.6
+              + vnRingL(t2 * 2.2 + 0.44, y2 / 90.0, 210.0, 1.0, 331.3) * 0.4;
+  float patchK = mix(0.30, 1.0, smoothstep(0.28, 0.74, snowPatch));
+  patchK *= mix(1.0, 0.62, smoothstep(0.48, 0.72, steep) * (1.0 - far * 0.7));
+  snowK *= patchK;
   // Rock ribs + couloirs stripe the snowfields. s64 REBUILD — the s46
   // version is what kept every giant cap a satin sheet from the street:
   // (a) the rib product field ran on ~18 m az cells then thresholded —
@@ -697,7 +732,7 @@ void main() {
   // white faces (s70 noon eye crop; the flat-white probe proved the bands
   // were this term, not strata and not baked grain). Snow buries detH HARD
   // as it appears.
-  float detGate = steep * (1.0 - far2 * 0.93) * (1.0 - smoothstep(0.30, 0.65, snowK));
+  float detGate = steep * (1.0 - far2 * 0.78) * (1.0 - smoothstep(0.30, 0.65, snowK));
   // s47: gentle ground gets relief too — the valley floor and toe aprons
   // were mathematically flat sheets (detGate was steep-only; the s46
   // carried "smooth apron" verdict). Field terraces catch the sun.
@@ -723,6 +758,50 @@ void main() {
     n = normalize(n - detGate * 1.15 * ((gx / em) * T + (gy / em) * vec3(0.0, 1.0, 0.0)));
   }
 
+  // s73 SNOW GRAIN apply: same gradient trick as detH relief, gated by the
+  // PATCHY snow coverage (bare rock keeps detH), faded with far2 so aerial
+  // crawl stays dead. The lighting wrap below runs on this n — texture now
+  // reaches the caps.
+  float snowGate = snowK * (1.0 - far2 * 0.55);
+  if (snowGate > 0.02) {
+    float rad2 = max(length(vWorld.xz), 320.0);
+    float em2 = 2.5;
+    float et2 = em2 / (TAU * rad2);
+    float s0 = snowN(t2, y2 / 26.0);
+    float sx2 = snowN(t2 + et2, y2 / 26.0) - s0;
+    float sy2 = snowN(t2, (y2 + em2) / 26.0) - s0;
+    vec3 T2 = vec3(cos(az), 0.0, -sin(az));
+    n = normalize(n - snowGate * 1.25 * ((sx2 / em2) * T2 + (sy2 / em2) * vec3(0.0, 1.0, 0.0)));
+  }
+
+  // s73 REAL TEXTURE SAMPLE — the step change ten noise rebuilds could not
+  // give: photographic grain. Every procedural octave plateaued at satin
+  // cloth because value noise reads as math and the baked normal grid
+  // lowpasses all sub-10 m detail; a real cliff photo carries fracture
+  // lines, sediment pockets and lichen stains at every scale, and hardware
+  // mipmaps handle the distance falloff for free. u spans the full ring
+  // (620 integer repeats — seamless at the az wrap), v is world metres.
+  // Rock: all steep/non-snow faces. Snow: replaces the flat cap tone with
+  // snow_02's blue-shadowed grain. Both fade with the far gate so the aerial ring
+  // stays haze-smooth; the texture multiplies the existing albedo so all
+  // macro terms (strata, scour, patch snow) survive on top.
+  // v1 lesson: cliff_side's fine strata at 6.4 m/tile aliased into a
+  // rust-brown corduroy over every face including the gentle apron. rock_06
+  // (grey fractured, no regular banding) at 16 m/tile, and the gate now
+  // demands genuinely steep faces — the green apron keeps its procedural
+  // albedo.
+  vec2 tuv = vec2(t2 * 620.0, y / 16.0);
+  vec3 Tg = vec3(cos(az), 0.0, -sin(az));
+  float rockTexK = smoothstep(0.30, 0.55, steep) * (1.0 - smoothstep(0.35, 0.75, snowK))
+                 * (1.0 - far * 0.62);
+  if (rockTexK > 0.02) {
+    vec3 rt = texture2D(uRockDiff, tuv).rgb * 1.35;
+    alb *= mix(vec3(1.0), rt, rockTexK);
+    vec3 rn = texture2D(uRockNor, tuv).xyz * 2.0 - 1.0;
+    n = normalize(n + rockTexK * 0.5 * (rn.x * Tg + rn.y * vec3(0.0, 1.0, 0.0)));
+  }
+  float snowTexK = snowK * (1.0 - far * 0.45);
+
   // Lighting from the REAL normal: wrap diffuse keeps the anti-sun flanks
   // readable; sun term strengthened (0.10 + 1.45 wrap) so lit faces vs shade
   // faces SEPARATE — the street A/B had both converging on the sky's pale
@@ -737,20 +816,31 @@ void main() {
   // compresses exactly this: beyond ~200 m the lit/shade gap slides toward a
   // common midtone (near flanks keep full contrast — the s18 lesson: shadows
   // must read as shadows close-in).
-  wrap = mix(wrap, 0.52, far2 * 0.42);
+  // s73: compression 0.42 -> 0.26 — it flattened ALL broad form in the
+  // 450-800 m band (the closeup read watercolor cloth no matter what the
+  // normals carried). High-frequency fold suppression moves to the relief
+  // amplitude fades instead.
+  wrap = mix(wrap, 0.52, far2 * 0.26);
   // ambient rises with elevation: high massifs sit in open skylight (the
   // analytic pass carried a dayClear screen lift for the same reason — here
   // the real geometry lets it be a light term)
   float skyLift = smoothstep(70.0, 210.0, y) * 0.30;
   vec3 col = alb * (uAmbCol * (0.55 + 0.42 * n.y + skyLift) + uSunCol * (0.08 + 1.50 * wrap));
   vec3 cap = vec3(0.957, 0.965, 0.973);
+  // s73 snow texture: real snow grain (blue shadows, wind texture) instead
+  // of the flat tone — this is what replaces the "satin cap" read.
+  if (snowTexK > 0.02) {
+    cap *= mix(vec3(1.0), texture2D(uSnowDiff, tuv).rgb * 1.85, snowTexK);
+    vec3 sn = texture2D(uSnowNor, tuv).xyz * 2.0 - 1.0;
+    n = normalize(n + snowTexK * 0.9 * (sn.x * Tg + sn.y * vec3(0.0, 1.0, 0.0)));
+  }
   // Snow shade is NOT white: sky-fill term drops with the normal so shaded
   // snowfields read pale blue-grey against lit caps (A/B: uniform snow shade
   // read as one flat white bank). s64: snow keeps nearly the FULL wrap —
   // snow albedo is so extreme that real distant peaks hold crisp lit/shade
   // structure through haze; the rock-side compression (far2) was melting the
   // caps into satin. Sun weight up 1.10 -> 1.30 to pay for it.
-  float wrapS = wrap + (wrap - 0.52) * (far2 * 0.42) * 0.65; // undo ~65% of the compression
+  float wrapS = wrap + (wrap - 0.52) * (far2 * 0.26) * 0.55; // undo ~55% of the (reduced) compression
   vec3 snowCol = cap * (uAmbCol * (0.52 + 0.38 * n.y) + uSunCol * (0.22 + 1.30 * wrapS));
   // s64 couloir shadow: not a tint of the lit colour — a separate ambient-
   // only cold-blue shade so the bands read as DEEP shadow, which is what
@@ -873,6 +963,13 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+const WHITE1 = (() => {
+  const d = new Uint8Array([255, 255, 255, 255]);
+  const t = new THREE.DataTexture(d, 1, 1);
+  t.needsUpdate = true;
+  return t;
+})();
+
 export function buildRidgeField(scene) {
   const AZ = 1280;          // azimuth steps (closed ring)
   const RR = 144;           // radial steps (~6.25 m — resolves the rim front + det grain)
@@ -991,7 +1088,31 @@ export function buildRidgeField(scene) {
     uHazeAnchor: { value: 235 },
     uFogNear: { value: 70 },
     uFogFar: { value: 470 },
+    // s73 REAL TEXTURES (Poly Haven, CC0): photographic grain on the rock
+    // and snow — every procedural octave so far plateaued at "satin cloth"
+    // because the baked normal grid lowpasses everything under ~10 m and
+    // value noise reads as math. White 1x1 placeholders swap in on load
+    // (shader multiplies by them = no-op until then).
+    uRockDiff: { value: WHITE1 },
+    uRockNor: { value: WHITE1 },
+    uSnowDiff: { value: WHITE1 },
+    uSnowNor: { value: WHITE1 },
   };
+  const loader = new THREE.TextureLoader();
+  const tex = (url, srgb, onLoad) => {
+    const t = loader.load(url, (tt) => {
+      tt.wrapS = tt.wrapT = THREE.RepeatWrapping;
+      tt.anisotropy = 4;
+      if (srgb) tt.colorSpace = THREE.SRGBColorSpace;
+      if (onLoad) onLoad(tt);
+    });
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  };
+  tex('textures/ridge_cliff_diff.jpg', true, (t) => { uniforms.uRockDiff.value = t; });
+  tex('textures/ridge_cliff_nor.jpg', false, (t) => { uniforms.uRockNor.value = t; });
+  tex('textures/ridge_snow_diff.jpg', true, (t) => { uniforms.uSnowDiff.value = t; });
+  tex('textures/ridge_snow_nor.jpg', false, (t) => { uniforms.uSnowNor.value = t; });
 
   const mat = new THREE.ShaderMaterial({
     uniforms,

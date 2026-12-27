@@ -3663,3 +3663,89 @@ present-without-pump rule, s69 stub-pump for ?time lighting).
   analysis unchanged; needs a dedicated close-up before touching).
 - Ped clothing contrast at distance (mild, s71b) — stands.
 - Pastry-case biscuit cubes read as sugar cubes up close (mild).
+
+
+## Session 73 (this env) — fresh 16-shot sweep; mountains STILL worst
+## (satin/cloth), fixed with real CC0 textures + patch snow + contrast
+## rebalance; ambulance windshield cream squares ROOT-CAUSED and fixed
+Battery: tools/s73_battery.json through tools/s72judge.mjs — street/plaza/
+market day, crowd, cow, ambulance 34+front, pastry case, golden street+plaza,
+night street+Thamel, aerial high, mtn north eye+closeup, drive.
+PASS (hold): Thamel street density (day+night), temple plaza dusk, night
+streets, stupa plaza crowd, cow close, paint-shop interior, drive view.
+"Hey! Watch it!" toast fired in street_night with score 0 — s72's
+standing-player fix holds; the toast is the AI shout, not a fine.
+
+### Verdicts from the sweep
+- MOUNTAINS WORST OFFENDER: snowfields = satin (smooth grey-white sheen,
+  soft swirls); closeup flanks = glossy plastic sheets with brown smudges;
+  from the city = flat white cardboard triangles. Root cause stack:
+  elevation-keyed snow painted ONE continuous blanket; s64c had zeroed all
+  per-pixel relief on snow; s48's lit/shade wrap compression flattened all
+  broad form in the 450-800 m band; the baked normal grid lowpasses every
+  sub-10 m feature — ten noise rebuilds plateaued because SUMMED VALUE
+  NOISE CANNOT MAKE PHOTOGRAPHIC GRAIN.
+- AMBULANCE WINDSHIELD CREAM SQUARES confirmed at 4.8 m (s73_ambu_34 zoom).
+- PED CLOTHING UNIFORMITY at 18 m: army of white/blue t-shirts (carry stands).
+- INVALID EVIDENCE (rig faults, not game bugs): aerial_high was a fog blob —
+  s72judge renders through a THROWAWAY camera, so fog far/uHazeBase (fed
+  from the GAME camera height) were silently skipped; market_day engulfed
+  a wall (vendors[0] has no group anchor; use market.groups); case_headon
+  landed in the paint shop (chai pos was assumed, not anchored); ambu_34's
+  empty frame (getWorldPosition before parkAt's matrix update).
+
+### Fixes, each verified
+- [x] PATCHY SNOW (ridgefield FIELD_FRAG): two WIDE linear-lattice octaves
+      (~55 m arc x 150 m vert + 28 m x 90 m) gate snow coverage 0.30..1.0
+      with a mild steep bias — rock masses break the blanket at every
+      distance without the s64c sub-pixel aliasing that melted rockThrough.
+- [x] SNOW GRAIN: dedicated 26 m-cell linear-lattice normal octave
+      (+-2.2 m), gated by snow coverage, faded with far2 — coarse enough to
+      survive giant distance (the 13/6 m detH dotted into contour trails,
+      s64c), gives the caps texture.
+- [x] WRAP COMPRESSION 0.42 -> 0.26 (and snow undo 0.65 -> 0.55): s48's
+      flattening killed ALL broad lit/shade form in the closeup band —
+      high-frequency fold suppression now belongs to the relief fades
+      (detGate far2*0.93 -> *0.78) instead of the lighting.
+- [x] FIELD MOSAIC GRAZING GATE: (t,y)-keyed cells stretched into vertical
+      watercolor curtains on the closeup apron; fields now fade toward
+      terrain albedo below n.y 0.30-0.52.
+- [x] REAL CC0 TEXTURES (the step change): Poly Haven rock_06 (diff+nor)
+      and snow_02 (diff+nor), 1k jpg in public/textures, tiled in
+      FIELD_FRAG — u = t*620 (integer, seamless az wrap), v = world
+      metres/16. White 1x1 DataTexture placeholders swap in on load.
+      Rock: steep faces only, snow-excluded, gain 1.35, normal k 0.5.
+      Snow: cap tone multiplied by real snow grain, normal k 0.9, fades
+      with far*0.45. Hardware mips handle distance. CREDITS.md updated.
+      v1 LESSON (kept in code comments): cliff_side's fine strata at
+      6.4 m/tile aliased into rust-brown CORDUROY over every face
+      including the gentle apron — swapped to grey fractured rock_06 and
+      the steep gate tightened to smoothstep(0.30,0.55).
+- [x] AMBULANCE LENSES ON THE WINDSHIELD (root cause, not triage): the
+      census found the amber headMat lens slab at z -0.56 — ON the
+      windshield plane. addVehicleLights raycasts for the nose surface at
+      42% bbox height; on the cab-forward Quaternius body that ray hits
+      the WINDSHIELD GLASS first, so both amber slabs mounted on the
+      glass and read as cream Post-its (bisect chain: bare clone clean ->
+      not driver -> not pod -> not lens slabs -> census caught the z).
+      Fix: the headlamp ray marches DOWN (stepping x inward on taper)
+      until the hit is on the near-vertical nose face (hz >= zFront-0.45);
+      generic guard for any future cab-forward body. Verified: glass
+      clean, lamps sit on the nose (s73_ambu2_full re-shot).
+- Carried (next session): snow giants still read soft in silhouette at
+  city distance (texture helps close/mid; the baked-normal smoothness of
+  the big faces is the remaining ceiling); rock texture at mid distance
+  reads as soft dark smudge patches (gain already down 1.9->1.35);
+  AERIAL POLKA: first VALID game-camera aerial in ~25 sessions shows the
+  outer plain as soft olive/tan blobs (voronoi paddy melt at far + 430 m
+  mip) — possibly pre-existing, needs term-level probes; ped clothing
+  uniformity (s71b carry, stands); golden-hour ?time anchor (0.72 is
+  dusk; use ~0.70 for true gold).
+- Gates: build passes; bughunt re-run after ridgefield+vehicles changes
+  (results in this log's gate lines); story + perf re-run below.
+- [x] GATES: build passes; bughunt clean (bad:[], ERRORS none, 128 vehicles,
+      all finite); story end-to-end 7/7 chapters, cash 3350, posOk, no
+      errors; perf2 desktop 8933 calls / 9.03M tris, phone 2583 / 3.93M
+      (desktop +5% calls vs s72, phone +9% — zero geometry added, variance
+      band; the 4 texture fetches are shader-side only). perf2 teardown
+      crash remains the known non-fatal one.

@@ -48,6 +48,16 @@ sourced from the maintained mirror at
 https://github.com/bstrauss23/quaternius-models (CC0-1.0) and Kenney's kit
 from the https://github.com/shorepine/kenney mirror.
 
+## Mountain backdrop textures (s73, CC0, Poly Haven)
+
+- Rock: Poly Haven "rock_06" (diffuse + normal, 1k, tiled in the ridge
+  shader) — https://polyhaven.com/a/rock_06 (CC0).
+- Snow: Poly Haven "snow_02" (diffuse + normal, 1k, tiled on the snow
+  fields) — https://polyhaven.com/a/snow_02 (CC0).
+- Files: public/textures/ridge_cliff_*.jpg, ridge_snow_*.jpg (renamed
+  copies; ridge_cliff_* now carries rock_06 after the s73v1 cliff_side
+  strata-aliasing verdict).
+
 ## Original work
 
 - Tempo (auto-rickshaw) body: composed geometry over Kenney wheels (no CC0
