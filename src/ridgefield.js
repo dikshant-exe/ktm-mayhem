@@ -657,6 +657,7 @@ uniform sampler2D uSnowNor;
 varying vec3 vWorld;
 varying vec3 vNorm;
 varying float vFlute;
+varying float vButt;
 
 const float TAU = 6.28318530718;
 float hash1(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
@@ -1288,6 +1289,13 @@ void main() {
   // golden-hour haze regime further down. Peaks as the sun grazes the rim,
   // dies with uDayK at night (dayClear switches off above sun 0.15-0.55).
   float lowSun = smoothstep(0.45, 0.08, uSunDir.y) * uDayK;
+  // s83: the game's "Golden hour" label band (time ~0.70) sits at sun ~25 deg
+  // (sy 0.43) — ABOVE this shader's low-sun regime, so every warm key built on
+  // lowSun was inert there (warmLean ~neutral, tint stayed fog-blue) and the
+  // giants read grey-pale inside a gold street (west2: tint owned 65% of the
+  // verdict). goldenK covers the whole label band and stays 1 through true
+  // sunset, where lowSun takes over. Noon (sy 0.96) = 0, night gated by uDayK.
+  float goldenK = smoothstep(0.60, 0.25, uSunDir.y) * uDayK;
 
   // s49 BACKLIT SHADOW LIFT: ambI*alb*nightK crushes the anti-sun flanks to
   // ~0.06-0.11 raw at low sun — below the visual floor, so every shading cue
@@ -1343,7 +1351,7 @@ void main() {
   // Sun-side melt tint leans warm (the dust band the dome paints at the
   // horizon carries the same warmth). At low sun the lean goes full amber —
   // the melt tone has to match the FOG_SUNSET veil the ground beside it wears.
-  vec3 warmLean = mix(vec3(1.06, 1.0, 0.88), vec3(1.30, 0.94, 0.66), lowSun);
+  vec3 warmLean = mix(vec3(1.06, 1.0, 0.88), vec3(1.30, 0.94, 0.66), max(lowSun, goldenK));
   vec3 hazeTint = mix(uHazeColor, uHazeColor * warmLean, flank * airK * uDayK);
   // Anti-sun headings: real aerial perspective goes BLUE (s21).
   // s48 DARK-WALL FIX: the east-heading midband read as one dark slate wall —
@@ -1352,7 +1360,7 @@ void main() {
   // hazy air is BLUE-GREY and pale, not slate: the blue tint doubles and the
   // haze factor itself gains a mild anti-sun lift. Day-gated: at low sun the
   // anti-sun airlight is warm dust, not blue — see the lowSun lift below.
-  hazeTint = mix(hazeTint, vec3(0.47, 0.60, 0.76), (1.0 - flank) * dayClear * uDayK * 0.9);
+  hazeTint = mix(hazeTint, vec3(0.47, 0.60, 0.76), (1.0 - flank) * dayClear * uDayK * 0.9 * (1.0 - goldenK));
   // s49: golden-hour anti-sun lift, stronger than the noon one — at sunset
   // the whole air volume between camera and ridge glows, not just the
   // sun-side line of sight.

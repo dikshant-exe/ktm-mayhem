@@ -188,7 +188,14 @@ export class DayNight {
       // neutral grey while the light went amber. Take the stronger of the
       // two low-sun keys so the band holds dust-gold without ever ambering
       // the night navy.
-      const fogWarm = Math.max(sunsetAmt, sunWarmth * 0.9);
+      // s83: the golden band's fog was still 9% amber at time 0.70 (uniform
+      // dump [115,130,156]) because sunWarmth has spent most of its range by
+      // 25 deg elevation — yet that IS the game's "Golden hour" label band and
+      // the ridge giants melt ~65% into exactly this tone (west2 decomposition:
+      // the melt, not the body, owned the verdict). Widen the sunWarmth share
+      // so the band's veil goes dust-gold; noon (sunWarmth 0) and night
+      // ((1-effNight) gate) are untouched.
+      const fogWarm = Math.max(sunsetAmt, sunWarmth * 1.35);
       this.fog.color.lerp(FOG_SUNSET, fogWarm * 0.42 * (1 - this.effNight));
     }
 

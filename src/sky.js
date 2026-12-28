@@ -658,7 +658,7 @@ export class Sky {
     // glow runs the whole low-sun arc, and kill it only once the sun is
     // genuinely below the rim (nightK crushes the ridge colour then anyway).
     const glowK = sunDirWorld
-      ? THREE.MathUtils.clamp(1 - Math.abs(sunDirWorld.y) * 2.0, 0, 1) * (1 - effNight * 0.3)
+      ? THREE.MathUtils.clamp(1 - Math.abs(sunDirWorld.y) * 1.5, 0, 1) * (1 - effNight * 0.3)
       : 0;
     for (const r of this.ridges) {
       r.mat.uniforms.nightK.value = ridgeK;
@@ -714,9 +714,14 @@ export class Sky {
       // rather than orange.
       const ambWarm = warmth * (1 - effNight);
       const ambI = THREE.MathUtils.lerp(0.10, 0.72, THREE.MathUtils.clamp((sy + 0.08) / 0.5, 0, 1));
+      // s83: the dust-warm lean (0.78,0.52,0.30 @ ambWarm*0.8) left the golden
+      // band's ambient BLUE-dominant (dump [0.415,0.432,0.461]) — every backlit
+      // giant face (lit by ambient alone at this hour) stayed blue-grey inside a
+      // gold street. Lean instead to the city hemi's own amber-cream endpoint
+      // (0xe8a268) at ambWarm*1.6, the same share the street reads by.
       u.uAmbCol.value.copy(this.domeUniforms.horizonColor.value)
         .lerp(new THREE.Color(0.72, 0.78, 0.86), 0.45 * (1 - ambWarm))
-        .lerp(new THREE.Color(0.78, 0.52, 0.30), ambWarm * 0.8)
+        .lerp(new THREE.Color(0.91, 0.64, 0.41), ambWarm * 1.6)
         .multiplyScalar(ambI);
     }
   }

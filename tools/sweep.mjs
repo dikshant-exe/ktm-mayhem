@@ -38,7 +38,11 @@ for (const [name, x, z, hdg, time, rain] of POSES) {
   await page.evaluate(([px, pz, h, t, rn]) => {
     const g = window.__game;
     g.player.placeAt({ x: px, y: 0, z: pz }, h);
-    if (t != null) g.dayNight.time = t;
+    // s83: POSES list is written in HOURS (21.5 = 9:30pm) but dayNight.time is
+    // a 0-1 DAY FRACTION (0.5 = noon) that wraps %1 every update — assigning
+    // hours raw landed every pose at a wrong, arbitrary time of day (the
+    // s83reg run shot "night" poses the sun high). Convert here, once.
+    if (t != null) g.dayNight.time = t / 24;
   }, [x, z, hdg * Math.PI / 180, time, rain]).catch(e => errors.push(name + ': ' + e.message));
   await page.waitForTimeout(5000);
   await page.screenshot({ path: `shots/${prefix}_${name}.png` });
