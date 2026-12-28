@@ -4323,9 +4323,13 @@ termprobe,channels,bodyprobe,timeset,regress2}.mjs.
 ### CARRY
 - Noon giant body still satin-soft at 600-800 m (s82 carry, unchanged; the
   buttress term now compiles and renders — judge it fresh before touching it).
-- The buttress read is UNJUDGED: it rendered for the first time this session;
-  fresh-eyes on noon/stupa giants should verify buttK's (1.22,1.16,1.08)
-  warm lift actually reads as lit buttress faces rather than a stain.
+- The buttress read: JUDGED this session (tools/tmp/s83_buttab.mjs, buttK*0
+  vs real, noon street + raised crop). Verdict: SUB-PERCEPTUAL at gameplay
+  distance — the A/B frames differ only in a faint warm shift on the giant
+  flanks; it neither stains nor reads as lit faces. Harmless to keep, but the
+  s82 "buttress shading" hope is spent; the noon satin carry needs the other
+  route (less haze on the giant band or broader pre-haze contrast), not more
+  of this term.
 - Purple trim bar on the Chitwan Medicals facade (gold_north) maxes at
   rgb(108,46,110) — s81's accepted muted state, but it still reads as a
   floating bar where a roofline slices it; a geometry fix (tie trim ends to
