@@ -85,9 +85,24 @@ export class DayNight {
     // s47: the old lerp topped out at soft peach 0xffb066@57% — street shots
     // at time 0.72 had no gold in them at all. Two-stage: peach, then a
     // squared deep-amber pull that only bites near the horizon.
+    // s81 GOLDEN HOUR CARRY: even the s47 curve measured peachy at the
+    // label's own band (sunHeight 0.25: stage1 47%, deep stage 18%) and the
+    // neutral ambient rivalled the sun, so lit faces averaged to dull brown
+    // (s80_golden). The deep-amber stage now bites through the whole
+    // low-sun band and the end colour is the deeper dust-forward 0xff7a30.
     const sunWarmth = 1 - THREE.MathUtils.clamp(this.sunHeight * 1.8, 0, 1);
+    // s81c: warm light is photometrically dimmer (amber kills green/blue),
+    // so the golden band sank below the accepted luminance even with the
+    // ambient lift. The low sun BLAZES on whatever it does reach — key a
+    // direct-share boost to the same band; noon (sunWarmth 0) untouched.
+    // (First draft of this line sat ABOVE the sunWarmth declaration — a TDZ
+    // ReferenceError every single frame, swallowed by tick's 3-shot
+    // try/catch, which killed half of step() including every neon/sign dial
+    // downstream. Found via the swallowed 'tick error:' console channel,
+    // tools/s81_tickerr.mjs.)
+    this.sun.intensity *= 1 + sunWarmth * 0.35;
     this.sun.color.setHex(0xfff1dc).lerp(new THREE.Color(0xffa055), sunWarmth * 0.85)
-      .lerp(new THREE.Color(0xff8438), sunWarmth * sunWarmth * 0.6);
+      .lerp(new THREE.Color(0xff7a30), sunWarmth * sunWarmth * 0.85);
     // Sky+bounce fill. The old curve (0.42 + daylight*0.95) left shadowed
     // street canyons at 15-25/255 luminance from mid-morning to mid-evening
     // (sunHeight 0.3-0.7, s12 evidence) — the sun was fully blocked by
@@ -100,13 +115,26 @@ export class DayNight {
     // into flat gray "overcast dim" light with zero gold in it (s47
     // golden_sunward verdict). Now: the low-sun window trims the ambient and
     // tints it dust-warm, so the sun's amber actually reads on lit faces.
-    this.hemi.intensity *= 1 - sunWarmth * 0.32;
+    // s81b: 0.45 still left the ambient at ~48% of the direct share — lit
+    // facades stayed pale. s81c: but 0.6 just DIMMED the canyon — in a
+    // north-looking street the visible facades face away from the western
+    // sun, so cutting ambient darkened shaded faces without warming anything
+    // (s80_golden verdict: darker, not warmer). The low-sun trim stays mild;
+    // the warmth must ride the ambient COLOUR (below), which is what lights
+    // faces the sun never touches.
+    this.hemi.intensity *= (1 - sunWarmth * 0.35) * (1 + sunWarmth * 0.35);
     // Day fill: warm dust-grey (KTM shade bounce is dust-colored, not
     // sky-blue). The old 0xc9d6de read navy-violet on shadowed asphalt.
     // Rain pushes it overcast-gray.
+    // s81c GOLDEN HOUR: the warm fill was 0xd9b088 @ ~0.25 in the golden
+    // band — the "warm dust-grey" measured as neutral grey, so every
+    // non-sun-facing facade stayed colourless (the s81b darker-not-warm
+    // verdict traced here). The shade bounce IS the golden-hour light for
+    // most street faces: lean it to real amber-cream and let sunWarmth
+    // reach it almost fully by the time the label fires.
     this.hemi.color.setHex(0xd3d6cb).lerp(new THREE.Color(0x3e4e82), this.effNight)
       .lerp(new THREE.Color(0x9aa7b4), rain * 0.7)
-      .lerp(new THREE.Color(0xd9b088), sunWarmth * 0.45 * (1 - this.effNight));
+      .lerp(new THREE.Color(0xe8a268), sunWarmth * 0.8 * (1 - this.effNight));
     if (this.groundMat) this.hemi.groundColor.copy(this.groundMat.color).lerp(new THREE.Color(0x3a2f26), this.effNight * 0.6);
 
     // Sky: blend night -> sunset -> day.
@@ -155,7 +183,13 @@ export class DayNight {
       // s47 GOLDEN HOUR: dusk fog goes dusty-amber (dust forward-scatters the
       // low sun hard). Keyed to sunsetAmt AND sky daylight so it never tints
       // the night navy.
-      this.fog.color.lerp(FOG_SUNSET, sunsetAmt * 0.35 * (1 - this.effNight));
+      // s81: keyed to sunsetAmt alone the tint was ~0.15 at the golden band
+      // (sunsetAmt collapses as the sun rises past the rim) — the haze stayed
+      // neutral grey while the light went amber. Take the stronger of the
+      // two low-sun keys so the band holds dust-gold without ever ambering
+      // the night navy.
+      const fogWarm = Math.max(sunsetAmt, sunWarmth * 0.9);
+      this.fog.color.lerp(FOG_SUNSET, fogWarm * 0.42 * (1 - this.effNight));
     }
 
     // Windows glow at night — unless the power is out. The old linear

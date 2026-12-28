@@ -4140,3 +4140,39 @@ untouched. New tools: s80_fresheyes.mjs, s80_ab.mjs, s80_pngdiff.mjs.
   golden-hour street read is dull-brown rather than warm (lighting, not ridge);
   stray magenta streak on the clinic facade top (s80_golden, looks like a
   stretched sign quad) — repro needed.
+
+## Session 81 (this env) — golden-hour carry + the magenta streak
+### Streak: CLOSED
+- s80_golden's "stray magenta streak" = a neon TRIM strip (0xe040fb, generic
+  block builder) on a facade 28 m out, sliced by a nearer roofline into a
+  floating bar. Root cause: trims rode the same `glow` dial as painted signs,
+  so at golden hour (nightFactor ~0.26-0.35) they rendered at 66% neon on an
+  UNLIT MeshBasic against a still-bright sky. Trims now key their own
+  smoothstep(nightFactor, 0.55, 0.95) — dark glass until genuinely dark.
+  Verified: brightest streak pixel went (230,50,210) -> (86,18,105).
+### Golden hour: judged three times, third state accepted
+- v1 (deeper amber curve + hemi trim 0.45): warmer but washed.
+- v2 (trim 0.6 + warm hemi colour): DARKER not warmer — in a north-looking
+  street the visible facades face away from the western sun, so cutting
+  ambient just dims the canyon. Warmth for non-sun-facing faces must ride
+  the ambient COLOUR (0xe8a268 @ 0.8 x sunWarmth), not intensity.
+- v3 (+ low-sun luminance lift: sun x(1+0.35 sunWarmth), hemi x(1-0.35)
+  (1+0.35), fog amber keyed max(sunsetAmt, 0.9 sunWarmth) @ 0.42): street
+  reads golden — cream facades, dusty haze, luminous road. Noon untouched
+  (all keyed to sunWarmth). Night/day/aerial re-shot, no regression.
+### The big one: a TDZ bug that silently killed half of step()
+- The first draft of the sun-intensity lift sat ABOVE the sunWarmth
+  declaration: `ReferenceError: Cannot access 's' before initialization`
+  EVERY frame, swallowed by tick()'s 3-shot try/catch (pageerror channel
+  silent!), so everything after dayNight.update in step() — vehicle light
+  dials, neon/sign/flag/lamp dials, story, missions — never ran. Two full
+  sweep rounds were judged on a corpse (that's why v2 "read grey").
+- Found via the console channel, not pageerror: tools/s81_tickerr.mjs
+  listens for 'tick error:'. bughunt ALREADY captures console errors
+  (tools/bughunt.mjs line 11) — it would have caught this; it simply
+  predates the bug. Keep listening on BOTH channels in every gate.
+### Gates
+Build passes; bughunt bad:[] ERRORS none; story 7/7 chapters, Rs 3350,
+posOk, no errors. Tools added: s81_streakprobe, s81_tickerr.
+### CARRY (unchanged from s80): front-lit noon giant satin-soft; giant
+silhouettes still single clean triangles. That's the next reopened item.

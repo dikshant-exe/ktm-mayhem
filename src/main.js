@@ -1516,8 +1516,15 @@ function step(dt) {
       // Neon TRIM strips: dark glass in daylight (0.10 linear reads as a
       // muted colour stripe, not a glowing tube), full neon at night. Same
       // night ceiling as neonMats (0.35+1.35) so the dusk look is unchanged.
+      // s81: trims rode the same `glow` as signs, so at golden hour
+      // (nightFactor ~0.35) a rooftop strip rendered at 66% neon brightness
+      // against a still-bright sky — sliced by a nearer roofline it read as
+      // a floating glitch bar (s80_golden carry). A tube lights up when it
+      // is DARK, later than painted boards: own smoothstep on real darkness.
+      const trimGlow = THREE.MathUtils.smoothstep(dayNight.nightFactor, 0.55, 0.95)
+        * (dayNight.loadshedding ? 0.15 : 1);
       for (const m of city.neonTrimMats) {
-        m.color.setHex(m.userData.base).multiplyScalar(0.10 + glow * 1.6);
+        m.color.setHex(m.userData.base).multiplyScalar(0.10 + trimGlow * 1.6);
       }
       // Painted signboards: near-full colour in daylight (a painted board is
       // NOT a neon tube — the neon floor rendered them as black voids with
