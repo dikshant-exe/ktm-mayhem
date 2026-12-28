@@ -740,7 +740,14 @@ void main() {
   // 0.30+) — the mid-band was one uniform soft-green clay sheet because
   // its faces never crossed the old 0.42 steep gate; gullies and spur
   // sides now carry grey rock streaks, breaking the green up.
-  alb = mix(alb, rock, smoothstep(0.30, 0.62, steep) * (1.0 - smoothstep(105.0, 145.0, y)));
+  // s82: the 105-145 elevation kill also hit the giants' visible rock strip
+  // (130-172 m) — above 145 the body fell back to the pale 'high' albedo,
+  // one half of the "smooth-pale body" read (s82_yElev). The reach extends
+  // to ~200 m on the giant band only (foothill band unchanged); continuous
+  // snow still paints over it via snowK, and thin-patch snow thins toward
+  // this darker rock exactly as s74's "patches thin toward rock" meant.
+  alb = mix(alb, rock, smoothstep(0.30, 0.62, steep)
+    * (1.0 - mix(smoothstep(105.0, 145.0, y), smoothstep(165.0, 200.0, y), giantBand)));
 
   // s79 SCRUB KEYING (s79_mtnterms: nogul/nodet/nofar2/nopat/nostrat all
   // leave the front's read — the "draped cloth" verdict on the foothill band
@@ -917,14 +924,16 @@ void main() {
   // octave breaks the pure contour-following regularity on lower rock.
   float strat = vnRingL(t2, y2 / 11.0, 170.0, 1.0, 71.1)
               * (0.45 + 0.55 * vnRingL(t2 + 0.11, y2 / 34.0, 170.0, 1.0, 143.9));
-  float stratK = smoothstep(0.52, 0.80, strat) * steepGate
-               * (1.0 - smoothstep(148.0, 185.0, y) * 0.9);
   // s80: the giants' rock bodies (the big slate sheet under every snowline in
   // the s80 crops) got strata only at half strength — at ~70% haze nothing of
   // a 0.45 multiplier survives. Full strength BELOW the snow zone (real cliff
   // bands are at their boldest through valley haze); the 148-185 m snow-zone
   // kill above stays (s70 topo-map verdict).
-  alb = mix(alb, alb * vec3(0.55, 0.60, 0.66), stratK * mix(0.9, 0.35, smoothstep(130.0, 175.0, y)));
+  // s82: BOTH of these gates proved wrong for the giants — s82_gates2 shows
+  // the smoothstep noise gate AND coverage dead on the giant bodies, and the
+  // visible body is the 130-172 m strip (foothill front occludes the rest),
+  // exactly where the melt + fade buried it. StratK is recomputed below,
+  // after snowK exists, keyed to SNOW COVERAGE instead of an elevation guess.
 
   // Ragged snowline: absolute elevation + high-freq dither; steep faces shed.
   // s19 street A/B: 148 m put snow on HALF the giant bodies and the range
@@ -983,6 +992,24 @@ void main() {
   float patchK = mix(0.55, 1.0, smoothstep(0.30, 0.60, snowPatch));
   patchK *= mix(1.0, 0.78, smoothstep(0.48, 0.72, steep) * (1.0 - far * 0.7));
   snowK *= patchK;
+  // s82 STRATA RE-KEY (the "smooth-pale body" carry, term-isolated in
+  // s82_gates/gates2/probe2): from every street camera the foothill front
+  // occludes the giants below ~140 m, so the ONLY visible rock body is the
+  // 130-172 m strip — precisely where the old absolute-elevation strata
+  // gates (melt 148-185, strength fade 130->175) buried it, while the raw
+  // smoothstep(0.52,0.80) noise gate also fires ~0 on the giant band's
+  // (t,y) rows. Real cliff bands are at their BOLDEST right under the
+  // snowline and die under continuous snow — so gate on snowK itself, not
+  // on a guessed elevation. Threshold relaxes on the giant band (the 11 m
+  // rows sampled there read empty at the 0.52 gate), strength holds at the
+  // s80 full 0.9, and gains a noon boost: frontal noon light compresses ndl
+  // contrast (s81b carry), so albedo structure must carry more at high sun;
+  // low sun keeps structure on geometry lit/shade alone.
+  float stratK = mix(smoothstep(0.52, 0.80, strat), smoothstep(0.40, 0.70, strat), giantBand)
+               * steepGate
+               * (1.0 - snowK * 0.85);
+  float noonK = mix(1.0, 1.30, smoothstep(0.45, 0.75, uSunDir.y));
+  alb = mix(alb, alb * vec3(0.55, 0.60, 0.66), stratK * 0.9 * noonK);
   // Rock ribs + couloirs stripe the snowfields. s64 REBUILD — the s46
   // version is what kept every giant cap a satin sheet from the street:
   // (a) the rib product field ran on ~18 m az cells then thresholded —
@@ -1200,6 +1227,17 @@ void main() {
   rockThrough *= 1.0 - smoothstep(250.0, 450.0, dist);
   snowCol = mix(snowCol, snowRock, snowK * rockThrough);
   col = mix(col, snowCol, snowK);
+  // s82 ROCK GULLY SHADE (the gameplay-camera half of the "smooth-pale body"
+  // carry; s82_ab measured the strip's sd ~13 both before AND after the
+  // strata re-key — banding alone survives ~70% haze as texture, not form):
+  // the snow side got its broad gully shade in s80, bare rock kept none —
+  // and at noon every baked normal on a front-lit face points at the sun
+  // (wrap ~1), so a carved gully reads exactly as flat as the spur beside
+  // it. Same vFlute anchor as the s80 snow term (only real carved gullies
+  // shade), ambient-only cold shade so it reads as ravine depth, not stain;
+  // dies under snow (the snow term takes over there).
+  float rockGully = smoothstep(0.10, 0.30, vFlute) * (1.0 - far * 0.3);
+  col = mix(col, col * vec3(0.58, 0.64, 0.80), rockGully * (1.0 - snowK) * 0.7);
   // s21 edge view: lit faces saturated to pure white (lit rock > 1.5 raw)
   // and the whole giant band read as one cream sheet. Soft highlight knee
   // after the snow mix — midtone contrast survives, the tops roll into the

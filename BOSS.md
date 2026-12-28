@@ -4204,3 +4204,59 @@ work was the structural half and it held:
 Build passes; bughunt bad:[] ERRORS none; story 7/7, Rs 3350, posOk.
 Regression sweep clean: aerial, golden street, day street, night, drive,
 stupa — no change outside the intended band.
+
+## Session 82 (this env) — the smooth-pale noon rock body: three root causes,
+## each term-isolated before fixing
+### The s81b carry, judged with evidence
+Fresh sweep (tools/s82_fresheyes.mjs, 10 views) confirmed the carry: the
+front-lit noon giant's rock body read as smooth pale cloth — s82_stupa (a real
+gameplay camera) showed a uniform pale-grey sheet under the right giant's cap.
+### Root causes (s82_probe2 + gate visualizations, not eyeballing)
+- OCCLUSION GEOMETRY: from every street camera the foothill front hides the
+  giants below ~140 m — the only visible rock body is the 130-172 m strip,
+  exactly where the s70 absolute-elevation strata gates (melt 148-185,
+  strength fade 130->175) buried it, the rock tint died at 145 (s82_yElev),
+  and rock_06 texture dies past 520 m (s74). The strip carried ZERO structure
+  terms; nothing downstream of "strata exist" could show them.
+- NOISE-GATE BLINDNESS ON GIANTS: smoothstep(0.52,0.80,strat) fired ~0 on the
+  giant band's (t,y) rows (s82_v_stratNoise: raw gate dead on the bodies,
+  alive on the mid-band) — so even s80's "full strength" was strength times
+  nothing. A deepened multiplier (probe2 deepstrat) moved sd 10.08 -> 10.17:
+  proof the coverage, not the contrast, was the constraint.
+- NOON GULLY FLATNESS ON BARE ROCK: at noon every baked normal on a front-lit
+  face points at the camera-sun (wrap ~1), so carved gullies read as flat as
+  the spur beside them. The snow side got broad gully shade in s80; rock kept
+  none. s82_ab measured the strip's sd ~13.4 BOTH before and after the strata
+  re-key alone — banding survives ~70% haze as texture, not form.
+### Fixes (all src/ridgefield.js, shader-only)
+- Strata re-keyed to SNOW COVERAGE: stratK recomputed after snowK exists,
+  gate (1 - snowK*0.85) replaces both elevation gates — bands bold on rock
+  right up to the snowline, buried under continuous snow (what s70's verdict
+  actually meant). Giant-band threshold relax smoothstep(0.52,0.80) ->
+  mix(.., smoothstep(0.40,0.70), giantBand). Strength holds s80's 0.9 and
+  gains the carry's sun-elevation key: noonK = mix(1, 1.30,
+  smoothstep(0.45,0.75,uSunDir.y)).
+- Rock tint reaches the giants: the 105-145 elevation kill now extends to
+  165-200 on giantBand only, so the visible strip is slate, not the pale
+  'high' albedo; continuous snow still paints over it via snowK.
+- ROCK GULLY SHADE: rockGully = smoothstep(0.10,0.30,vFlute) * (1-far*0.3),
+  ambient-only cold tint (0.58,0.64,0.80) at 0.7 on (1-snowK) — the rock-side
+  twin of s80's snow gully shade, anchored to real carved gullies.
+### Measured + judged after
+Body strip: mean 143.1 -> 137.5, sd 13.45 -> 14.19; giant apron band
+sd 10.52 -> 13.25 (+26%). Visually: the game-camera left giant went from a
+uniform pale sheet to slate with vertical gully structure; the raised camera
+(s82_mtn_noon_crop) shows crisp snowline, banded slate apron, no regression
+at golden (warm street holds), night, aerial, drive, stupa.
+### Gates
+Build passes; bughunt bad:[] ERRORS none (131 vehicles finite); story 7/7
+chapters, Rs 3350, posOk. One silent-shader-death trap hit on the way
+(duplicate float stratK declaration after moving the block — mountains
+vanished exactly as s79 documented; caught by the same-session sweep).
+### CARRY
+- The visible strip is narrow by construction (foothill occlusion); the
+  noon body is now structured but still soft at 600-800 m — further gains
+  need either broader-scale structure (buttress shading, 50-150 m) or less
+  haze on the giant band, not finer texture.
+- Golden-hour giant at the street end still reads grey-pale (lighting
+  regime, not ridge terms).
