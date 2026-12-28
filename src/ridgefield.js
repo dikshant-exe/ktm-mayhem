@@ -430,7 +430,16 @@ function peakField(t, r) {
     const w = (c - 0.85) / 0.15;
     const cr = c <= 0.85 ? c : 0.85 + 0.15 * (-w * w * w + w * w + w);
     const h = p.H * cr * fl;
-    if (h > mx) { mx = h; winFlute = fade * giantK * gully; }
+    // s80: store the gully depth WITHOUT the s78 giantK corrugation calm —
+    // s78 calmed the baked HEIGHT deviations (the wax-drip bands) but its
+    // note always meant the shader's couloir stripes to stay independent of
+    // baked amplitude. giantK inside winFlute silently multiplied every
+    // giant's vFlute by ~0.38, so the couloir gate smoothstep(0.08, 0.28,
+    // vFlute) collapsed to near-zero coverage on exactly the band (r>560)
+    // where the satin-meringue read lives (s80 crops: zero stripes on the
+    // giants, faint ones only on the 430-560 foothill front). The corrugation
+    // calm is untouched — only the stripe-gate signal is restored.
+    if (h > mx) { mx = h; winFlute = fade * gully; }
   }
   _apexK = apex;
   _lastFlute = winFlute;
@@ -688,6 +697,17 @@ void main() {
   float y = max(vWorld.y, 0.0);
   float sunAz = atan(uSunDir.x, uSunDir.z);
   float steep = clamp(1.0 - n.y, 0.0, 1.0);
+  // s80 GIANT-BAND GATES (root cause of the satin giants): steep = 1-n.y,
+  // and the giants' 35-40 deg flanks measure only 0.15-0.35 — BELOW the
+  // 0.28-0.52 gates that switch on strata, couloirs and rock relief. Every
+  // structure term was silently OFF on exactly the band where the satin
+  // read lives, while the crisper foothill front (steeper fluted faces)
+  // kept it. The giants always sit past r 540 (s45 band placement), so
+  // key a radius gate and give the giants steep thresholds calibrated to
+  // their gentler normals instead of distance-melting the terms away.
+  float rBand = length(vWorld.xz);
+  float giantBand = smoothstep(600.0, 720.0, rBand);
+  float steepGate = mix(smoothstep(0.30, 0.52, steep), smoothstep(0.14, 0.30, steep), giantBand);
 
   // Elevation-band albedo: valley olive foothills -> slate green mid ->
   // gray-brown high ranges. Steep faces shed their soil and show rock
@@ -882,9 +902,14 @@ void main() {
   // octave breaks the pure contour-following regularity on lower rock.
   float strat = vnRingL(t2, y2 / 11.0, 170.0, 1.0, 71.1)
               * (0.45 + 0.55 * vnRingL(t2 + 0.11, y2 / 34.0, 170.0, 1.0, 143.9));
-  float stratK = smoothstep(0.52, 0.80, strat) * smoothstep(0.30, 0.52, steep)
+  float stratK = smoothstep(0.52, 0.80, strat) * steepGate
                * (1.0 - smoothstep(148.0, 185.0, y) * 0.9);
-  alb = mix(alb, alb * vec3(0.55, 0.60, 0.66), stratK * 0.55);
+  // s80: the giants' rock bodies (the big slate sheet under every snowline in
+  // the s80 crops) got strata only at half strength — at ~70% haze nothing of
+  // a 0.45 multiplier survives. Full strength BELOW the snow zone (real cliff
+  // bands are at their boldest through valley haze); the 148-185 m snow-zone
+  // kill above stays (s70 topo-map verdict).
+  alb = mix(alb, alb * vec3(0.55, 0.60, 0.66), stratK * mix(0.9, 0.35, smoothstep(130.0, 175.0, y)));
 
   // Ragged snowline: absolute elevation + high-freq dither; steep faces shed.
   // s19 street A/B: 148 m put snow on HALF the giant bodies and the range
@@ -898,7 +923,13 @@ void main() {
   // aerial views get a smooth band instead of polka dots.
   float dn = vnRing(t2, y2 / 45.0, 110.0, 1.0, 47.9) * 0.6
            + vnRing(t2, y2 / 95.0, 230.0, 1.0, 83.3) * 0.4;
-  float line = 172.0 + (dn - 0.5) * 24.0 * (1.0 - far);
+  // s80: the full dither melt (1.0 - far) straightened every giant's
+  // snowline into a perfect horizontal contour at range — the painted-band
+  // read in the s80 crops (a 600 px dead-straight edge across the left
+  // giant). The s46 polka-dot aliasing this melt targeted came from ~35 m az
+  // x 6 m vert cells; these octaves are 45-95 m vertical, which is 10-20 px
+  // even at giant distance and cannot alias — keep half the wander at range.
+  float line = 172.0 + (dn - 0.5) * 24.0 * (1.0 - far * 0.5);
   // s64c SUMMIT TEETH FIX (root cause found by zooming 5x + term bisection):
   // the steep-shed gate aliased on distant narrow summits — the baked
   // per-vertex steepness flickers above/below the 0.62-0.40 threshold at
@@ -949,8 +980,9 @@ void main() {
   // s64c: the steep gates under the rib fields melt with distance too —
   // sub-pixel steep flicker turned them into radiating white spikes with
   // dotted dark rows on the summits (5x zoom evidence).
-  float couloir = smoothstep(0.40, 0.52, rib) * (1.0 - far * 0.18)
-                * mix(smoothstep(0.28, 0.50, steep), 0.5, far * 0.6)
+  float couloir = smoothstep(0.32, 0.46, rib) * (1.0 - far * 0.18)
+                * mix(mix(smoothstep(0.28, 0.50, steep), 0.5, far * 0.6),
+                      smoothstep(0.14, 0.30, steep), giantBand)
   // s77 FLUTE ANCHOR (term isolation in s77_iso: with every other term
   // killed the two dark arcs on the near giant's smooth crest face tracked
   // EXACTLY to this term — the rib product painted free-floating shadow
@@ -1086,7 +1118,13 @@ void main() {
   // 450-800 m band (the closeup read watercolor cloth no matter what the
   // normals carried). High-frequency fold suppression moves to the relief
   // amplitude fades instead.
-  wrap = mix(wrap, 0.52, far2 * 0.26);
+  // s80: 0.26 -> 0.12 for the ROCK side — with the giants sitting at ~70%
+  // haze (s76/s77 accepted), only the strongest pre-haze contrast survives,
+  // and the s73 measurement made 0.26 already flatten broad face form in
+  // the 450-800 m band. The high-frequency fold suppression this compression
+  // once carried lives in the relief amplitude fades; the silk-curtain
+  // verdicts (s48) came from flute ALIGNMENT, fixed per-flute in s78.
+  wrap = mix(wrap, 0.52, far2 * 0.12);
   // ambient rises with elevation: high massifs sit in open skylight (the
   // analytic pass carried a dayClear screen lift for the same reason — here
   // the real geometry lets it be a light term)
@@ -1102,17 +1140,34 @@ void main() {
   }
   // Snow shade is NOT white: sky-fill term drops with the normal so shaded
   // snowfields read pale blue-grey against lit caps (A/B: uniform snow shade
-  // read as one flat white bank). s64: snow keeps nearly the FULL wrap —
-  // snow albedo is so extreme that real distant peaks hold crisp lit/shade
-  // structure through haze; the rock-side compression (far2) was melting the
-  // caps into satin. Sun weight up 1.10 -> 1.30 to pay for it.
-  float wrapS = wrap + (wrap - 0.52) * (far2 * 0.26) * 0.55; // undo ~55% of the (reduced) compression
-  vec3 snowCol = cap * (uAmbCol * (0.52 + 0.38 * n.y) + uSunCol * (0.22 + 1.30 * wrapS));
+  // read as one flat white bank).
+  // s80 CRISP FACES (the satin-meringue verdict, s80 crops + pixel probes):
+  // snow reused the rock wrap (0.28 offset, then midtone-compressed by far2,
+  // then 55% un-compressed) — net result ~20% post-tonemap difference
+  // between a giant's sunward and anti-sun flanks at noon, so every cap
+  // read as ONE poured sheet regardless of orientation. Real snow holds the
+  // crispest directional contrast of any surface (albedo extreme, no micro
+  // relief to catch ambient): give snow its own TIGHT wrap. Lit/shade flank
+  // ratio goes ~1.2 -> ~1.9 post-tonemap, which is what draws the face
+  // boundary on every real Himalayan giant. Ambient fill untouched so shade
+  // faces stay pale blue, never black.
+  float wrapS = clamp((ndl + 0.10) / 1.10, 0.0, 1.0);
+  vec3 snowCol = cap * (uAmbCol * (0.52 + 0.38 * n.y) + uSunCol * (0.15 + 1.45 * wrapS));
   // s64 couloir shadow: not a tint of the lit colour — a separate ambient-
   // only cold-blue shade so the bands read as DEEP shadow, which is what
   // makes the stripe system carve instead of stain.
   vec3 snowShadow = cap * uAmbCol * (0.40 + 0.28 * n.y) * vec3(0.42, 0.50, 0.70);
   snowCol = mix(snowCol, snowShadow, snowK * couloir * 0.95);
+  // s80 BROAD GULLY SHADE (front-lit giants, s80c crop): with the sun behind
+  // the camera, face-direction contrast vanishes on BOTH flanks and the cap
+  // read reverts to satin — front-lit real peaks are carried by their gully
+  // system casting cold shade. The couloir rib product above fires on only
+  // a few % of the face (product of two noises over 0.32); the restored
+  // vFlute now tracks EVERY carved gully, so shade them broadly at half
+  // strength. Meander is per-flute since s78, so the bands no longer bend
+  // in phase; wide smoothstep keeps them soft ravines, not drapery folds.
+  float gullyShade = smoothstep(0.10, 0.40, vFlute) * (1.0 - far * 0.3);
+  snowCol = mix(snowCol, snowShadow, snowK * gullyShade * 0.45);
   // Bare rock in the deepest cuts and the scoured patches: snow must BREAK
   // somewhere, or the whole cap reads as one continuous white sheet.
   vec3 snowRock = alb * (uAmbCol * (0.60 + 0.30 * n.y) + uSunCol * (0.08 + 1.20 * wrapS));
@@ -1171,7 +1226,6 @@ void main() {
   // leaving a pale sagging drape. Near-band relief must stay readable.
   // Gated by uHazeBase so high cameras (anchor 0) keep the full-haze plain
   // that hides the ground-disc seam.
-  float rBand = length(vWorld.xz);
   float hbK = clamp(uHazeBase / 235.0, 0.0, 1.0);
   float bandK = 0.55 + 0.45 * smoothstep(540.0, 800.0, rBand);
   hz *= mix(1.0, bandK, hbK);

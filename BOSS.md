@@ -4088,3 +4088,55 @@ Fixes: sample heightAt(PI/2 - a, r); normalise geometry floor to exactly
 WORLD.half+4 so clumps can't land on city streets.
 - GATES: build passes; bughunt clean (bad:[], ERRORS none, 130 vehicles, all
   finite); story end-to-end 7/7 chapters, cash 3350, posOk, no errors.
+
+## Session 80 (this env) — the "meringue giants": five root causes found,
+## each fixed at term level; front-lit noon giant still carries
+### Fresh sweep (tools/s80_fresheyes.mjs, 13 views) — verdict
+Street-level district all holds (street/golden/market/crowd/night/drive pass at
+the accepted states; crowd clothing reads varied, s71b carry CLOSED). The worst
+remaining element is the one the s78 carry predicted: the flanking giants read
+as SATIN MERINGUE CONES — perfect triangle silhouettes, uniform white above a
+dead-straight snowline, zero internal structure — visible from REAL gameplay
+views (s80_mtn/golden/stupa/drive), not just out-of-bounds probes. Reopened.
+### Root causes (each isolated before fixing; all in src/ridgefield.js)
+- COULOIRS WERE SILENTLY OFF ON GIANTS: the s78 giantK corrugation calm was
+  baked INTO the stored gully signal (winFlute = fade*giantK*gully), so every
+  giant's vFlute was x0.38 and the couloir gate smoothstep(0.08,0.28,vFlute)
+  collapsed to near-zero coverage past r 560. s78's note always meant the
+  stripes to stay "independent of baked amplitude". Store is now fade*gully.
+- SNOWLINE DITHER MELTED TO ZERO AT RANGE: line wander x(1-far) drew a
+  perfectly straight contour across every cap (a 600 px dead-straight edge in
+  the s80 crop). The s46 aliasing that melt targeted was ~35 m az x 6 m cells;
+  these octaves are 45-95 m vertical (10-20 px at giant distance) and cannot
+  alias. Melt softened to (1 - far*0.5).
+- SNOW WRAP WAS THE ROCK WRAP: snow reused the 0.28-offset wrap (compressed by
+  far2, then 55% un-compressed) — measured ~20% post-tonemap lit/shade flank
+  difference at noon, so caps read as ONE poured sheet regardless of
+  orientation. Snow now has its own tight wrap clamp((ndl+0.10)/1.10) with
+  ambient fill untouched: flank ratio ~1.9, which is what draws the face
+  boundary on real peaks.
+- STEEP-GATE BLINDNESS (the systemic one): steep = 1-n.y, and the giants'
+  35-40 deg flanks measure 0.15-0.35 — BELOW the 0.28-0.52 gates that switch
+  on strata, couloir steep components and rock relief. Every structure term
+  was silently OFF on the giant band while the steeper foothill front kept
+  them. New radius-keyed giantBand (r 600-720) re-calibrates those gates to
+  smoothstep(0.14,0.30,steep) for giants only.
+- ROCK-SIDE WASH: wrap midtone compression 0.26 -> 0.12 (s73 already found
+  0.26 flattened broad form at 450-800 m) and strata below the snow zone at
+  0.9 strength (0.55 was invisible through the accepted ~70% haze).
+### Judged after (harsh, pixel-diffed between iterations)
+Side-lit giants: clear face boundary + gully shadow seams (s80b_stupa right
+giant went from white egg to shadow-streaked face). Snowlines wander. Couloir
+bands fire on giants again. Front-lit NOON giant (s80_mtn left cone) improved
+least — at ~75% haze with sun behind camera it still reads soft; carry stays,
+needs either deeper pre-haze contrast or silhouette work, not more melts.
+Aerial disc + dawn/dusk (s78_dawndusk) unchanged from accepted states.
+### Gates
+Build passes; bughunt clean (bad:[], ERRORS none, 129 vehicles finite); story
+7/7 chapters, Rs 3350, posOk, no errors. Shader-only edits, transforms
+untouched. New tools: s80_fresheyes.mjs, s80_ab.mjs, s80_pngdiff.mjs.
+- CARRY: front-lit noon giant still satin-soft (the ONLY view where it does);
+  giant silhouettes are still single clean triangles (lobes near-coincident);
+  golden-hour street read is dull-brown rather than warm (lighting, not ridge);
+  stray magenta streak on the clinic facade top (s80_golden, looks like a
+  stretched sign quad) — repro needed.
