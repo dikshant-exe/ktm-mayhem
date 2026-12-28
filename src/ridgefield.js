@@ -197,12 +197,21 @@ const PEAKS = [];
             l2 = ih(i, 11 + k * 3, SEED + 907),
             l3 = ih(i, 12 + k * 3, SEED + 907);
       PEAKS.push({
-        t: az / TAU + (l1 - 0.5) * base * 2.1 / (TAU * r),
+        // s81 SILHOUETTE CARRY: lobes offset up to 2.1 half-base-widths sat
+        // INSIDE the main cone's footprint from every front view — the
+        // silhouette stayed one clean triangle ("lobes near-coincident",
+        // s80). Push the lateral offset to 2.6 and lift heights
+        // (0.26+0.44 -> 0.32+0.46): shoulder horns now break the skyline
+        // line beside the main crest while staying below it — a massif,
+        // not needles (the s74 crown pushed lobes DOWN because narrow
+        // summit-tucked lobes combed the tip; these stay on the flank and
+        // keep the s74 wide footprints).
+        t: az / TAU + (l1 - 0.5) * base * 2.6 / (TAU * r),
         r: r + (l2 - 0.5) * base * 0.75,
         // s48: wider lobe height spread (was 0.42+0.42) — with the plain max
         // joining cones, equal-height lobes are what made the wall read as
         // corrugation; now some lobes are mere satellite bumps.
-        H: H * (0.26 + l3 * 0.44),
+        H: H * (0.32 + l3 * 0.46),
         base: base * (0.42 + l1 * 0.40),
         nS: 4 + Math.floor(l2 * 4),
         ph: l3 * TAU,
@@ -409,26 +418,32 @@ function peakField(t, r) {
     // immortal needle crown). Applied to the flute deviations again.
     const fl = (1 + fade * giantK * (0.20 * spur - (0.22 + 0.22 * (1 - c)) * gully))
              * (1 + (f - 0.5) * 0.3 * facCalm * giantK);
-    // s74 TIP ROUND: the silhouetted "needle crown" is a cluster of separate
-    // cone tips (silprobe2: peaks at -151/-99/-20 m arc within ~150 m), and
-    // each straight-flank cone point is ~3 px wide at city distance — a comb
-    // of congruent thin triangles no matter what the flutes/lobes/noise do.
-    // Real horns are sharp but not IDENTICAL. Parabolic ease-out over the top
-    // 15% of every cone (zero slope at the apex) turns each point into a
-    // small dome — bulkier tips that hold snow like real summits.
-    // s77 JOIN CREASE FIX (the s74 carry "faint contour-band arcs on the
-    // giants' snow faces", re-attributed in s77: the arcs survive every
-    // shader term kill — nosnowtex/nostrat/nopat/nogul/nobasehaze — so they
-    // are BAKED). The old parabolic dome cr = 0.85 + 0.15*(1-u^2) has slope
-    // 2 at the join (u=1) against the cone's slope 1 — a C1 break on a
-    // constant-c ring, which on a cone IS a contour arc. Every giant is
-    // 2-4 overlapping lobes at different heights, so each contributes its
-    // own ring: the family of concentric ripples under every summit
-    // (s77_leftgiant_crop). Hermite f(w) = -w^3+w^2+w, w=(c-0.85)/0.15:
-    // same endpoints (cr(0.85)=0.85, cr(1)=1), slope 1 at the join and 0 at
-    // the apex — the dome survives, the ring dies.
-    const w = (c - 0.85) / 0.15;
-    const cr = c <= 0.85 ? c : 0.85 + 0.15 * (-w * w * w + w * w + w);
+    // s81 SILHOUETTE (the s80 carry: "giant silhouettes are still single
+    // clean triangles"): cr is LINEAR in c, so every cone's front view is
+    // one straight-sided triangle no matter what the flutes/lobes do — the
+    // meringue-cone read that survived s73-s80. Real massifs are concave in
+    // profile: broad sagging lower aprons, steep shoulders into the summit
+    // (look at any Himalayan giant end-on). Key a profile exponent to base
+    // size so ONLY the giants bend (foothill cones, base 58-153, keep their
+    // crisp straight flanks — the s46 verdict that made the front read):
+    // base 200 -> k 1.09, base 320+ -> k 1.31. c=0.5 drops to 0.44-0.39:
+    // the foot reaches much farther out relative to the crest, which is
+    // where "huge" comes from. Flute/fade/amp gates stay on the raw c so
+    // carving behaviour is untouched — only the height mapping bends.
+    const profK = 1.0 + smooth(170.0, 320.0, p.base) * 0.31;
+    const cc = Math.pow(c, profK);
+    // s74 TIP ROUND: the silhouetted "needle crown" was a cluster of separate
+    // cone tips, each ~3 px wide at city distance — a comb of congruent thin
+    // triangles. Parabolic ease-out over the top 15% (zero slope at the apex)
+    // turns each point into a small dome — bulkier tips that hold snow.
+    // s77 JOIN CREASE FIX: the dome must be C1 at the join or its ring shows
+    // as contour arcs on the giants' snow faces. Hermite
+    // f(w) = -w^3+w^2+w, w=(cc-0.85)/0.15: same endpoints (cr(0.85)=0.85,
+    // cr(1)=1), slope 1 at the join and 0 at the apex — dome survives, ring
+    // dies. (s81: keyed on the profile-bent cc so the join stays C1 on the
+    // concave giants too.)
+    const w = (cc - 0.85) / 0.15;
+    const cr = cc <= 0.85 ? cc : 0.85 + 0.15 * (-w * w * w + w * w + w);
     const h = p.H * cr * fl;
     // s80: store the gully depth WITHOUT the s78 giantK corrugation calm —
     // s78 calmed the baked HEIGHT deviations (the wax-drip bands) but its
@@ -929,7 +944,11 @@ void main() {
   // giant). The s46 polka-dot aliasing this melt targeted came from ~35 m az
   // x 6 m vert cells; these octaves are 45-95 m vertical, which is 10-20 px
   // even at giant distance and cannot alias — keep half the wander at range.
-  float line = 172.0 + (dn - 0.5) * 24.0 * (1.0 - far * 0.5);
+  // s81: the 22 m transition band read as a soft airbrushed gradient on the
+  // front-lit giant (s81 crop) — real snowlines are crisp to their ragged
+  // edge. Tighten to 14 m and keep more dither wander at range (melt 0.5 ->
+  // 0.35, amp 24 -> 30): a hard but crooked line, never a straight contour.
+  float line = 172.0 + (dn - 0.5) * 30.0 * (1.0 - far * 0.35);
   // s64c SUMMIT TEETH FIX (root cause found by zooming 5x + term bisection):
   // the steep-shed gate aliased on distant narrow summits — the baked
   // per-vertex steepness flickers above/below the 0.62-0.40 threshold at
@@ -940,7 +959,7 @@ void main() {
   // their snow to the tip anyway.
   float shed = smoothstep(0.62, 0.40, steep);
   shed = mix(shed, 1.0, far * 0.85);
-  float snowK = smoothstep(line, line + 22.0, y) * shed;
+  float snowK = smoothstep(line, line + 14.0, y) * shed;
   // s73 PATCHY SNOW (the cardboard/satin verdict, fresh sweep): above the
   // line the snow still painted ONE continuous blanket — elevation-keyed
   // coverage with no spatial structure, so every cap was a smooth white
@@ -1166,8 +1185,8 @@ void main() {
   // vFlute now tracks EVERY carved gully, so shade them broadly at half
   // strength. Meander is per-flute since s78, so the bands no longer bend
   // in phase; wide smoothstep keeps them soft ravines, not drapery folds.
-  float gullyShade = smoothstep(0.10, 0.40, vFlute) * (1.0 - far * 0.3);
-  snowCol = mix(snowCol, snowShadow, snowK * gullyShade * 0.45);
+  float gullyShade = smoothstep(0.06, 0.32, vFlute) * (1.0 - far * 0.3);
+  snowCol = mix(snowCol, snowShadow, snowK * gullyShade * 0.60);
   // Bare rock in the deepest cuts and the scoured patches: snow must BREAK
   // somewhere, or the whole cap reads as one continuous white sheet.
   vec3 snowRock = alb * (uAmbCol * (0.60 + 0.30 * n.y) + uSunCol * (0.08 + 1.20 * wrapS));

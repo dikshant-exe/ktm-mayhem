@@ -4176,3 +4176,31 @@ Build passes; bughunt bad:[] ERRORS none; story 7/7 chapters, Rs 3350,
 posOk, no errors. Tools added: s81_streakprobe, s81_tickerr.
 ### CARRY (unchanged from s80): front-lit noon giant satin-soft; giant
 silhouettes still single clean triangles. That's the next reopened item.
+
+## Session 81b — giant silhouette carry: CLOSED (structure, not shader)
+The s80 carry said "deeper pre-haze contrast or silhouette work". Silhouette
+work was the structural half and it held:
+- CONCAVE GIANT PROFILE (src/ridgefield.js peakField): cr was linear in c —
+  every cone's front view was one straight-sided triangle regardless of
+  flutes/lobes. Profile exponent now keys to base size (base 170->320:
+  k 1.00->1.31), so ONLY giants bend: sagging lower apron, steep shoulder
+  into the summit, the c=0.5 point drops to 0.44-0.39 — the wide-footed
+  mass read that says "huge". Flute/fade/amp gates stay on raw c; the s74
+  tip dome + s77 C1 join ride the bent cc so the join stays crease-free.
+- LOBES BREAK THE SKYLINE: lateral offset 2.1 -> 2.6 half-widths, heights
+  0.26+0.44 -> 0.32+0.46 (s74 kept the wide flank footprints, so no needle
+  crown regression). s80_mtn right giant now carries a shoulder horn beside
+  the main crest — a massif, not a cone.
+- CRISP SNOWLINE: transition 22 m -> 14 m (was reading as an airbrushed
+  gradient), dither wander kept at range (melt 0.5 -> 0.35, amp 24 -> 30):
+  hard but crooked, never a straight contour. Broad gully shade widened/
+  strengthened (gate 0.06-0.32, mix 0.60).
+- REMAINING (new carry, honest): the front-lit NOON ROCK BODY below the
+  snowline still reads smooth-pale — strata/relief exist but frontal noon
+  light + ~70% haze flattens them. Side-lit and golden views are fine.
+  If reopened: attack pre-haze albedo structure on the rock body (strata
+  contrast keyed to sun elevation), not more silhouette work.
+### Gates
+Build passes; bughunt bad:[] ERRORS none; story 7/7, Rs 3350, posOk.
+Regression sweep clean: aerial, golden street, day street, night, drive,
+stupa — no change outside the intended band.
