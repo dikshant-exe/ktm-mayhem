@@ -277,6 +277,7 @@ function peakField(t, r) {
   // stores it per vertex so the shader can anchor its couloir shadows to
   // the actual carved gullies instead of painting free-floating noise blobs.
   let winFlute = 0;
+  let winSpur = 0;
   const rMin = Math.min(r, 1050);
   const list = BUCKETS[Math.floor((((t % 1) + 1) % 1) * AZ_CELLS)];
   for (let i = 0; i < list.length; i++) {
@@ -454,10 +455,11 @@ function peakField(t, r) {
     // where the satin-meringue read lives (s80 crops: zero stripes on the
     // giants, faint ones only on the 430-560 foothill front). The corrugation
     // calm is untouched — only the stripe-gate signal is restored.
-    if (h > mx) { mx = h; winFlute = fade * gully; }
+    if (h > mx) { mx = h; winFlute = fade * gully; winSpur = fade * spur; }
   }
   _apexK = apex;
   _lastFlute = winFlute;
+  _lastSpur = winSpur;
   return mx;
 }
 // s64b: apex halo written by the last peakField call (single-threaded bake).
@@ -465,16 +467,22 @@ let _apexK = 0;
 // s77: gully depth of the last peakField call's winning cone — heightAt
 // copies it out so the bake can store one flute value per grid vertex.
 let _lastFlute = 0;
+// s83: spur-crest strength of the winning cone — the buttress swath signal
+// (50-150 m alternation between carved spur crests and gully floors), the
+// broad-scale structure the s82 carry named as the next lever for the soft
+// noon giant body.
+let _lastSpur = 0;
 
 // The heightfield. az in radians (period TAU), r in metres. Returns metres.
 // s77: after each call, fluteAt() returns the winning cone's gully depth
 // (0 = uncarved). The bake reads it right after heightAt — single-threaded,
 // sequential, no extra peakField pass.
 export function fluteAt() { return _lastFlute; }
+export function spurAt() { return _lastSpur; }
 export function heightAt(az, r) {
   const t = az / TAU;
   const env = envelope(r);
-  if (env <= 0.0001) { _lastFlute = 0; return plainH(t, r); }
+  if (env <= 0.0001) { _lastFlute = 0; _lastSpur = 0; return plainH(t, r); }
 
   // Highland pedestal under the giant band: massif gaps are passes at
   // ~14 m, not flat floor — the range never cuts to zero. (v2: 14 m and
@@ -614,13 +622,16 @@ export function heightParts(az, r) {
 
 const FIELD_VERT = `
 attribute float aFlute;
+attribute float aButt;
 varying vec3 vWorld;
 varying vec3 vNorm;
 varying float vFlute;
+varying float vButt;
 void main() {
   vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
   vNorm = normalize(normal);
   vFlute = aFlute;
+  vButt = aButt;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
@@ -1010,6 +1021,21 @@ void main() {
                * (1.0 - snowK * 0.85);
   float noonK = mix(1.0, 1.30, smoothstep(0.45, 0.75, uSunDir.y));
   alb = mix(alb, alb * vec3(0.55, 0.60, 0.66), stratK * 0.9 * noonK);
+  // s83 BUTTRESS SWATHS (the s82 carry: "further gains need either
+  // broader-scale structure (buttress shading, 50-150 m) or less haze on the
+  // giant band, not finer texture" — the 11 m strata rows are 2-3 px at
+  // 600-800 m and subside under the mips). The bake now stores the winning
+  // cone's spur-crest strength (aButt/vButt — the same per-flute triangle
+  // wave that carves the gullies, so the swaths sit on REAL buttresses, the
+  // s77 free-floating-blob lesson). Spur crests lift slightly warm (real
+  // buttresses catch the sun); gully floors keep the s82 rockGully cold
+  // shade — together they alternate at the flute spacing, which at the
+  // giant band is exactly the 50-150 m the carry named. Giant-band only
+  // (the accepted foothill front keeps its crisp carving read), dies under
+  // continuous snow, distance-melted like rockGully.
+  float buttK = smoothstep(0.08, 0.30, vButt) * giantBand
+              * (1.0 - snowK * 0.85) * (1.0 - far * 0.3);
+  alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), buttK * 0.95);
   // Rock ribs + couloirs stripe the snowfields. s64 REBUILD — the s46
   // version is what kept every giant cap a satin sheet from the street:
   // (a) the rib product field ran on ~18 m az cells then thresholded —
@@ -1385,11 +1411,15 @@ export function buildRidgeField(scene) {
   // the (t,y)-keyed rib product painted two free-floating dark blobs on the
   // near giant's smooth crest face, term-isolated in s77_iso).
   const FL = new Float32Array(AZ * RRt);
+  // s83: winning cone's spur-crest strength per vertex — the buttress swath
+  // attribute (see spurAt).
+  const SP = new Float32Array(AZ * RRt);
   for (let j = 0; j < RRt; j++) {
     const r = radii[j];
     for (let i = 0; i < AZ; i++) {
       H[j * AZ + i] = heightAt((i / AZ) * TAU, r);
       FL[j * AZ + i] = fluteAt();
+      SP[j * AZ + i] = spurAt();
     }
   }
 
@@ -1466,6 +1496,7 @@ export function buildRidgeField(scene) {
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   geo.setAttribute('aFlute', new THREE.BufferAttribute(FL, 1));
+  geo.setAttribute('aButt', new THREE.BufferAttribute(SP, 1));
   geo.setIndex(indices);
   geo.computeBoundingSphere();
 

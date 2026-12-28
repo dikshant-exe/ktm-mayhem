@@ -689,14 +689,34 @@ export class Sky {
       // with fog far — one source of truth).
       const sy = sunDirWorld ? sunDirWorld.y : 0.5;
       const sunI = THREE.MathUtils.lerp(0.12, 1.35, THREE.MathUtils.clamp((sy + 0.05) / 0.45, 0, 1));
+      // s83 GOLDEN-HOUR REGIME MATCH: the ridge kept its OWN light curves, and
+      // they diverged from the city's exactly where the golden-hour read lives.
+      // With the sun ~18 deg up (time 0.70, the "Golden hour" label band) the
+      // ridge sun key ((sy-0.06)/0.34) sat at 76% WHITE while the city sun
+      // (daynight, same sy) was 37% into amber — and the ridge ambient was
+      // still 45% toward cool sky-blue while the city hemi had gone 34% into
+      // amber-cream (uniform dump: uSunCol [1.26,1.09,0.94], uAmbCol
+      // [0.349,0.378,0.417], fog veil [126,126,141] — vs the giants measuring
+      // RGB (109,118,141), i.e. COLDER than noon's (114,139,163), tools/
+      // s83_probe). The range sat dead-blue inside a gold street. Both ridge
+      // curves now key on the SAME sunWarmth the city uses.
+      const warmth = 1 - THREE.MathUtils.clamp(sy * 1.8, 0, 1);
       // Amber near the horizon -> near-neutral white when the sun climbs
+      // (was keyed (sy-0.06)/0.34: white too early — at the golden band the
+      // giants' direct key was already spent).
       const warm = new THREE.Color(1.25, 0.72, 0.42), white = new THREE.Color(1.08, 1.05, 0.97);
-      u.uSunCol.value.copy(warm).lerp(white, THREE.MathUtils.clamp((sy - 0.06) / 0.34, 0, 1)).multiplyScalar(sunI);
+      u.uSunCol.value.copy(white).lerp(warm, warmth * 0.85).multiplyScalar(sunI);
       // Ambient: the horizon tone (matches the dome/fog wash) lifted toward
-      // a cool sky fill, fading at night.
+      // a cool sky fill, fading at night. The cool lerp now yields at low sun
+      // (the city hemi's amber-cream lerp is the shade bounce the golden
+      // street actually reads by) and a dust-warm lean keyed on the same band
+      // takes its place — softer than the hemi endpoint, giants warm-grey
+      // rather than orange.
+      const ambWarm = warmth * (1 - effNight);
       const ambI = THREE.MathUtils.lerp(0.10, 0.72, THREE.MathUtils.clamp((sy + 0.08) / 0.5, 0, 1));
       u.uAmbCol.value.copy(this.domeUniforms.horizonColor.value)
-        .lerp(new THREE.Color(0.72, 0.78, 0.86), 0.45)
+        .lerp(new THREE.Color(0.72, 0.78, 0.86), 0.45 * (1 - ambWarm))
+        .lerp(new THREE.Color(0.78, 0.52, 0.30), ambWarm * 0.8)
         .multiplyScalar(ambI);
     }
   }
