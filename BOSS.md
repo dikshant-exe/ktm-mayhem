@@ -4260,3 +4260,75 @@ vanished exactly as s79 documented; caught by the same-session sweep).
   haze on the giant band, not finer texture.
 - Golden-hour giant at the street end still reads grey-pale (lighting
   regime, not ridge terms).
+
+## Session 83 (this env) — HEAD had a DEAD RIDGE SHADER; the golden-hour giant carry closed
+### First: the biggest regression in the repo's history was sitting in HEAD
+Every s83_* evidence tool from the lost prior session rendered, but every
+frame logged `Fragment shader is not compiled` — and s83_noon_street showed a
+FLAT SAND HORIZON, no mountains at all. Root cause: the prior session began
+the s82 carry's "buttress shading" in src/ridgefield.js (vertex varying,
+attribute aButt, SP bake, fragment buttK block — all complete) but left
+`varying float vButt;` undeclared in the FRAGMENT shader. The ShaderMaterial
+failed to compile, the range was gone, and `npm run build` cannot see GLSL so
+the gate that "passes" said nothing. s79 documented this exact death class;
+it shipped anyway. LESSON (extends the s81 tick-error rule): the shader-error
+channel must be listened to on EVERY gate, not just when mountains are the
+subject — bughunt DOES capture console errors and would flag it; it simply
+wasn't run after the breaking commit. One-line fix (declare the varying);
+the buttress term now actually renders for the first time.
+### The carry: golden-hour giant grey-pale — root-caused with the lost session's probes
+Ran s83_west2 (haze decomposition) fresh: preHaze body cold, tint cold,
+noAlpenglow a no-op. Live uniform dump + CPU-side term math disagreed with
+the rendered pixels until a channel probe (tools/tmp/s83_channels) exposed
+the trap: SCREEN-SPACE averages of patched channels pass through the
+golden-hour POST GRADE — a flat 0.5 grey measures (131,80,65) — so term
+algebra from screenshots is invalid; only A/B frames and raw uniforms count.
+- The game's "Golden hour" LABEL BAND (time 0.70) sits at sun ~25 deg
+  (sy 0.426). Every warm key the ridge had was keyed BELOW that: lowSun
+  smoothstep(0.45,0.08) = 0.01 (inert), glowK window *2.0 = 0.15 (inert),
+  fog amber key sunWarmth*0.9 @0.42 = 9% (fog still [115,130,156]).
+  The street reads golden off DIRECT sun; the backlit giants live on
+  ambient + haze tint and both stayed blue. west2's real-giant (112,116,137)
+  decomposed to ~25% haze over a cold body — the "65% melt" the earlier
+  sessions assumed was wrong; the BODY and the TINT both needed warming.
+- Fixes, all keyed to the band, all noon-zero: (1) ridge FS: new
+  `goldenK = smoothstep(0.60, 0.25, uSunDir.y) * uDayK`; warmLean goes full
+  amber on max(lowSun, goldenK); the s48 anti-sun BLUE tint retires there
+  (* (1-goldenK)). (2) sky.js ridge ambient: the dust lerp target becomes
+  the city hemi's own amber-cream endpoint (0.91,0.64,0.41) at ambWarm*1.6
+  (dump before: [0.415,0.432,0.461] blue-dominant). (3) glowK window 2.0 ->
+  1.5 so alpenglow runs the whole label arc. (4) daynight fogWarm
+  sunWarmth*0.9 -> *1.35 (the veil the giants actually melt into).
+### Judged after (harsh)
+Gold west: grey-paper cones -> warm mauve-dust massifs with visible strata
+banding and a coherent dusk veil. Gold north: street-end giants went
+cream-tan, canyon haze matches the golden street. Noon (street, body crop,
+aerial), night, dawn, rain: pixel-identical regimes, re-shot and accepted —
+goldenK is 0 at noon, uDayK/effNight kill it at night; dawn (0.25) reads
+warm-brown sunrise with no stars (s24's de-nighting holds).
+### Harness traps this session
+(1) The GLSL gate: a commit can pass `npm run build` and still render NOTHING.
+(2) Running two Playwright gates concurrently starved the box — screenshots
+timed out at 30s and one gate killed the other at its time limit; run gates
+SEQUENTIALLY. (3) tools/sweep.mjs had fed HOURS (21.5, 17.8) into
+dayNight.time (a 0-1 fraction that wraps %1) since it was written — every
+pose landed at an arbitrary time of day (the "night aerial" that started this
+investigation). Fixed to t/24; re-ran: dusk pose now actually dusk, aerial
+actually day. Fixed: 1280x720 screenshot hangs under CPU starvation are
+contention, not code.
+### Gates
+Build passes; bughunt bad:[] ERRORS none (130 vehicles finite); story 7/7
+chapters, Rs 3350, posOk. Tools: tmp/s83_{shadererr,unifdump,horiz,
+termprobe,channels,bodyprobe,timeset,regress2}.mjs.
+### CARRY
+- Noon giant body still satin-soft at 600-800 m (s82 carry, unchanged; the
+  buttress term now compiles and renders — judge it fresh before touching it).
+- The buttress read is UNJUDGED: it rendered for the first time this session;
+  fresh-eyes on noon/stupa giants should verify buttK's (1.22,1.16,1.08)
+  warm lift actually reads as lit buttress faces rather than a stain.
+- Purple trim bar on the Chitwan Medicals facade (gold_north) maxes at
+  rgb(108,46,110) — s81's accepted muted state, but it still reads as a
+  floating bar where a roofline slices it; a geometry fix (tie trim ends to
+  facade edges), not a colour one.
+- Golden dusk street (s83fix_street_dusk, time 0.742) reads warm but the
+  ROAD is near-black; if reopened, it's road albedo under low sun, not haze.
