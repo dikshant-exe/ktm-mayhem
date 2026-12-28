@@ -1037,6 +1037,14 @@ void main() {
   float buttK = smoothstep(0.08, 0.30, vButt) * giantBand
               * (1.0 - snowK * 0.85) * (1.0 - far * 0.3);
   alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), buttK * 0.95);
+  // s84 BROAD GEOLOGIC BANDING (the satin carry's last lever — the s83
+  // buttress verdict killed the 50-150 m scale as sub-perceptual through
+  // the haze, and the haze cut + gully boost measured only +6-12% sd):
+  // 120-180 m tone bands, the scale that survives both mip and ~60% haze
+  // as broad patch structure. Giant-band rock only; dies under snow.
+  float geoBand = vnRingL(t2, y2 / 180.0, 42.0, 1.0, 97.3) * 0.55
+                + vnRingL(t2 * 0.5 + 0.3, y2 / 320.0, 21.0, 1.0, 53.1) * 0.45;
+  alb *= mix(1.0, mix(0.85, 1.12, smoothstep(0.30, 0.70, geoBand)), giantBand * (1.0 - snowK * 0.75));
   // Rock ribs + couloirs stripe the snowfields. s64 REBUILD — the s46
   // version is what kept every giant cap a satin sheet from the street:
   // (a) the rib product field ran on ~18 m az cells then thresholded —
@@ -1263,8 +1271,9 @@ void main() {
   // it. Same vFlute anchor as the s80 snow term (only real carved gullies
   // shade), ambient-only cold shade so it reads as ravine depth, not stain;
   // dies under snow (the snow term takes over there).
-  float rockGully = smoothstep(0.10, 0.30, vFlute) * (1.0 - far * 0.3);
-  col = mix(col, col * vec3(0.58, 0.64, 0.80), rockGully * (1.0 - snowK) * 0.7);
+  float rockGully = smoothstep(0.10, 0.30, vFlute)
+                  * mix(1.0 - far * 0.3, 1.0, giantBand);
+  col = mix(col, col * vec3(0.58, 0.64, 0.80), rockGully * (1.0 - snowK) * mix(0.7, 0.95, giantBand));
   // s21 edge view: lit faces saturated to pure white (lit rock > 1.5 raw)
   // and the whole giant band read as one cream sheet. Soft highlight knee
   // after the snow mix — midtone contrast survives, the tops roll into the
@@ -1318,7 +1327,11 @@ void main() {
   // Gated by uHazeBase so high cameras (anchor 0) keep the full-haze plain
   // that hides the ground-disc seam.
   float hbK = clamp(uHazeBase / 235.0, 0.0, 1.0);
-  float bandK = 0.55 + 0.45 * smoothstep(540.0, 800.0, rBand);
+  // s84 SATIN GIANTS (the s82/s83 carry, judged again in s84_noon_street):
+  // the far cap rose to 1.0 — the giants sat at full haze and every body
+  // term died under it. Cap the far rise at 0.85 so the 660-1150 m band
+  // keeps some pre-haze contrast while still melting distant.
+  float bandK = 0.50 + 0.35 * smoothstep(540.0, 800.0, rBand);
   hz *= mix(1.0, bandK, hbK);
   // Valley haze hugs the base (1.32) and thins toward the peaks (0.72) —
   // the range must RISE OUT of the plain, not float on it (street A/B: a

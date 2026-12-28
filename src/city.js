@@ -3197,9 +3197,15 @@ export function buildCity(scene) {
               neonMatCache.set(color, nm);
             }
             const nm = neonMatCache.get(color);
-            const ny = h * (0.55 + rng() * 0.3) + 0.1;
-            addBox(nm, x, ny, z + d / 2 + 0.06, w * 0.96, 0.22, 0.1);
-            addBox(nm, x, ny, z - d / 2 - 0.06, w * 0.96, 0.22, 0.1);
+            // s84: mid-facade random-height bars read as floating stripes
+            // sliced by nothing (s83 carry, re-shown in s84_gold_north).
+            // Snap to architectural lines: just under the roof/parapet edge
+            // (roofline accent) or the shopfront header above the shutter
+            // band (band top ~2.6, signs at 3.1). Edge-to-edge width so the
+            // ends terminate AT the facade corners, never mid-air.
+            const ny = rng() < 0.55 ? h - 0.28 : 2.85;
+            addBox(nm, x, ny, z + d / 2 + 0.06, w - 0.15, 0.18, 0.1);
+            addBox(nm, x, ny, z - d / 2 - 0.06, w - 0.15, 0.18, 0.1);
           }
           // s43: tall plain facades read as flat cardboard walls (east
           // transition street, carried since s41). Projecting balconies + AC

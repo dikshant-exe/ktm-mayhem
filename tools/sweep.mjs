@@ -32,7 +32,11 @@ page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.
 await page.goto('http://localhost:4173/', { waitUntil: 'load' });
 await page.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
 await page.evaluate(() => document.querySelector('#startBtn')?.click());
-await page.waitForTimeout(400);
+// s84: pausing before step() has ever run freezes the world in an
+// un-initialised state — the whole frame renders BLACK (s84lightsnap:
+// lights report healthy values but every lit surface is black). Let the
+// sim run a few seconds before the first pinned pose.
+await page.waitForTimeout(3000);
 
 for (const [name, x, z, hdg, time, rain] of POSES) {
   await page.evaluate(([px, pz, h, t, rn]) => {
@@ -43,9 +47,20 @@ for (const [name, x, z, hdg, time, rain] of POSES) {
     // hours raw landed every pose at a wrong, arbitrary time of day (the
     // s83reg run shot "night" poses the sun high). Convert here, once.
     if (t != null) g.dayNight.time = t / 24;
+    // s84: TWO more drift channels found. (1) rain: the rn column was never
+    // applied — monsoon.rain ran on its own random timer, so the "rain" pose
+    // usually photographed a dry street and other poses inherited rain.
+    // (2) CLOCK DRIFT: the game keeps running between placement and the
+    // ~40s-later captured frame (~30 game-minutes) — the s83 "golden hour
+    // near-black road" carry was largely this (sun below horizon by capture).
+    // Pause freezes step() but keeps rendering, so the pinned state is what
+    // lands on disk.
+    g.monsoon.timer = 99999; g.monsoon.rain = rn || 0;
+    window.__setPaused(true);
   }, [x, z, hdg * Math.PI / 180, time, rain]).catch(e => errors.push(name + ': ' + e.message));
   await page.waitForTimeout(5000);
   await page.screenshot({ path: `shots/${prefix}_${name}.png` });
+  await page.evaluate(() => window.__setPaused(false));
   console.log('shot', name);
 }
 
