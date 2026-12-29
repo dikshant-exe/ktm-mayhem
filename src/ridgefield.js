@@ -1044,7 +1044,21 @@ void main() {
   // as broad patch structure. Giant-band rock only; dies under snow.
   float geoBand = vnRingL(t2, y2 / 180.0, 42.0, 1.0, 97.3) * 0.55
                 + vnRingL(t2 * 0.5 + 0.3, y2 / 320.0, 21.0, 1.0, 53.1) * 0.45;
-  alb *= mix(1.0, mix(0.85, 1.12, smoothstep(0.30, 0.70, geoBand)), giantBand * (1.0 - snowK * 0.75));
+  // s84 verdict on the lost session's ±12% luminance bands: INVISIBLE. A/B
+  // (tools/tmp/s84_ab: base vs ±32% chroma bands) measured sd 8 -> 8 — at
+  // 70-85% giant-band haze, ±30% albedo moves the final pixel ~2-3 points.
+  // What DID move pixels (s84fx8: sd 8 -> 13): DARKENING the giant-band rock
+  // body itself. The noon light terms sum to ~4x ("lit rock > 1.5 raw",
+  // s21), so the pale 0.37-0.44 'high' albedo renders near-white pre-haze
+  // and rock, snow and hazeTint all converge — nothing can contrast against
+  // white. Real high Himalaya rock is dark gneiss (~0.10 albedo); through
+  // the haze it melts to exactly the mid-tone that carries banding. The
+  // bands ride on it with warm/cool chroma (luminance-only bands die in
+  // the grade; hue bands survive). Foothill band untouched (its crisp
+  // carving read is the accepted front).
+  alb = mix(alb, vec3(0.090, 0.096, 0.110), giantBand * 0.85);
+  float geoB = mix(0.68, 1.32, smoothstep(0.30, 0.70, geoBand));
+  alb *= mix(vec3(1.0), vec3(geoB * 1.06, geoB, geoB * 0.90), giantBand * (1.0 - snowK * 0.75));
   // Rock ribs + couloirs stripe the snowfields. s64 REBUILD — the s46
   // version is what kept every giant cap a satin sheet from the street:
   // (a) the rib product field ran on ~18 m az cells then thresholded —
@@ -1061,6 +1075,19 @@ void main() {
   // s64c: the steep gates under the rib fields melt with distance too —
   // sub-pixel steep flicker turned them into radiating white spikes with
   // dotted dark rows on the summits (5x zoom evidence).
+  // s84 COULOIR GATE COLLAPSE (mask census tools/tmp/s84_mask, one seed):
+  // m_couloir (couloir*snowK) rendered near-BLACK across the whole giant
+  // band while m_rib (rib threshold alone) fired broadly and m_flute showed
+  // the foothill band white but the giants near-zero — the baked vFlute
+  // signal the final gate requires was calmed to ~0.38 by s78's giantK
+  // corrugation calm (s80 restored only the STORE, the values stay small:
+  // fade*amp*sel^2 on planar faces lands just under the 0.08-0.28 gate).
+  // s78's design note says the shader stripes are SUPPOSED to carry the
+  // giants — so on the giant band the gate relaxes (foothills keep the
+  // full s77 anchoring) and the cores push to full strength: at 70-85%
+  // haze only near-1.0 pre-haze terms survive (that is why the 0/1
+  // thresholded m_rib read through the same haze its softened product
+  // did not).
   float couloir = smoothstep(0.32, 0.46, rib) * (1.0 - far * 0.18)
                 * mix(mix(smoothstep(0.28, 0.50, steep), 0.5, far * 0.6),
                       smoothstep(0.14, 0.30, steep), giantBand)
@@ -1072,7 +1099,8 @@ void main() {
   // smooth faces) — couloir shadow may only paint inside actual carved
   // gullies, which is what s64's "gated on the giants' broad flutes"
   // meant all along.
-                * smoothstep(0.08, 0.28, vFlute);
+                * mix(smoothstep(0.08, 0.28, vFlute), smoothstep(0.02, 0.10, vFlute), giantBand);
+  couloir = min(couloir * mix(1.0, 2.4, giantBand), 1.0);
   // s64 WIND-SCOUR: irregular patches where the cap thins to bare rock
   // (steep-biased, hard thresholded). Without any rock through the snow the
   // cap is one continuous white blanket — the "pasted cardboard" read.
@@ -1247,7 +1275,11 @@ void main() {
   // vFlute now tracks EVERY carved gully, so shade them broadly at half
   // strength. Meander is per-flute since s78, so the bands no longer bend
   // in phase; wide smoothstep keeps them soft ravines, not drapery folds.
-  float gullyShade = smoothstep(0.06, 0.32, vFlute) * (1.0 - far * 0.3);
+  // s84: same vFlute gate collapse as the couloir term above — the broad
+  // gully shade was equally dead on the giants. Relaxed + boosted there,
+  // foothills keep the anchored gate.
+  float gullyShade = min(mix(smoothstep(0.06, 0.32, vFlute), smoothstep(0.02, 0.14, vFlute), giantBand)
+                       * mix(1.0, 1.8, giantBand), 1.0) * (1.0 - far * 0.3);
   snowCol = mix(snowCol, snowShadow, snowK * gullyShade * 0.60);
   // Bare rock in the deepest cuts and the scoured patches: snow must BREAK
   // somewhere, or the whole cap reads as one continuous white sheet.
@@ -1274,6 +1306,16 @@ void main() {
   float rockGully = smoothstep(0.10, 0.30, vFlute)
                   * mix(1.0 - far * 0.3, 1.0, giantBand);
   col = mix(col, col * vec3(0.58, 0.64, 0.80), rockGully * (1.0 - snowK) * mix(0.7, 0.95, giantBand));
+  // s84 ROCK RIB SHADE (the snow-side couloir has a rock-side twin now):
+  // m_snowk (s84 census) showed the street-facing giant flanks are mostly
+  // ROCK (snowK≈0 — only the caps hold snow), so snow-only striping could
+  // never structure them. The same hard-thresholded rib field, painted as
+  // an ambient-only cold shade on bare rock, giant-band gated. Strength
+  // keyed to survive 70-85% haze (the s84 lesson: only near-1.0 pre-haze
+  // contrast reads at street-to-giant range).
+  float rockRib = min(smoothstep(0.32, 0.46, rib) * mix(1.0, 2.2, giantBand), 1.0)
+                * (1.0 - snowK) * (1.0 - far * 0.15);
+  col = mix(col, col * vec3(0.50, 0.57, 0.78), rockRib * mix(0.35, 0.85, giantBand));
   // s21 edge view: lit faces saturated to pure white (lit rock > 1.5 raw)
   // and the whole giant band read as one cream sheet. Soft highlight knee
   // after the snow mix — midtone contrast survives, the tops roll into the
@@ -1329,9 +1371,13 @@ void main() {
   float hbK = clamp(uHazeBase / 235.0, 0.0, 1.0);
   // s84 SATIN GIANTS (the s82/s83 carry, judged again in s84_noon_street):
   // the far cap rose to 1.0 — the giants sat at full haze and every body
-  // term died under it. Cap the far rise at 0.85 so the 660-1150 m band
-  // keeps some pre-haze contrast while still melting distant.
-  float bandK = 0.50 + 0.35 * smoothstep(540.0, 800.0, rBand);
+  // term died under it. The lost session's cap at 0.85 measured NO visible
+  // change (s84_ab: identical frames); s84fz proved the region sits at
+  // ~85%+ haze where only the largest pre-haze swings survive, so the cap
+  // goes to 0.68. The plain below keeps its own melt (the y-melt at y~0 is
+  // 1.32 — the ground-disc seam stays hidden; the plain is untouched by
+  // this term in every A/B frame).
+  float bandK = 0.50 + 0.18 * smoothstep(540.0, 800.0, rBand);
   hz *= mix(1.0, bandK, hbK);
   // Valley haze hugs the base (1.32) and thins toward the peaks (0.72) —
   // the range must RISE OUT of the plain, not float on it (street A/B: a

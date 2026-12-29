@@ -56,8 +56,14 @@ for (const [name, x, z, hdg, time, rain] of POSES) {
     // Pause freezes step() but keeps rendering, so the pinned state is what
     // lands on disk.
     g.monsoon.timer = 99999; g.monsoon.rain = rn || 0;
-    window.__setPaused(true);
   }, [x, z, hdg * Math.PI / 180, time, rain]).catch(e => errors.push(name + ': ' + e.message));
+  // s84: the pin and the pause must NOT share one evaluate — _night/sunHeight
+  // are computed inside dayNight.update(), so pausing synchronously after the
+  // pin froze the sun state at whatever the 3 s warm-up had reached (poses
+  // captured with stale lighting: "aerial" at golden hour, rain pose night-dark).
+  // Let a few frames run at the pinned time, THEN freeze.
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.__setPaused(true)).catch(e => errors.push('pause: ' + e.message));
   await page.waitForTimeout(5000);
   await page.screenshot({ path: `shots/${prefix}_${name}.png` });
   await page.evaluate(() => window.__setPaused(false));

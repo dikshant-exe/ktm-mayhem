@@ -13,6 +13,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
+page.on('console', m => { if (m.text().startsWith('BOOTTIME')) console.log(m.text()); });
 page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text().slice(0, 200)); });
 await page.addInitScript(() => {
   let t = 0; performance.now = () => { t += 16.7; return t; };
@@ -25,14 +26,27 @@ const boot = async (time) => {
   for (let i = 0; i < 120; i++) { if (await page.evaluate(() => !!window.__game).catch(() => false)) break; await page.waitForTimeout(2000); }
   await page.evaluate(() => document.querySelector('#startBtn')?.click());
   await page.waitForTimeout(800);
-  await page.evaluate(() => {
+  await page.evaluate((t) => {
     const g = window.__game;
     g.monsoon.timer = 99999; g.monsoon.rain = 0; g.police.wanted = 0;
+    // s84c TRAP #3 (the real one): the addInitScript stubs requestAnimationFrame,
+    // so the game loop NEVER runs on its own — update() only executes during
+    // __pump. Pausing before any pump froze _night/sunHeight at constructor
+    // defaults, so the 0.742 pose rendered DAY light with a "Day" label.
+    // Order matters: warm the sim up, pin the pose time, pump a few frames
+    // so update() computes the sun AT that time, THEN freeze.
     const real = g.renderer.render.bind(g.renderer);
     g.renderer.render = () => {};
-    window.__pump(60);
+    window.__pump(30);
+    g.dayNight.time = t;
+    window.__pump(8);
+    window.__setPaused(true);
+    // s84b: this tool never paused — dayNight.cycle is 150 s, so the ~10 s
+    // between boot and capture drifted every pose 40+ game-minutes (the
+    // "dusk street at 0.742" shot landed at NIGHT: stars, lamps, _night>0.75).
+    console.log('BOOTTIME', g.dayNight.time.toFixed(3), g.dayNight.label);
     g.renderer.render = real;
-  });
+  }, time);
 };
 const snap = async (name, ex, ey, ez, tx, ty, tz) => {
   await page.evaluate(([ex, ey, ez, tx, ty, tz]) => {
@@ -56,9 +70,9 @@ const snap = async (name, ex, ey, ez, tx, ty, tz) => {
 
 // ---- part 1: noon + golden giant body (page time 0.5 noon) ----
 await boot(0.5);
-await snap('s84_noon_street', 0, 1.7, -225, 0, 90, -800);
-await snap('s84_noon_body', 0, 25, -520, 0, 70, -830);
-await snap('s84_noon_crop', 30, 55, -430, 0, 130, -800);
+await snap('s84b_noon_street', 0, 1.7, -225, 0, 90, -800);
+await snap('s84b_noon_body', 0, 25, -520, 0, 70, -830);
+await snap('s84b_noon_crop', 30, 55, -430, 0, 130, -800);
 // trim census + shots at noon while we're here
 const trimCensus = await page.evaluate(() => {
   const g = window.__game;
@@ -77,17 +91,17 @@ console.log('trim census:', JSON.stringify(trimCensus));
 // Trims merge into city-wide buckets (census: 4 meshes, w 414-444 m) — no
 // per-bar AABB. Hunt visually instead: street-end headings where the s83
 // gold_north shot showed the floating purple bar.
-await snap('s84_trim_n1', 0, 1.7, -30, 0, 4, -120);
-await snap('s84_trim_n2', 46, 1.7, -30, 46, 4, -120);
-await snap('s84_trim_e1', -30, 1.7, 0, -120, 4, 0);
-await snap('s84_trim_w1', 30, 1.7, 0, 120, 4, 0);
+await snap('s84b_trim_n1', 0, 1.7, -30, 0, 4, -120);
+await snap('s84b_trim_n2', 46, 1.7, -30, 46, 4, -120);
+await snap('s84b_trim_e1', -30, 1.7, 0, -120, 4, 0);
+await snap('s84b_trim_w1', 30, 1.7, 0, 120, 4, 0);
 
 // ---- part 2: golden giant body (time 0.70) ----
 await boot(0.7);
-await snap('s84_gold_north', 0, 1.7, -30, 0, 90, -800);
-await snap('s84_gold_body', 0, 25, -520, 0, 70, -830);
+await snap('s84b_gold_north', 0, 1.7, -30, 0, 90, -800);
+await snap('s84b_gold_body', 0, 25, -520, 0, 70, -830);
 // part 3: golden dusk street (the near-black road carry)
 await boot(0.742);
-await snap('s84_dusk_street', 44, 1.7, -60, 44, 2.2, -120);
+await snap('s84b_dusk_street', 44, 1.7, -60, 44, 2.2, -120);
 console.log('DONE');
 await browser.close(); server.kill(); process.exit(0);
