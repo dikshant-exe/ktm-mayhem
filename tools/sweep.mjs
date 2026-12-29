@@ -20,7 +20,22 @@ const POSES = [
   ['street_dusk', 44, -44, 180, 17.8, 0],
   ['street_night', 44, -44, 180, 21.5, 0],
   ['street_rain', 44, -44, 180, 14, 1],
-  ['canyon_aerial', 44, -44, 180, 10.5, 0],
+  // s87: the old canyon_aerial row was a copy of street_day_north — placeAt
+  // only moves the player, nothing lifted the camera, so it shot the same
+  // street twice under an aerial name. Optional 7th field: direct cam pose +
+  // fog override (paused step() never touches the camera, so it survives the
+  // visible pump).
+  ['canyon_aerial', 44, -44, 180, 10.5, 0,
+    { pos: [60, 190, -80], look: [0, 60, -760], fogNear: 70, fogFar: 1670,
+      // s85reg's anchor 0 keeps FULL distance haze at ~600 m — the aerial
+      // regime rendered 80% flat blue (s87). Cancel the cam-to-ridge
+      // distance instead so structure is judgeable from above.
+      hazeAnchor: 520, hazeBase: 30 }],
+  // s87: mid-band closeup (the s85_ab cams) — judge carry 3 (folds smooth
+  // between gullies) fresh on every sweep.
+  ['midband_closeup', 0, -20, 0, 10.5, 0,
+    { pos: [0, 12, -300], look: [0, 45, -480], fogNear: 70, fogFar: 1670,
+      hazeAnchor: 183 }],
 ];
 
 const server = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], { stdio: 'pipe' });
@@ -53,26 +68,72 @@ for (let i = 0; i < 150; i++) { if (await page.evaluate(() => !!window.__game).c
 await page.evaluate(() => document.querySelector('#startBtn')?.click());
 // s84: pausing before step() has ever run freezes the world in an
 // un-initialised state — the whole frame renders BLACK. Pump warm-up frames.
-await page.evaluate(() => window.__pump(30));
+// s87: pump with GL render stubbed (the s86_regimes trick) — the boom lerp
+// and dayNight state live in update(), not render(); a visible pump costs
+// ~1-2 s/frame under software GL (600 frames = 15 min PER POSE, the run
+// that never finished). Hidden pumps cut a pose to seconds.
+await page.evaluate(() => {
+  const g = window.__game;
+  window.__pumpHidden = (n) => {
+    const real = g.renderer.render.bind(g.renderer);
+    g.renderer.render = () => {};
+    window.__pump(n);
+    g.renderer.render = real;
+  };
+  // s87: the aerial pose overrides scene fog + haze uniforms; save defaults
+  // so the overrides can't leak into later poses.
+  window.__fogDefault = {
+    near: g.scene.fog.near, far: g.scene.fog.far,
+    hazeAnchor: g.sky.field.uniforms.uHazeAnchor.value,
+    hazeBase: g.sky.field.uniforms.uHazeBase.value,
+  };
+});
+await page.evaluate(() => window.__pumpHidden(30));
 
-for (const [name, x, z, hdg, time, rain] of POSES) {
-  await page.evaluate(([px, pz, h, rn]) => {
+for (const [name, x, z, hdg, time, rain, camPose] of POSES) {
+  await page.evaluate(([px, pz, h, rn, tm, cp]) => {
     const g = window.__game;
+    g.scene.fog.near = window.__fogDefault.near;
+    g.scene.fog.far = window.__fogDefault.far;
+    g.sky.field.uniforms.uHazeAnchor.value = window.__fogDefault.hazeAnchor;
+    g.sky.field.uniforms.uHazeBase.value = window.__fogDefault.hazeBase;
     g.player.placeAt({ x: px, y: 0, z: pz }, h);
     g.monsoon.timer = 99999; g.monsoon.rain = rn || 0;
     // s86: the boom lerps at 0.0008^dt; pump enough simulated seconds to
     // fully converge before anything is pinned (600 frames = 10 s sim —
     // 0.89^600 is zero). Pausing mid-lerp was the walls-in-face bug.
-    window.__pump(600);
+    window.__pumpHidden(600);
     // s83: POSES list is written in HOURS but dayNight.time is a 0-1 DAY
     // FRACTION (0.5 = noon) that wraps %1 every update. Convert here.
     // s84: the pin must land while updates RUN (unpaused), then a few frames
     // pump so _night/sunHeight recompute at the pinned time, THEN freeze.
+    // s87: the s86 destructure passed tm as `rn` and referenced the Node
+    // `time` inside the browser — EVERY s86 pose rendered at drift clock,
+    // time pin silently dead. Bound it; the dead-pin run still shot frames.
     window.__setPaused(false);
-    g.dayNight.time = time / 24;
-    window.__pump(8);
+    g.dayNight.time = tm / 24;
+    window.__pumpHidden(8);
     window.__setPaused(true);
-  }, [x, z, hdg * Math.PI / 180, time, rain]).catch(e => errors.push(name + ': ' + e.message));
+    if (cp) {
+      g.camera.position.set(...cp.pos);
+      g.camera.lookAt(...cp.look);
+      if (cp.fogNear) g.scene.fog.near = cp.fogNear;
+      if (cp.fogFar) g.scene.fog.far = cp.fogFar;
+      const u = g.sky.field.uniforms;
+      if (cp.hazeAnchor !== undefined) u.uHazeAnchor.value = cp.hazeAnchor;
+      if (cp.hazeBase !== undefined) u.uHazeBase.value = cp.hazeBase;
+    }
+    // s87: rAF is manual here — after the last __pump the loop is idle, and
+    // every draw so far was render-stubbed. tick() still calls
+    // post.composer.render() while paused, so pump VISIBLE frames to actually
+    // put the frozen pose on the GL surface (the s87 navy-canvas run: HUD
+    // only, scene never drawn).
+    window.__pump(2);
+    return +g.dayNight.time.toFixed(4);
+  }, [x, z, hdg * Math.PI / 180, rain, time, camPose || null]).then(t => {
+    const want = +(((time / 24) % 1).toFixed(4));
+    if (Math.abs(t - want) > 0.01) errors.push(name + ': PIN DEAD ' + t + ' want ' + want);
+  }).catch(e => errors.push(name + ': ' + e.message));
   // s86: the s86base run DIED at street_night — screenshot hung after
   // "fonts loaded" and the uncaught TimeoutError killed the remaining poses.
   // Bound it and keep going; a missing frame beats a dead sweep.
