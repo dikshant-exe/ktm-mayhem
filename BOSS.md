@@ -4486,3 +4486,77 @@ tools/s85_carries.mjs, tools/tmp/s85_{mask,ab,ab2,ab3,rstats,regimes}.mjs.
 - Mid-band closeup: folds now discrete but still smooth between gullies;
   the rock texture route (rockTexK steep gate excludes gentle fronts) is
   the untried lever if the cloth read returns.
+
+## Session 87 (this env) — the dead s86 harness finished; both s85 mountain carries closed with evidence
+### The s86 sweep rebuild had THREE bugs; none ever produced a judged frame
+HEAD held the s86 harness rewrite (re-anchored poses, 600-frame convergence
+pump, bounded screenshots) with probe tools but NO log and NO verified run —
+the first run was killed at a 10 min background cap (600 visible frames under
+software GL at ~1-2 s/frame = 15 min PER POSE). Fixes, in discovery order:
+(1) NAVY CANVAS: after the freeze, rAF is manual — no visible frame was ever
+drawn; every draw was render-stubbed, so screenshots captured the initial
+clear (HUD-only flat blue). tick() still calls post.composer.render() while
+paused: pump 2 VISIBLE frames after __setPaused(true). (2) DEAD TIME PIN: the
+pose evaluate destructured [px,pz,h,rn] but assigned g.dayNight.time =
+time / 24 — the NODE-scope `time` referenced inside the browser: silent
+ReferenceError per pose (caught into errors[]), every s86 pose rendered at
+drift clock. Now bound as tm, and the pin is READ BACK per pose (want =
+time/24 %1, |Δ|>0.01 -> "PIN DEAD" in ERRORS — a dead pin can never pass
+silently again). (3) HIDDEN PUMPS: pump with renderer.render stubbed (the
+s86_regimes trick) — the boom lerp and dayNight live in update(), not
+render(). Pose cost dropped from ~15 min to seconds; full 11-pose sweep in
+~5 min including boot.
+### The dead aerial pose, and the fog/haze override that made mountain cams judgeable
+canyon_aerial was literally a copy of the street_day_north row — placeAt only
+moves the player; an "aerial" name on a street shot. Added optional pose
+field: direct camera pos + lookAt applied AFTER the freeze (paused step()
+never touches the camera), with fog and uHazeAnchor/uHazeBase overrides and
+per-pose resets saved at boot (overrides can't leak). Key discovery:
+s85reg's anchor-0 aerial rendered 80% flat blue — anchor 0 means FULL
+distance haze at ~600 m; cancelling the cam-to-ridge distance (anchor 520 /
+base 30 aerial, 183 closeup) renders judgeable structure. The sweep now
+carries a real canyon_aerial AND midband_closeup (the s85_ab cams) so every
+future sweep judges the mountains too.
+### Gates after the harness rebuild (first verified sweep frames since s85)
+11 poses, ERRORS none, pins verified; harsh pass on the frames: street day
+dense wall-to-wall with signboards/wires/rigged peds (not toys); morning
+long shadows + traffic light; plaza stalls/police/flags; dusk warm windows
+dark road; night legible, not too dark; rain muted-correct. Residual noted:
+day_north mid-distance washes white toward the vanish point (haze pocket +
+beacon glow) — judged acceptable at street level, re-judge if it worsens.
+bughunt bad:[] ERRORS none (129 vehicles, all finite). Build passes.
+### Carry 2 CLOSED: front-vs-giant brightness at pinned gold/dusk
+s85reg re-shot at the pinned cams (its own harness was sound): gold front
+89.4/16.1 rgb(105,95,69) vs giants 87.0/25.1 rgb(87,85,89) — the ~20 pt
+inversion gap is GONE on this seed (2.4 pts, front warm-chroma, giants cool
++ MORE structured: sd 25 vs 16). Dusk front 23.2/4.6 vs giants 27.9/19.3 —
+silhouette-correct (giants carry the dusk frame). No shader change taken;
+the "haze parity owns part of the gap" suspicion is moot at these numbers.
+### Carry 3 CLOSED as physically inert: the rockTexK front lever, tried
+s85's untried route: let uRockNor fracture normals reach the gentle front.
+Three one-seed A/Bs (tools/tmp/s87_rocktex.mjs, pngjs region stats):
+0.08-0.28 window at 0.5/1.0 strength — ZERO pixel movement (sd identical to
+0.1). Coverage mask (paint rockTexK red, anchored at the col lighting line —
+col is born at 1275, AFTER rockTexK at 1229): with a 0.02-0.12 window the
+mask paints the ENTIRE front band red — gate coverage was never the problem.
+Real normals at the low window: sd 14.5->14.5 closeup, 11.9->11.9 street.
+Root cause: at steep~0.04 the perturbed normal still points at the sky with
+near-identical wrapped-ndl dot — lighting cannot separate. Third inert
+result for this lever family; the lever is DEAD, not mis-gated. If the
+satin read at mid-band closeup is ever reopened, the remaining route is
+front-band GEOMETRY carve in the bake (a terrain task, not a shader task).
+### Harness meta-lesson (extends s84/s85)
+A probe harness can LOOK complete (poses, pumps, screenshots on disk) and
+have never rendered a judged frame: dead pin threw into errors[] that
+nobody read; manual rAF meant "the page rendered" was false. Read-back
+assertions (PIN DEAD) belong in the tool, not the operator.
+### CARRY
+- street_day_north mid-distance white wash (~100-150 m, vanish point):
+  accepted this session; if any future change pushes haze or beacon glow,
+  re-judge that frame first.
+- canyon_aerial noon front reads pale cream (albedo, not haze — mask and
+  aerial cams now make this directly judgeable); same geometry-carve
+  closure as carry 3 applies at aerial range.
+- tools/sweep.mjs is now the single entrypoint for regime + mountain
+  judgment (11 poses, pins asserted); s85_regimes.mjs kept as the raw
+  render variant (no composer) for shader-only stats.
