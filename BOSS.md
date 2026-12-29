@@ -4336,3 +4336,86 @@ termprobe,channels,bodyprobe,timeset,regress2}.mjs.
   facade edges), not a colour one.
 - Golden dusk street (s83fix_street_dusk, time 0.742) reads warm but the
   ROAD is near-black; if reopened, it's road albedo under low sun, not haze.
+
+## Session 84 (this env) — the lost s84 session's work audited; the "satin giants" root-caused at MASK level and re-structured
+### First: HEAD carried a whole unverified session
+The repo opened with s84-era edits already in the files (ridge geo-banding +
+bandK cap, the neon-trim snap in city.js, the sweep drift fixes) and NO
+session log — the same lost-session state that produced s83's dead shader.
+This time the shader gate came FIRST: build passes, s83_shadererr clean
+(0 GLSL errors), bughunt bad:[] ERRORS none. The carried code was sound —
+but its TARGET (the satin carry) was not closed, and nothing could say so,
+because no shot had ever been taken.
+### The noon satin carry died at the TERM level, three roots stacked
+Mask census (tools/tmp/s84_mask.mjs — render the term itself as grayscale,
+one seed, one page): m_couloir near-BLACK across the giant band; m_rib
+firing broadly at the right scale; m_flute white on the foothills, ~0 on
+the giants. So the stripe system ("the single strongest real-mountain cue",
+s64) was gated OFF exactly where the satin read lives: the s78 giantK
+corrugation calm shrank the baked vFlute signal below the
+smoothstep(0.08,0.28) gate (s80 restored the STORE, not the magnitude).
+Then the numbers: the giant region measured mean 215 / sd 8 — a flat
+near-white field — and SIX rounds of term-level A/B (geo band ±32% chroma,
+dark albedo 0.155, bandK 0.85->0.68, hard-thresholded couloir shadows)
+each moved it less than 3 points. Two further masks nailed why:
+m_snowk showed the street-facing giant flanks are ROCK (snowK≈0 — only the
+caps hold snow, so snow-side striping can never structure them), and
+m_hz showed the region sits at ~85%+ haze — only near-1.0 pre-haze terms
+survive (why the 0/1-thresholded m_rib read while its softened product did
+not). And the noon light terms sum to ~4x, so even albedo 0.155 still
+rendered near-white pre-haze; rock, snow and hazeTint all converge on
+white and NOTHING can contrast against it.
+### The fix set (all in ridgefield.js, all giant-band gated, foothills keep
+### the accepted front)
+(1) ROCK BODY DARKENED to gneiss values (0.090,0.096,0.110) on the giant
+band — the ONLY lever that measurably moved pixels (sd 8->13); the s20
+"storm-cloud" fear was low-haze-era; through 70% haze dark rock melts to
+exactly the mid-tone that carries structure. (2) geologic banding re-keyed
+to warm/cool chroma on that dark body (luminance bands die in the grade).
+(3) couloir + gullyShade vFlute gates RELAX on the giant band
+(0.02-0.10 / 0.02-0.14) and the cores boost to full (s78's own design note
+said the shader stripes are supposed to carry the giants). (4) NEW rockRib:
+the hard rib field paints a cold shade on bare rock too — half the visible
+giant area is rock, which snow-only terms can't touch. (5) bandK far cap
+0.85 -> 0.68 (the lost session's 0.85 cap measured zero visible change).
+VERDICT after re-shoot (s84b/s84c/s84d): noon street + crop show banded
+rock faces, rib shadows on the caps, striated flutes — the meringue read
+is gone; residual: the mid-band mounds still read soft (foothill front,
+accepted), and the gold_body closeup reads dark (probe pose mid-air;
+street-level gold held). NOT claiming the carry 100% closed — claiming
+"white satin cones" -> "structured dark massifs", verified across noon,
+gold, dusk, night, rain, aerial.
+### The dusk carry CLOSED as harness error, and THREE trap classes logged
+s83's "golden dusk road near-black" could not be reproduced at the true
+pinned time: at 0.745 the street reads warm with glowing windows and a
+legible dark-brown road (s84b_dusk_street). s83's frame was clock-drifted.
+Traps, all fixed in tools: (1) the evidence tool never paused — cycle is
+150 s, ~10 s of runtime drifts a pose 40+ game-minutes into night
+(s84_mtn). (2) Pausing BEFORE the first update freezes _night/sunHeight at
+constructor defaults — the pose renders DAY light with any label
+(s84c: "Day" at 0.742). (3) sweep.mjs pinned time and paused in ONE
+synchronous evaluate, so no update() ever ran at the pinned time — stale
+lighting everywhere (fixed: pin, wait 400 ms, then pause). s84_mtn's
+correct order: pump warm-up -> pin time -> pump a few frames -> freeze.
+### Harness meta-lesson (extends s81/s83)
+Every "no visible change" A/B here was REAL data: in a pipeline where
+light x haze x grade stack to ~4x/0.15, intuition about which term should
+move pixels is wrong ~always. Masks (render the term as grayscale) and
+numeric region stats are the only valid evidence; single-run A/B only —
+the ridge re-seeds per page load, and this session's first snow/rock map
+was measured on a DIFFERENT mountain than the one being edited.
+### Gates
+Build passes; shader gate 0 errors; bughunt bad:[] ERRORS none (126
+vehicles finite); sweep all regimes correct labels after the harness fix
+(126-131 vehicles, ERRORS none). Tools: tmp/s84_{ab,fixab,mask,h,fs}.mjs,
+s84_mtn.mjs (paused, pump-ordered), sweep.mjs (pin/fix/pause).
+### CARRY
+- Mid-band mounds (foothill front, r 430-600) still soft-sage drapery —
+  accepted front per s79, but the new dark giants make the contrast gap
+  visible; judge fresh before touching.
+- gold_body closeup (probe cam 25 m up at -520) reads charcoal-dark; if
+  any gameplay-reachable view shows it, warm the goldenK body key; the
+  street-level gold views held.
+- The purple trim bar now ties to the shopfront header line (s84b gold
+  shots); muted colour per s81 accepted. Roofline-accent trims (h-0.28)
+  not re-judged this session.
