@@ -739,8 +739,11 @@ void main() {
   // Elevation-band albedo: valley olive foothills -> slate green mid ->
   // gray-brown high ranges. Steep faces shed their soil and show rock
   // (below the snow zone only).
-  vec3 foot = vec3(0.372, 0.388, 0.290);
-  vec3 mid  = vec3(0.318, 0.352, 0.322);
+  // s85: foot/mid deepened ~11% after the s84 dark giants — the front
+  // rendered (139) BRIGHTER than the giant bodies (117), an inverted depth
+  // read (A/B s85_ab: 139.2 -> 133.3 street front; giants untouched).
+  vec3 foot = vec3(0.330, 0.350, 0.264);
+  vec3 mid  = vec3(0.284, 0.316, 0.282);
   // s20: the high band was charcoal — dark slate albedo x shade flanks
   // stacked to a storm-cloud wall over the street ends. Distant giants live
   // in thick air and read pale blue-grey; the haze melt below leans on this.
@@ -863,7 +866,10 @@ void main() {
   // CLOSE-RANGE cue: melt the terrace leg with distance and keep the FLAT
   // plain mosaic, which reads as fields at range because it is bounded by
   // the tan ground, not by its own hillside.
-  float terraceMelt = 1.0 - smoothstep(110.0, 240.0, dist);
+  // s85: (110,240) left the mosaic unmelted at 130-300 m — the crisp pale
+  // stripe across the range base in every mid-band closeup (m_alb census).
+  // Terraces are a close-range cue; gone by ~140 m.
+  float terraceMelt = 1.0 - smoothstep(60.0, 140.0, dist);
   float fieldK = max(plainK, terraceK * terraceMelt);
   if (fieldK > 0.02) {
     // s47b GRID FIX: the cells were keyed in POLAR space (arc, radial) and
@@ -1331,9 +1337,18 @@ void main() {
   // it. Same vFlute anchor as the s80 snow term (only real carved gullies
   // shade), ambient-only cold shade so it reads as ravine depth, not stain;
   // dies under snow (the snow term takes over there).
-  float rockGully = smoothstep(0.10, 0.30, vFlute)
+  // s85 GATE RE-KEY: the front's baked vFlute measures 0.12 +- 0.075
+  // (m_vflute census), so the 0.10-0.30 gate fired at ~3% strength almost
+  // everywhere on it — soft partial pleats, the cloth read. On the front
+  // band (r 400-600, below the giants) the gate re-keys to that real
+  // distribution with a HARD transition (crisp ravines, s84 lesson: only
+  // near-1.0 pre-haze terms survive), strength up 0.70 -> 0.85; giants keep
+  // the accepted gate. Spur crests (near-zero vFlute) lift warm — chroma
+  // alternation survives the grade where luminance dies.
+  float frontK = (1.0 - giantBand) * smoothstep(400.0, 470.0, rBand);
+  float rockGully = mix(smoothstep(0.10, 0.30, vFlute), smoothstep(0.13, 0.19, vFlute), frontK)
                   * mix(1.0 - far * 0.3, 1.0, giantBand);
-  col = mix(col, col * vec3(0.58, 0.64, 0.80), rockGully * (1.0 - snowK) * mix(0.7, 0.95, giantBand));
+  col = mix(col, col * vec3(0.58, 0.64, 0.80), rockGully * (1.0 - snowK) * mix(0.85, 0.95, giantBand));
   // s84 ROCK RIB SHADE (the snow-side couloir has a rock-side twin now):
   // m_snowk (s84 census) showed the street-facing giant flanks are mostly
   // ROCK (snowK≈0 — only the caps hold snow), so snow-only striping could

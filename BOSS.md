@@ -4419,3 +4419,70 @@ s84_mtn.mjs (paused, pump-ordered), sweep.mjs (pin/fix/pause).
 - The purple trim bar now ties to the shopfront header line (s84b gold
   shots); muted colour per s81 accepted. Roofline-accent trims (h-0.28)
   not re-judged this session.
+
+## Session 85 (this env) — the s84 carries audited; the "sage cloth front"
+## root-caused at GATE level and re-keyed
+### First: another unverified carried session, again rendered fine
+HEAD held s85-marked shader edits (scrub curtain-break segmentation, cone
+tone picks) + tools with NO session log. Shader gate first (0 GLSL errors),
+bughunt bad:[] — the code was sound; the carries could now be judged fresh.
+### The three s84 CARRY items, judged fresh (tools/s85_carries.mjs)
+- Roofline trims (carry 3): CLOSED. Eye-level census in all four directions
+  (trim_n1/n2/e1/w1): trims tie to the shopfront header line, muted purple
+  per s81; no floating-bar artifact at any eye-level heading.
+- gold_body charcoal closeup (carry 2): CLOSED as not gameplay-reachable.
+  The probe pose (cam 25 m up at z=-520, 300+ m out) sits mid-air inside the
+  haze field — nothing a player camera can reach; street-level gold views
+  (s85_gold_street/streetend) held. No shader change made.
+- Mid-band mounds (carry 1): the session's work. Confirmed: pale-sage
+  drapery with curtain pleats, the weakest large region in the frame.
+### Front-band census (tools/tmp/s85_mask.mjs — the lost session's tool, now run)
+m_alb 74/10.5 — the front's albedo itself carries a crisp PALE STRIPE across
+the range base (s79's terrace mosaic, unmelted at 130-300 m) plus
+still-congruent vertical curtains. Final render mean 137: noon light lifts
+the dark olive albedo ~1.85x into pastel. Street frame decomposition:
+front 139.2/10.2 rgb(131,152,135) vs giant bodies 117/28.5 rgb(96,117,138)
+— the front rendered BRIGHTER than the s84 dark giants (inverted depth) and
+near-flat (sd 10.2 vs 28.5).
+### Three rounds of term-isolated A/B (tools/tmp/s85_ab{,2,3}.mjs, one seed,
+### street + closeup poses, pngjs region stats)
+- Round 1: terraceMelt (110,240)->(60,140) kills the base stripe at range;
+  foot/mid albedo deepened ~11% (0.372/0.318 -> 0.330/0.284, G trimmed) —
+  front 139->133, inversion gap 24->16 pts. Gully strength 0.7->0.85 alone:
+  +1 sd. Round 2 (buttK front leg 0.55): SUB-PERCEPTUAL again (s83's
+  verdict repeats) — not taken.
+- Round 3 root cause: the front's baked vFlute measures 0.12 +- 0.075
+  (m_vflute), so the s82 rockGully gate smoothstep(0.10,0.30) fired at ~3%
+  strength almost everywhere — soft partial pleats ARE the cloth. Front band
+  (r 400-600) re-keys to that real distribution with a HARD transition
+  (smoothstep(0.13,0.19)), giants keep the accepted gate. sd 9.8 -> 11.9
+  street with discrete dark ravines; closeup folds break up.
+- Honest-term note: an alb warm-spur lift drafted with round 3 was INERT
+  (alb is consumed into col before the line ran; only snowRock reads alb
+  later) — the A/B gain it "measured" came from the gate alone. Deleted;
+  dead terms don't ship.
+### After (harsh)
+s85reg sweep at the mountain street cam (tools/tmp/s85_regimes.mjs; note the
+MAIN tools/sweep.mjs street poses stand inside city blocks — z=-60 is not on
+the 46 m road grid — usable for label checks only; its framings predate this
+session and were never judged): front 122.1/17.3 rgb(129,135,102) — sd
++70%, the sage cast gone (G-R gap 21 -> 6), depth gap 24 -> 20 pts with
+giant bodies also darker on this seed. Gold warm banding holds; dusk
+silhouettes + stars; night correct; rain muted-grey correct. Residual: the
+front still sits ~20 pts brighter than giant rock bodies (sunlit green
+front vs hazed dark giants — physically defensible); mid-band closeup folds
+improved but still smoother than real foothills. Harness trap (again,
+s84c #2): pinning dayNight.time while __setPaused(true) renders the pose at
+stale light — the first s85reg run shot gold identical to noon; pose must
+un-pause, pin, pump, re-pause.
+### Gates
+Build passes; shader gate 0 errors; bughunt run post-fix. Tools:
+tools/s85_carries.mjs, tools/tmp/s85_{mask,ab,ab2,ab3,rstats,regimes}.mjs.
+### CARRY
+- tools/sweep.mjs street poses need re-anchoring to the road grid (z=-46,
+  not -60) before its framings can be judged; labels-only use until then.
+- Front ~20 pts brighter than giant rock bodies; judge fresh at gold/dusk
+  before touching — haze parity terms own part of that gap.
+- Mid-band closeup: folds now discrete but still smooth between gullies;
+  the rock texture route (rockTexK steep gate excludes gentle fronts) is
+  the untried lever if the cloth read returns.
