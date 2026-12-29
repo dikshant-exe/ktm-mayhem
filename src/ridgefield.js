@@ -805,6 +805,43 @@ void main() {
              * vnRingL(t2 * 0.55 + 0.7, y2 / 170.0, 48.0, 1.0, 613.7);
   alb = mix(alb, vec3(0.412, 0.386, 0.262),
             smoothstep(0.30, 0.55, dryN) * (1.0 - smoothstep(70.0, 160.0, y)) * 0.4);
+  // s88 NOON CREAM FIX (the last carried mountain defect, root-caused this
+  // session at the PIPELINE level): the front band's noon read — pale cream
+  // with sd 7.6 through the composer vs 124.9/20.7 in a raw render — was
+  // NOT haze and NOT bloom (s88_iso: bloom/grade/GTAO toggles each move the
+  // region <2 points). It is VALUE. Lit sage albedo (~0.30) under the noon
+  // light terms sits at ~0.5 LINEAR, and the composer's OutputPass
+  // faithfully ACES-maps that to ~0.75 sRGB — the cream satin (s84's noon
+  // verdict on the giant band: "lit rock > 1.5 raw ... nothing can contrast
+  // against white"). s84 cured the giants with dark gneiss; the front body
+  // BELOW them never got the same treatment. Compress the front-band body
+  // value at high sun only — noonK's own smoothstep makes every other
+  // regime (morning/golden/dusk/night/rain) provably untouched — while the
+  // paddy plain (y<10) and the giant band keep their accepted reads.
+  float noonDeep = smoothstep(0.45, 0.80, uSunDir.y);
+  // s88b: the gate reaches DOWN to the paddy plain (y 2-10 ramp) — the
+  // midband debug frame showed the drape's lower half is the plain+terrace
+  // mosaic ring at dist~0, pinned at the same ACES noon asymptote (~208)
+  // while the city's own ground plane beside it reads dusty olive ~150.
+  // The city edge view and both diagnostic cams judge that band directly.
+  // s88c CONTOUR-BAND FIX (the s75/s77 lesson, relearned live): keying the
+  // plain's coverage on y drew sinuous dark contour lines across the whole
+  // plain — every roll trough crossing the ramp became a tonal contour
+  // band. The plain part keys on RADIUS (smooth ring, no wobble); the hill
+  // part keeps the y ramp (y>8 there is real elevation, not roll).
+  float frontBody = (1.0 - giantBand)
+                  * max(smoothstep(330.0, 390.0, rBand), smoothstep(8.0, 40.0, y))
+                  * (1.0 - smoothstep(150.0, 220.0, y));
+  // s88 magnitude note (debug-gate frame): the gates fire at strength 1.0 on
+  // the whole cream band, yet x0.52 albedo moved the composited band only
+  // -10 points — noon light (~2.5x albedo, s21's "lit rock > 1.5 raw") puts
+  // col at ~1.0 LINEAR and the soft knee + ACES(1.28) compress everything
+  // above ~0.5 linear into the 195-215 sRGB asymptote. Proportional levers
+  // die in the roll-off; only a near-s84-magnitude cut (the giants went to
+  // 0.09-0.11) brings the band below the knee's shoulder. Target: the front
+  // lands ~170 sRGB — darkER than the hazed giants (~190) at LAST matching
+  // aerial-perspective depth order, and above the dark paddy plain.
+  alb = mix(alb, alb * vec3(0.34, 0.37, 0.33), frontBody * noonDeep);
   // s85 CONE TONE PICKS (s79's "adjacent cones pick different greens/browns
   // the way real fronts do" — the dry field was supposed to carry this and
   // collapsed to a drape instead). Broad warm-tan <-> cool-green chroma
@@ -904,9 +941,16 @@ void main() {
     // verdicts). Real valley paddies read dusty: muted rice green, ripe
     // gold dulled by dust, stubble tan; plus per-field brightness jitter
     // so adjacent same-type fields don't merge into stripes.
-    vec3 grow = vec3(0.328, 0.360, 0.232);
-    vec3 stub = vec3(0.402, 0.370, 0.286);
-    vec3 ripe = vec3(0.448, 0.402, 0.252);
+    vec3 grow = vec3(0.300, 0.330, 0.225);
+    vec3 stub = vec3(0.356, 0.330, 0.260);
+    vec3 ripe = vec3(0.402, 0.365, 0.235);
+    // s88: the palette above is the s47b dusty set DEEPENED ~12% — the
+    // aerial/red-probe isolation showed the lower toe band's composited
+    // cream (mean 215 in the region stats) is the mosaic's warm pale MEAN
+    // (stub 0.402 sits +22% over the olive base 0.330), unmelted at dist≈0
+    // wherever the camera anchor cancels the distance (the s87 aerial
+    // regime, any high camera). Fields stay; the mean tone lands nearer
+    // the olive base so the band can't read as a cream drape.
     // s48b: 54% stub made the floor a tan sheet; a working valley in season
     // reads mostly growing rice — ~42% grow / 33% stub / 25% ripe.
     vec3 palb = f1 < 0.42 ? grow : (f1 < 0.75 ? stub : ripe);
