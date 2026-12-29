@@ -782,10 +782,38 @@ void main() {
   float y2 = y + wob2 * 120.0;
   float scrubG = smoothstep(0.04, 0.30, vFlute)
                * smoothstep(4.0, 20.0, y) * (1.0 - smoothstep(110.0, 200.0, y));
+  // s85 CURTAIN BREAK (mask census tools/s85_mask.mjs at the noon closeup
+  // camera: m_scrub rendered the s79 anti-drapery term itself as CONGRUENT
+  // FULL-HEIGHT VERTICAL CURTAINS — every carved flute wears the same
+  // continuous scrub drape, which IS the silk-fold read s79 targeted; and
+  // m_dry collapsed to ONE giant drape because 260 m vertical cells are a
+  // single cell over the whole front). Two fixes, both front-elevation
+  // gated so the giants and valley floor keep their accepted reads:
+  // (1) a two-octave segment dropout (~55 x 130 m cells) cuts each curtain
+  // into discrete patches — coverage comes and goes ALONG the gully instead
+  // of running apex-to-toe;
+  float segN = vnRingL(t2 * 2.2 + 0.13, y2 / 55.0, 71.0, 1.0, 371.9)
+             * vnRingL(t2 * 0.9 - 0.4, y2 / 130.0, 96.0, 1.0, 211.3);
+  scrubG *= mix(0.25, 1.0, smoothstep(0.30, 0.55, segN));
   alb = mix(alb, vec3(0.268, 0.286, 0.208), scrubG * 0.5);
-  float dryN = vnRing(t2 + 0.31, y2 / 260.0, 52.0, 1.0, 555.1);
+  // (2) the dry-grass field re-keyed to two octaves at 90/170 m — patch
+  // scale instead of one full-height column.
+  float dryN = vnRing(t2 + 0.31, y2 / 90.0, 52.0, 1.0, 555.1)
+             * vnRingL(t2 * 0.55 + 0.7, y2 / 170.0, 48.0, 1.0, 613.7);
   alb = mix(alb, vec3(0.412, 0.386, 0.262),
-            smoothstep(0.58, 0.78, dryN) * (1.0 - smoothstep(70.0, 160.0, y)) * 0.4);
+            smoothstep(0.30, 0.55, dryN) * (1.0 - smoothstep(70.0, 160.0, y)) * 0.4);
+  // s85 CONE TONE PICKS (s79's "adjacent cones pick different greens/browns
+  // the way real fronts do" — the dry field was supposed to carry this and
+  // collapsed to a drape instead). Broad warm-tan <-> cool-green chroma
+  // patches at 100-260 m, the scale that survives mip and haze as patch
+  // structure (s84 lesson: hue bands survive the grade, luminance bands
+  // die). Front-gated: below the giant band, above the paddy plain.
+  float coneN = vnRingL(t2, y2 / 140.0, 96.0, 1.0, 811.1) * 0.6
+              + vnRingL(t2 * 0.5 + 0.23, y2 / 260.0, 48.0, 1.0, 877.3) * 0.4;
+  vec3 coneTint = mix(vec3(0.88, 0.96, 0.84), vec3(1.18, 1.06, 0.86),
+                      smoothstep(0.30, 0.70, coneN));
+  alb *= mix(vec3(1.0), coneTint, (1.0 - giantBand)
+           * smoothstep(10.0, 24.0, y) * (1.0 - smoothstep(140.0, 220.0, y)));
 
   // s47: fragment distance is needed EARLY now — the paddy plain below fades
   // its patch contrast with it, same as the snow dither does later.
