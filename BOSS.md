@@ -4699,3 +4699,58 @@ streak metric and the midband carve). STANDING VERDICT: closing the aerial-noon
 satin read needs an explicit per-massif FACE MESH construction (authored arêtes +
 faces as primary geometry, cones/flutes as detail), not modulation of the cone
 field. Project-scale task; do not reopen without a fresh aerial verdict.
+
+## Session 91 (this env) — the SWEEP HARNESS BUG: every pose after the first was shot from a mid-flight camera; south "black wall" was an artifact; all 10 poses re-judged clean on converged cameras
+### Fresh sweep + the fail
+Full s91 sweep at HEAD. Nine poses looked right, but street_day_south FAILED hard: a
+pure-black wall filling the left ~15% of a daylight frame (region lum 3.4, rgb 2,1,21 —
+blue-black). Also re-failed the aerial-noon giant carry on fresh verdict (unchanged; see
+carry).
+### Root cause chain (probe: tools/tmp/s91_wall.mjs)
+1. NOT materials: raycast through the black band hit cityStatic MeshStandardMaterial
+   col=ffffff, facade atlas texel rgb(98,108,115) mid-gray, face normal POINTING at the
+   camera. Albedo fine.
+2. NOT lighting-only: hemi x7 A/B lifted the region 3.4 -> 67 (it IS hemi-lit; the face
+   gets no sun (sun NW at 10.5) and no fill (fill also from north), then GTAO crushes the
+   rest — correct physics for a camera INSIDE a building gap).
+3. THE ANSWER: the camera was not where the pose put it. CAMSTATE under repro
+   (north pose -> south pose): cam (-38.87, 3.4, 35.48), camDir (-0.25, -0.17, 0.95) —
+   6 m east and 10.5 m short of the mark, looking across it. South pose ALONE: cam
+   (-44, 3.4, 40) dead behind the player, bright frame (lum 127).
+4. Harness mechanics: each sweep pose ends with __setPaused(true); the NEXT pose ran its
+   600-frame convergence pump while still PAUSED — tick() skips step()/updateCamera()
+   when paused, so the boom never converged and only the 8 pin + 2 visible frames moved
+   it (0.89^10 ≈ 0.25 of the way). Every pose AFTER THE FIRST in every sweep since the
+   s86 rebuild was shot from a mid-flight camera; adjacent street poses masked it (small
+   offsets along the boom axis), the north->south hop (74 m across the city) exposed it
+   as a camera inside a building gap.
+### Fix
+tools/sweep.mjs: __setPaused(false) BEFORE the 600-frame convergence pump (comment
+documents the bug). One line.
+### Re-judgment on converged cameras (s91fix full sweep, harsh)
+- ALL 10 poses pass. South is bright/clean; rain road reads mid-brown wet asphalt (the
+  old near-black rain road was the unconverged camera standing in a shadowed gap);
+  north/east/morning/plaza/dusk/night unchanged-correct.
+- SUSPECT CARRIES from the mid-flight era: the s89 "street_day_north mid-distance white
+  wash" and possibly other distance-frame verdicts were judged on drifting cameras.
+  s91fix north reads clean at mid distance — carry marked CLOSED as an artifact unless a
+  converged frame re-fails it.
+### The "pale road blobs" side-quest (converged frames, east/south)
+Intermittent pale beige patches on asphalt. Ruled out one by one: asphalt color canvas
+(dumped live via city.roadMat.map canvas -> maxLum 107, no pale texels), fog banks
+(sunHeight 0.93 at the 10.5 pin -> mist 0, all 12 banks invisible), puddles (_puddle 0
+dry), stain/pothole decals (dark). IDENT: MeshLambert col=ffffff, texel rgb(228,224,213)
+= the zebra paint body EXACTLY. Verdict: crossings on CROSS streets seen nearly edge-on
+mip into a soft pale smear with wear-chip speckles — normal foreshortening of worn
+paint, accepted. (s91_disc.mjs is the reusable screenshot->pale-pixel->rayback tool.)
+### Gates
+npm run build passes; full s91fix sweep ERRORS none, pins green; bughunt bad:[] ERRORS
+none (131 vehicles, all finite).
+### CARRY (revised)
+- Aerial-noon giant satin: standing verdict unchanged (s90 face-mesh note).
+- Dusk near-road very dark (loadshedding + golden hour): accepted again on the converged
+  camera; reopen only with a fresh fail.
+- Street lamps' additive pool reads as a hard-edged tan disc bottom-right at night when
+  a lamp sits just off-frame right (night pose). Cosmetic, low priority.
+- tools/tmp/s91_wall.mjs (pose+raycast+material probe, north-repo repro built in),
+  s91_disc.mjs (pale-pixel ident), s91_pix.mjs (region stats) are the reusable probes.

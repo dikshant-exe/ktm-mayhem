@@ -102,6 +102,14 @@ for (const [name, x, z, hdg, time, rain, camPose] of (only ? POSES.filter(p => o
     g.sky.field.uniforms.uHazeBase.value = window.__fogDefault.hazeBase;
     g.player.placeAt({ x: px, y: 0, z: pz }, h);
     g.monsoon.timer = 99999; g.monsoon.rain = rn || 0;
+    // s91 HARNESS BUG FIXED: every pose after the first inherited paused=true
+    // from the previous pose, so this 600-frame convergence pump ran while
+    // step()/updateCamera() never executed — the boom stayed wherever the
+    // PREVIOUS pose left it and only the 8+2 post-pin frames moved it. The
+    // s91 south pose shot from a camera mid-flight ~9 m off its mark, inside
+    // a building gap (black wall filling the frame; sun+fill never reach
+    // that face and GTAO crushed the rest). Converge UNPAUSED.
+    window.__setPaused(false);
     // s86: the boom lerps at 0.0008^dt; pump enough simulated seconds to
     // fully converge before anything is pinned (600 frames = 10 s sim —
     // 0.89^600 is zero). Pausing mid-lerp was the walls-in-face bug.
