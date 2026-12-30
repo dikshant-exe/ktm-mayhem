@@ -387,6 +387,13 @@ const m4 = new THREE.Matrix4();
     fx.fillRect(0, 0, 256, 256);
   }
   const fadeTex = new THREE.CanvasTexture(fade);
+  // s89 post-mortem (the s89mask red-gate frame + s89id hide-probe): the pale
+  // noon plain the mountain cams measure is the ridgefield's PADDY MOSAIC
+  // repainting albedo AFTER the s88 frontBody cut — NOT this ring. Darkening
+  // here only blackened the visible r 264-500 arc (0x9a937e -> 74, 0x4a463a
+  // -> 73 vs 148 at 0xffffff): every cut collapses to near-black through the
+  // ACES curve at aerial range, while 148 sits right beside the now-darkened
+  // mosaic plain (157). Color stays 0xffffff.
   const outer = new THREE.Mesh(
     new THREE.RingGeometry(WORLD.half - 12, 500, 64, 1),
     new THREE.MeshLambertMaterial({ color: 0xffffff, map: outerTex, alphaMap: fadeTex, transparent: true, depthWrite: false })

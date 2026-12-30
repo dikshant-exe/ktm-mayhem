@@ -341,6 +341,25 @@ function peakField(t, r) {
     const mwA = (vn(k0 * 0.913, r / 520, 41, 2, p.fs + 131) - 0.5) * 0.3;
     const mwB = (vn((k0 + 1) * 0.913, r / 520, 41, 2, p.fs + 131) - 0.5) * 0.3;
     const mw = mwA + (mwB - mwA) * mb;
+    // s89 FLUTE DROPOUT + DEPTH PICK (the geometry carve the s83/s87 carries
+    // pointed at after three shader levers proved inert): every flute carved
+    // at similar depth made the front's baked corrugation read as CORDUROY —
+    // congruent vertical pleats, the drapery verdict alive at noon aerial +
+    // midband closeup (s88 sweep). Real dissected fronts have gullies that
+    // come and go: ~25% of flutes drop out entirely (the corrugation
+    // flattens to a broad planar face between the survivors) and surviving
+    // depths are picked per flute (0.55-1.6x). Keyed per flute index + slow
+    // radius so one gully dies for a stretch then resumes; blended across the
+    // flute boundary with the same mb weight as the meander, so the depth
+    // step lands inside the gully trough (a C1-continuous carve, the s75
+    // join-crease lesson).
+    const gdA = vn(k0 * 0.913, r / 520, 41, 2, p.fs + 213);
+    const gdB = vn((k0 + 1) * 0.913, r / 520, 41, 2, p.fs + 213);
+    const dropA = smooth(0.24, 0.48, gdA), dropB = smooth(0.24, 0.48, gdB);
+    const dropK = dropA + (dropB - dropA) * mb;
+    const dpA = 0.55 + 1.05 * vn(k0 * 0.913, r / 520, 41, 2, p.fs + 251);
+    const dpB = 0.55 + 1.05 * vn((k0 + 1) * 0.913, r / 520, 41, 2, p.fs + 251);
+    const depthK = dpA + (dpB - dpA) * mb;
     const x = th * p.nS + p.ph + mw * p.nS + sw;
     const tri = Math.abs(((x / Math.PI) % 2 + 2) % 2 - 1); // 0 gully .. 1 spur crest
     const sel = vn(th / 4.0 + p.ph, r / 320, 5, 2, p.fs + 47);
@@ -417,7 +436,9 @@ function peakField(t, r) {
     // the multiplication, so every s64/s74 apex-calm tuning was dead code
     // and converging flute crests carved the tips at full strength (the
     // immortal needle crown). Applied to the flute deviations again.
-    const fl = (1 + fade * giantK * (0.20 * spur - (0.22 + 0.22 * (1 - c)) * gully))
+    // s89: dropK * depthK gates the whole corrugation (spur AND gully — a
+    // dropped flute takes its crest pair with it, leaving the planar sheet).
+    const fl = (1 + fade * giantK * dropK * depthK * (0.20 * spur - (0.22 + 0.22 * (1 - c)) * gully))
              * (1 + (f - 0.5) * 0.3 * facCalm * giantK);
     // s81 SILHOUETTE (the s80 carry: "giant silhouettes are still single
     // clean triangles"): cr is LINEAR in c, so every cone's front view is
@@ -841,7 +862,13 @@ void main() {
   // 0.09-0.11) brings the band below the knee's shoulder. Target: the front
   // lands ~170 sRGB — darkER than the hazed giants (~190) at LAST matching
   // aerial-perspective depth order, and above the dark paddy plain.
-  alb = mix(alb, alb * vec3(0.34, 0.37, 0.33), frontBody * noonDeep);
+  // s89: measured 189 after s88c (aerial cam, front box) — still cream, and
+  // the midband drape read mint (G>R+8). 0.34 -> 0.26 moved the composited
+  // band only -2.5 pts (189.0 -> 186.5): still ON the knee shoulder (the s88
+  // note, now measured twice). Near-s84-magnitude cut 0.19/0.225/0.20 with
+  // the G trim; the plain (rBand 390+) rides the same gate toward the dark
+  // paddy target instead of staying a cream sheet.
+  alb = mix(alb, alb * vec3(0.19, 0.225, 0.20), frontBody * noonDeep);
   // s85 CONE TONE PICKS (s79's "adjacent cones pick different greens/browns
   // the way real fronts do" — the dry field was supposed to carry this and
   // collapsed to a drape instead). Broad warm-tan <-> cool-green chroma
@@ -955,6 +982,15 @@ void main() {
     // reads mostly growing rice — ~42% grow / 33% stub / 25% ripe.
     vec3 palb = f1 < 0.42 ? grow : (f1 < 0.75 ? stub : ripe);
     palb *= 0.90 + 0.20 * hash1(id1.x * 91.7 + id1.y * 47.9 + 5.1);
+    // s89 NOON PLAIN CUT (root cause by elimination: the s89b outer-ring
+    // Lambert x0.28 cut moved the composited plain ZERO points — the plain
+    // the mountain cams see is THIS mosaic, repainted AFTER the s88 frontBody
+    // line, so the albedo cut never reached it). Same ACES-noon saturation:
+    // the warm pale mean (stub 0.356/ripe 0.402) x noon light lands ~200
+    // sRGB no matter what the base albedo does. Darken the mosaic toward the
+    // dusty-olive band at high sun only (noonDeep gates it — every other
+    // regime keeps the accepted palette).
+    palb *= mix(vec3(1.0), vec3(0.44, 0.48, 0.44), noonDeep);
     // mud bunds: dark rim ONLY along the Voronoi seam (F2-F1 small), thin
     // and subtle — a mud bund between fields, not the grid's dark line
     // network over the whole floor.

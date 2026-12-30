@@ -641,7 +641,10 @@ function makeZebraTexture() {
   }
   // All-over wear: the old 6 sparse holes left a 2m pristine white slab —
   // the toy tell at street level. Tyre polish runs the bar's full length.
-  for (let i = 0; i < 16; i++) hole(8 + Math.random() * 48, 12 + Math.random() * 232, 3 + Math.random() * 6, 0.4 + Math.random() * 0.3);
+  // s89 POLKA FIX: 16 holes at r 3-6 resolved as a polka-dot pattern on every
+  // crossing at street distance (s88 morning crop — the paint read as holey
+  // paper cards, the exact s23 verdict). 9 shallower chips of varied size.
+  for (let i = 0; i < 9; i++) hole(8 + Math.random() * 48, 12 + Math.random() * 232, 2.5 + Math.random() * 5, 0.3 + Math.random() * 0.25);
   for (let i = 0; i < 5; i++) {
     const y = Math.random() * 256;
     ctx.globalCompositeOperation = 'destination-out';
@@ -2742,8 +2745,12 @@ export function buildCity(scene) {
   // s63: carriageway albedo dropped a full step so the street separates from
   // the footpath/slab family (they sampled the SAME on-screen value before).
   // Wet-lerp constants in main.js ride on this hex — keep them in sync.
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0xb3aa99, map: asphaltTex, roughnessMap: roadSurface, bumpMap: roadSurface, bumpScale: 0.045, roughness: 1.0, metalness: 0 });
-  const roadMatH = new THREE.MeshStandardMaterial({ color: 0xb3aa99, map: asphaltTexH, roughnessMap: roadSurfaceH, bumpMap: roadSurfaceH, bumpScale: 0.045, roughness: 1.0, metalness: 0 });
+  // s89 NOON CONFETTI FIX: bumpScale 0.045 turned every 5 cm aggregate stone
+  // in the surface map into a sun-catching microfacet — daylight street frames
+  // wore a scatter of pale glints across tarmac AND zebra paint (s88 morning
+  // crop). 0.022 keeps the lane-track relief, kills the sparkle.
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0xb3aa99, map: asphaltTex, roughnessMap: roadSurface, bumpMap: roadSurface, bumpScale: 0.022, roughness: 1.0, metalness: 0 });
+  const roadMatH = new THREE.MeshStandardMaterial({ color: 0xb3aa99, map: asphaltTexH, roughnessMap: roadSurfaceH, bumpMap: roadSurfaceH, bumpScale: 0.022, roughness: 1.0, metalness: 0 });
   // All V roads merge into one mesh, all H roads into another (2 draws).
   // H planes sit 4mm above V: the two layers overlap across every
   // intersection square, and identical heights z-fight there — faint

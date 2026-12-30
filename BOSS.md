@@ -4560,3 +4560,66 @@ assertions (PIN DEAD) belong in the tool, not the operator.
 - tools/sweep.mjs is now the single entrypoint for regime + mountain
   judgment (11 poses, pins asserted); s85_regimes.mjs kept as the raw
   render variant (no composer) for shader-only stats.
+
+## Session 89 (this env) — the unlogged s88 noon-cream code verified; road confetti + zebra polka killed; the noon mountain cream ROOT-CAUSED to the paddy mosaic paint order, not albedo; front-band corduroy killed by a geometry carve
+### The s88 leftover
+HEAD held s88 shader work (frontBody noon cut + its b/c iterations) with tools but NO BOSS.md
+log. First act: full 11-pose sweep at HEAD. Streets/morning/dusk/night/plaza/rain all pass —
+BUT canyon_aerial + midband_closeup still read pale cream/mint satin, and the midband closeup
+is literally CORDUROY: congruent vertical pleats, the drapery verdict alive at noon. Measured:
+aerial front 189.0/20.4 rgb(188,191,174), midband drape 187.7 rgb(182,190,182), plain 199-202.
+### Road fixes (street frames, highest visibility)
+- NOON CONFETTI: pale glint specks (~5 cm = the surface-map aggregate stones) scattered over
+  tarmac AND zebra paint in every daylight street frame — the s47 foil-confetti family back
+  through bumpScale. roadMat/roadMatH bumpScale 0.045 -> 0.022: sparkle gone, lane relief kept.
+- ZEBRA POLKA: 16 wear holes at r 3-6 read as a holey polka pattern (the s23 "grime dots on
+  paper cards" verdict). 9 shallower chips (r 2.5-5, alpha 0.30-0.55): paint now reads as worn,
+  not perforated. Both judged in s89a/s89h crops.
+### The noon cream: four falsified theories in a row — measure, don't model
+1. Albedo magnitude (s88's own note): 0.34 -> 0.26 -> 0.19 moved the front 189.0 -> 186.5 ->
+   183.3. A 5x albedo cut = 6 points. NOT a knee-shoulder problem — the lever wasn't ON the
+   pixels. (s88's "measured twice" interpretation was wrong; its gate worked, its target didn't.)
+2. Red-gate mask build (s89mask): frontBody fires on foothill slopes but the WIDE pale apron/
+   plain shows NO mask — unowned by the ridge shader.
+3. Outer-ring Lambert (hide-probe s89id): darkening 0xffffff -> 0x8f8874 -> 0x4a463a moved the
+   composited plain ZERO points — the ring isn't the plain either (it IS the bottom band of the
+   aerial frames: hiding it removes the band; every darkening collapses to near-black 73-74
+   through ACES while 0xffffff reads 148, right beside the darkened plain's 157 — reverted).
+4. THE ANSWER: the plain the mountain cams see is the ridgefield's PADDY MOSAIC — `alb =
+   mix(alb, palb, ...)` runs ~60 lines AFTER the frontBody cut and repaints albedo wholesale
+   where fieldK fires (the whole flat plain + lower toes). The mosaic's warm pale mean x noon
+   light = 199-202 sRGB no matter what the base albedo does. Fix: `palb *= mix(vec3(1),
+   vec3(0.44,0.48,0.44), noonDeep)` inside the mosaic block. One line:
+   front 189 -> 147.7, plain 198 -> 157.2, drape sd 18.2 -> 29.5. Depth order front < giants
+   finally holds at noon.
+   Lesson (extends s84/s85/s86/s87): the s88 "iso" toggles (bloom/grade/GTAO) could not see
+   the mosaic because the toggles were POST-processing; term probes must target the DRAW
+   ORDER, not just the term list.
+### Corduroy: the geometry carve the s83/s87 carries pointed at
+peakField: per-flute dropout + depth pick (smooth(0.24,0.48,gd) on a per-flute-index lattice,
+~25% of flutes flatten to planar sheets; surviving depths 0.55-1.6x), blended across flute
+boundaries with the same mb weight as the meander (C1, the s75 join-crease lesson), gating the
+WHOLE corrugation (spur takes its crest pair down with a dropped gully). Combined with the
+mosaic cut the midband closeup flips from fabric to dissected front: broad faces + discrete
+gullies + tone patches. A/B: drape 187.7/18.2 -> 162.8/29.5.
+### Harness
+- sweep.mjs argv[3]: comma pose-name filter for A/B subset runs (full 11-pose stays the gate).
+- tools/tmp/s89_crop.mjs (2x crop), s89_stats.mjs (region lum/rgb/sd), s89_ident.mjs
+  (hide-probe by userData.probe at the aerial cam — the s74 method, reused).
+- JS trap, third time's the charm: the bake-side helper is `smooth()`, GLSL's is `smoothstep()`
+  — writing smoothstep() in the JS bake killed boot (silent __game-timeout). heightAt node
+  sanity-import BEFORE the 3-min browser boot from now on.
+### Gates
+Build passes; full s89h sweep judged: aerial front band reads as dissected green foothills
+with field patches (NOT satin), midband closeup passes, streets clean (no confetti/polka),
+morning/dusk/night/rain/plaza unchanged-correct. bughunt bad:[] ERRORS none (134 vehicles,
+all finite). Pin checks all green.
+### CARRY
+- Giants at aerial noon still read as silky draped white-blue cones (s87 accepted; still the
+  weakest mountain read — reopen only with a fresh harsh verdict, aerial cam now judges it).
+- Midband foreground plain is flat pale sage (sd 4.7) meeting the khaki outer-ring sliver
+  (148 vs 157 — adjacent tones, reads as a dirt strip; only touch if a future change pushes it).
+- City wires render as scratch lines from aerial DIAGNOSTIC cams (y=190; gameplay cams stay
+  low — no action unless a gameplay camera ever climbs).
+- Front-band field patches read slightly quilt-like at aerial range — acceptable valley-floor
+  character; revisit only with the giant-band work.

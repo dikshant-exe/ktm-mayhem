@@ -6,6 +6,9 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
 const prefix = process.argv[2] || 'sweep';
+// s89: optional argv[3] = comma list of pose names to shoot (subset sweeps
+// for A/B iteration; the full 11-pose run stays the judgment gate).
+const only = process.argv[3] ? new Set(process.argv[3].split(',')) : null;
 mkdirSync('shots', { recursive: true });
 
 // s86: poses RE-ANCHORED to the road grid (the s85 carry). heading 0 = +z
@@ -90,7 +93,7 @@ await page.evaluate(() => {
 });
 await page.evaluate(() => window.__pumpHidden(30));
 
-for (const [name, x, z, hdg, time, rain, camPose] of POSES) {
+for (const [name, x, z, hdg, time, rain, camPose] of (only ? POSES.filter(p => only.has(p[0])) : POSES)) {
   await page.evaluate(([px, pz, h, rn, tm, cp]) => {
     const g = window.__game;
     g.scene.fog.near = window.__fogDefault.near;
