@@ -4623,3 +4623,59 @@ all finite). Pin checks all green.
   low — no action unless a gameplay camera ever climbs).
 - Front-band field patches read slightly quilt-like at aerial range — acceptable valley-floor
   character; revisit only with the giant-band work.
+
+## Session 90 (this env) — the s87 aerial-noon satin carry REOPENED by fresh verdict; four-round term isolation pinned the drip owners; wrap mute + shade intermittence + giant dropout folded in (real but incremental — carry narrowed to the lobe-cone FORM)
+### Fresh verdict (the carry's reopen condition met)
+Full s90 sweep at HEAD, harsh: foothills/midband pass (s89 holds), but the giants at
+canyon_aerial noon STILL read as silky draped white-blue cones — vertical drip streaks,
+featureless satin caps, no mid/high-frequency structure. Reopened per the s89 condition
+("reopen only with a fresh harsh verdict, aerial cam now judges it").
+### Round 1 (tools/tmp/s90_iso.mjs — shader kills at the aerial cam)
+Killing gullyShade + couloir + buttK + rockRib + stratK — even ALL together — left the
+drapes: the shader bands are NOT the owner. First conclusion: baked flute lit/shade.
+### Round 2 (tools/tmp/s90_iso2.mjs)
+Killing patchK + snowN grain + snow photo + everything-shader (a4-style full kill plus
+geoB/pat) STILL left the drapes. Also measured: patch/grain/photo are ALBEDO terms —
+they move nothing visible at giant range (third confirmation of the s84 lesson: only
+light-term contrast survives 70-85% haze). Remaining owner: baked geometry shaded by
+the wrap. THE KEY MEASURE: light terms read, albedo terms don't.
+### Fix set (src/ridgefield.js)
+- GEOMETRY: s89's flute dropout deepened on the giant band (threshold 0.24-0.48 ->
+  0.32-0.60 at r 560-700: ~half the flutes flatten to planar sheets; foothill front
+  keeps the accepted carve). The stored gully/spur depth folds the dropout in —
+  shader shade terms may only fire on SURVIVING gullies (s77's free-floating-shade
+  rule; giantBand's relaxed gates were shading dropped flutes).
+- SHADER: noon corrugation mute — at high sun (smoothstep 0.55-0.85 of uSunDir.y) on
+  the giant band, wrap + wrapS compress toward a midtone pivot with flat sun
+  compensation so the face keeps brightness while the parallel folds lose swing.
+  Gated by sun height: morning/golden/dusk keep the crisp wrap (accepted looks).
+- SHADER: shade intermittence — couloir/gullyShade/rockGully scale by a broad course
+  gate (t,y cells 120-240 m) x true stored gully depth: bands come and go along the
+  gully course and stop reading equal-width (the drip family's remaining tell).
+- Folded after A/B (s90_muteab, s90_crispab): mute depth 0.25 (of four tested);
+  giant-band shade gates crisper (0.03-0.08), couloir boost 3.0, gullyShade 0.80 —
+  the "carved, not silk" edge of the family.
+### Harness traps this session
+- Cam order: __cam() in a separate evaluate NEVER renders (paused + shimmed rAF) —
+  call __cam BEFORE __variant so each variant's pump(2) renders the pose. First
+  s90_iso run shot a stale street frame as "base".
+- GLSL: identifiers with two consecutive underscores are RESERVED — the stratK___unused
+  rename killed the patched compile with 69 errors (three-underscore variant). Use _dead.
+- JS bake has lerp(), GLSL has mix() — writing mix() in the bake edit would have been
+  the s89 silent-boot trap again; caught by checking helpers before boot.
+### Gates
+Build passes; full s90h sweep judged: streets/morning/dusk/night/rain/plaza
+unchanged-correct, midband closeup improved (intermittent carve), aerial giants
+somewhat reduced drips. bughunt bad:[] ERRORS none (127 vehicles, all finite).
+### CARRY (narrowed)
+- Aerial-noon giants STILL read soft/silky — but four iso rounds prove every SHADING
+  lever is now exhausted; the remaining owner is the bake-level FORM: conical massifs
+  with smooth overlapping lobes, band-limited grid + 3-tap normal smoothing, and noon
+  front light gives no macro face boundary to exploit. Closing this needs CRAGGY
+  FACE STRUCTURE at the bake (intersecting planar faces with straight arête edges,
+  not cone+flute), which is a peakField redesign, not a term re-key. Do NOT open
+  this without a fresh aerial verdict AND a street-view check (the giants read fine
+  from every gameplay camera — the aerial cam is diagnostic-only).
+- Midband foreground plain / khaki outer-ring sliver: unchanged (s89 note stands).
+- tools/tmp/s90_iso{,2,3,4}.mjs + s90_muteab/crispab.mjs are the reusable live-patch
+  A/B harness; s90_crop*.mjs the crop-stack judge.

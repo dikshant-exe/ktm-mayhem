@@ -355,7 +355,16 @@ function peakField(t, r) {
     // join-crease lesson).
     const gdA = vn(k0 * 0.913, r / 520, 41, 2, p.fs + 213);
     const gdB = vn((k0 + 1) * 0.913, r / 520, 41, 2, p.fs + 213);
-    const dropA = smooth(0.24, 0.48, gdA), dropB = smooth(0.24, 0.48, gdB);
+    // s90 GIANT DROPOUT DEEPENED (noon-aerial term isolation, s90_iso/iso2:
+    // with EVERY shader band killed the vertical drape survived — the baked
+    // flute lit/shade itself owns the drip read at high sun, and the s89
+    // 25% dropout still leaves ~5 parallel survivors per giant face). On
+    // the giant band the dropout threshold rises so ~half the flutes
+    // flatten to true planar sheets; the foothill front keeps the accepted
+    // s89 carve (threshold blend keyed by the same 560-700 ramp as giantK).
+    const giantGeo = smooth(560.0, 700.0, r);
+    const dlo = 0.24 + 0.08 * giantGeo, dhi = 0.48 + 0.12 * giantGeo;
+    const dropA = smooth(dlo, dhi, gdA), dropB = smooth(dlo, dhi, gdB);
     const dropK = dropA + (dropB - dropA) * mb;
     const dpA = 0.55 + 1.05 * vn(k0 * 0.913, r / 520, 41, 2, p.fs + 251);
     const dpB = 0.55 + 1.05 * vn((k0 + 1) * 0.913, r / 520, 41, 2, p.fs + 251);
@@ -476,7 +485,13 @@ function peakField(t, r) {
     // where the satin-meringue read lives (s80 crops: zero stripes on the
     // giants, faint ones only on the 430-560 foothill front). The corrugation
     // calm is untouched — only the stripe-gate signal is restored.
-    if (h > mx) { mx = h; winFlute = fade * gully; winSpur = fade * spur; }
+    // s90: the stored gully/spur depth folds in the dropout at the giant
+    // band — shader shade terms (couloir, gullyShade, buttK, scrub) may only
+    // fire on SURVIVING gullies (the s77 free-floating-shade lesson: shading
+    // a dropped flute paints smudges on a planar sheet). Foothill storage
+    // unchanged (the accepted front's rockGully gates were tuned WITH the
+    // old storage; giantBand's relaxed gates were firing on dropped flutes).
+    if (h > mx) { mx = h; const drG = lerp(1.0, dropK, giantGeo); winFlute = fade * gully * drG; winSpur = fade * spur * drG; }
   }
   _apexK = apex;
   _lastFlute = winFlute;
@@ -1213,8 +1228,20 @@ void main() {
   // smooth faces) — couloir shadow may only paint inside actual carved
   // gullies, which is what s64's "gated on the giants' broad flutes"
   // meant all along.
-                * mix(smoothstep(0.08, 0.28, vFlute), smoothstep(0.02, 0.10, vFlute), giantBand);
-  couloir = min(couloir * mix(1.0, 2.4, giantBand), 1.0);
+                * mix(smoothstep(0.08, 0.28, vFlute), smoothstep(0.03, 0.08, vFlute), giantBand);
+  // s90 COULOIR INTERMITTENCE (s90a verdict: after the wrap mute the caps'
+  // drips are the snowShadow couloir/gullyShade bands — every surviving
+  // gully shaded full-height at the same gate-saturated width reads as a
+  // parallel drip family). Real gully systems are intermittent: a couloir
+  // deepens over one stretch then fades over the next. A broad irregular
+  // course gate (t, y cells ~120-240 m — WIDE enough to survive haze,
+  // the s84 lesson) varies each band's intensity along its run; strength
+  // also keys to the gully's true stored depth so bands stop reading equal.
+  float gCourse = vnRingL(t2 * 1.3 + 0.21, y2 / 240.0, 34.0, 1.0, 617.7);
+  float gDepth = smoothstep(0.10, 0.30, vFlute);
+  couloir *= mix(1.0, (0.30 + 0.70 * smoothstep(0.30, 0.62, gCourse))
+                        * mix(0.55, 1.20, gDepth), giantBand);
+  couloir = min(couloir * mix(1.0, 3.0, giantBand), 1.0);
   // s64 WIND-SCOUR: irregular patches where the cap thins to bare rock
   // (steep-biased, hard thresholded). Without any rock through the snow the
   // cap is one continuous white blanket — the "pasted cardboard" read.
@@ -1348,11 +1375,22 @@ void main() {
   // once carried lives in the relief amplitude fades; the silk-curtain
   // verdicts (s48) came from flute ALIGNMENT, fixed per-flute in s78.
   wrap = mix(wrap, 0.52, far2 * 0.12);
+  // s90 NOON CORRUGATION MUTE (s90_iso/iso2 root cause: the aerial-noon
+  // "vertical drip streaks" are the BAKED flute corrugation shaded by the
+  // wrap — every shader band kill left the drape intact). At high sun on
+  // the giant band the lit/shade spread of the small corrugation normals is
+  // the wax-drip read; compress wrap contrast toward a midtone pivot and
+  // compensate the mean with a flat sun boost, so the face keeps its
+  // brightness while the parallel folds lose ~60% of their shading swing.
+  // Gated by uSunDir.y: morning/golden/dusk (the accepted low-sun looks)
+  // keep the crisp wrap — there the macro lit/shade boundary is the look.
+  float noonFlat = giantBand * smoothstep(0.55, 0.85, uSunDir.y);
+  wrap = mix(wrap, 0.62 + (wrap - 0.62) * 0.25, noonFlat);
   // ambient rises with elevation: high massifs sit in open skylight (the
   // analytic pass carried a dayClear screen lift for the same reason — here
   // the real geometry lets it be a light term)
   float skyLift = smoothstep(70.0, 210.0, y) * 0.30;
-  vec3 col = alb * (uAmbCol * (0.55 + 0.42 * n.y + skyLift) + uSunCol * (0.08 + 1.50 * wrap));
+  vec3 col = alb * (uAmbCol * (0.55 + 0.42 * n.y + skyLift) + uSunCol * (0.08 + 1.50 * wrap + 0.30 * noonFlat));
   vec3 cap = vec3(0.957, 0.965, 0.973);
   // s73 snow texture: real snow grain (blue shadows, wind texture) instead
   // of the flat tone — this is what replaces the "satin cap" read.
@@ -1375,7 +1413,11 @@ void main() {
   // boundary on every real Himalayan giant. Ambient fill untouched so shade
   // faces stay pale blue, never black.
   float wrapS = clamp((ndl + 0.10) / 1.10, 0.0, 1.0);
-  vec3 snowCol = cap * (uAmbCol * (0.52 + 0.38 * n.y) + uSunCol * (0.15 + 1.45 * wrapS));
+  // s90: same corrugation mute for the snow's tight wrap — at noon aerial
+  // the crisp snow wrap is what turned the surviving flute normals into
+  // white-on-white drips. Mean-compensated in the snowCol sun term below.
+  wrapS = mix(wrapS, 0.60 + (wrapS - 0.60) * 0.25, noonFlat);
+  vec3 snowCol = cap * (uAmbCol * (0.52 + 0.38 * n.y) + uSunCol * (0.15 + 1.45 * wrapS + 0.28 * noonFlat));
   // s64 couloir shadow: not a tint of the lit colour — a separate ambient-
   // only cold-blue shade so the bands read as DEEP shadow, which is what
   // makes the stripe system carve instead of stain.
@@ -1392,9 +1434,14 @@ void main() {
   // s84: same vFlute gate collapse as the couloir term above — the broad
   // gully shade was equally dead on the giants. Relaxed + boosted there,
   // foothills keep the anchored gate.
-  float gullyShade = min(mix(smoothstep(0.06, 0.32, vFlute), smoothstep(0.02, 0.14, vFlute), giantBand)
+  float gullyShade = min(mix(smoothstep(0.06, 0.32, vFlute), smoothstep(0.03, 0.08, vFlute), giantBand)
                        * mix(1.0, 1.8, giantBand), 1.0) * (1.0 - far * 0.3);
-  snowCol = mix(snowCol, snowShadow, snowK * gullyShade * 0.60);
+  // s90: same intermittence + depth keying as the couloir (shared gCourse/
+  // gDepth fields — the two shade systems must come and go TOGETHER or the
+  // cap shows two disjoint drip families).
+  gullyShade *= mix(1.0, (0.30 + 0.70 * smoothstep(0.30, 0.62, gCourse))
+                       * mix(0.55, 1.20, gDepth), giantBand);
+  snowCol = mix(snowCol, snowShadow, snowK * gullyShade * 0.80);
   // Bare rock in the deepest cuts and the scoured patches: snow must BREAK
   // somewhere, or the whole cap reads as one continuous white sheet.
   vec3 snowRock = alb * (uAmbCol * (0.60 + 0.30 * n.y) + uSunCol * (0.08 + 1.20 * wrapS));
@@ -1428,6 +1475,10 @@ void main() {
   float frontK = (1.0 - giantBand) * smoothstep(400.0, 470.0, rBand);
   float rockGully = mix(smoothstep(0.10, 0.30, vFlute), smoothstep(0.13, 0.19, vFlute), frontK)
                   * mix(1.0 - far * 0.3, 1.0, giantBand);
+  // s90: the rock side of the same intermittence (bare-rock gully shade on
+  // the giants' slate bodies — third drip family if left uniform).
+  rockGully *= mix(1.0, (0.30 + 0.70 * smoothstep(0.30, 0.62, gCourse))
+                      * mix(0.55, 1.20, gDepth), giantBand);
   col = mix(col, col * vec3(0.58, 0.64, 0.80), rockGully * (1.0 - snowK) * mix(0.85, 0.95, giantBand));
   // s84 ROCK RIB SHADE (the snow-side couloir has a rock-side twin now):
   // m_snowk (s84 census) showed the street-facing giant flanks are mostly
