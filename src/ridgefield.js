@@ -207,7 +207,11 @@ const PEAKS = [];
     // separates them. Flutes/cones stay as the apron detail below the
     // faces via the plain max().
     {
-      const NF = 3 + Math.floor(ih(i, 30, SEED + 930) * 2); // 3-4 faces
+      // s91c: 4-5 faces (was 3-4). The s91b needle-blade failure was narrow
+      // faces + wide apex scatter; with 0.55-1.0-base wide faces and tight
+      // scatter the extra max() junction adds interior arêtes + coverage
+      // (700-900 band ownFrac stalled at 0.091 on 3-4 faces).
+      const NF = 5 + Math.floor(ih(i, 30, SEED + 930) * 2); // 5-6 faces
       const faces = [];
       for (let k = 0; k < NF; k++) {
         const s = SEED + 931;
@@ -230,15 +234,28 @@ const PEAKS = [];
         const ay = k === 0 ? 0 : (f2 - 0.5) * 0.20 * base * 0.59;
         // Main face 5% over H so the summit region is face-owned (the
         // cone's s74 tip dome + fl noise otherwise reclaim the apex).
-        const ahF = k === 0 ? 1.05 : 0.48 + 0.58 * f3;
-        const wB = base * (0.45 + 0.50 * f4);
-        const wC = base * (0.45 + 0.50 * f5);
+        // s91c COVERAGE FIX (bake probe tools/tmp/s91_facecover.mjs: faces
+        // won only 7-12% of the 560-900 band — the faces lost nearly
+        // everywhere to the fluted cone, so most giants kept the s90 satin
+        // read; the s91b aerial verdict's ONE passing giant was the lucky
+        // one whose front caught a face). Secondary faces go taller
+        // (0.62-1.17 H) and wider (0.55-1.0 base half-widths) so the max()
+        // junctions criss-cross the whole upper body; the base-anchored
+        // barycentric fall still guarantees h=0 at the base line (no v2
+        // plateau-slab regression).
+        const ahF = k === 0 ? 1.05 : 0.62 + 0.55 * f3;
+        const wB = base * (0.62 + 0.40 * f4);
+        const wC = base * (0.62 + 0.40 * f5);
         // Reach spread 0.32-1.04x ah (slopes ~37-72 deg pre-envelope):
         // steep walls shed snow through the existing steep/patch gates
         // (dark gneiss), shallow ramps hold it — per-face slope variety is
         // what gives noon lighting face boundaries to separate.
-        const rB = ahF * H * (0.32 + 0.72 * f6) * 0.59;
-        const rC = ahF * H * (0.32 + 0.72 * f7) * 0.59;
+        // s91c: reaches lengthened to 0.45-1.2x ah (slopes ~40-66 deg) —
+        // the s91b reach spread died at mid-flank (faces lost to the cone
+        // below the summit lens; 700-900 band ownFrac 0.069), the satin
+        // read's second owner.
+        const rB = ahF * H * (0.45 + 0.75 * f6) * 0.59;
+        const rC = ahF * H * (0.45 + 0.75 * f7) * 0.59;
         faces.push({
           ax, ay, ah: ahF * H,
           bx: ax - wB, by: ay - rB,
@@ -1316,7 +1333,15 @@ void main() {
   // low sun keeps structure on geometry lit/shade alone.
   float stratK = mix(smoothstep(0.52, 0.80, strat), smoothstep(0.40, 0.70, strat), giantBand)
                * steepGate
-               * (1.0 - snowK * 0.85);
+               * (1.0 - snowK * 0.85)
+               // s91d FACE STRATA KILL (s91c aerial verdict): with faces now
+               // owning ~30% of the giant band, the 11 m rows fired on the
+               // planar faces as bold regular horizontal terracing (wedding-
+               // cake bands, the s70 topo-map read again — at giant distance
+               // the rows are ~15 px, no longer sub-pixel texture). A true
+               // authored face carries ONE normal and no contour rows; keep
+               // a 15% ghost so faces aren't sterile slabs.
+               * (1.0 - faceOwn * 0.85);
   float noonK = mix(1.0, 1.30, smoothstep(0.45, 0.75, uSunDir.y));
   alb = mix(alb, alb * vec3(0.55, 0.60, 0.66), stratK * 0.9 * noonK);
   // s83 BUTTRESS SWATHS (the s82 carry: "further gains need either

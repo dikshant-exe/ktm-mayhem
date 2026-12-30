@@ -4754,3 +4754,50 @@ none (131 vehicles, all finite).
   a lamp sits just off-frame right (night pose). Cosmetic, low priority.
 - tools/tmp/s91_wall.mjs (pose+raycast+material probe, north-repo repro built in),
   s91_disc.mjs (pale-pixel ident), s91_pix.mjs (region stats) are the reusable probes.
+
+### Session 91 addendum — the s90 giant carry CLOSED: the unlogged face-mesh code verified + three fixes (coverage, face strata, fill spec-sheen); aerial-noon giants now read as authored faceted massifs
+### State found
+ridgefield.js at HEAD already carried the s90 verdict's FACE MESH implementation
+(authored planar faces via barycentric height + aFace dominance into the shader,
+one s91b needle-blade iteration) — committed in the repo import but never
+verified or logged in this environment. This addendum is that verification +
+completion.
+### Round 1 — coverage (s91_facecover.mjs: bake aFace stats by radius band)
+Faces won only 7-12% of the giant band (560-900) — they lost nearly everywhere
+to the fluted cone, so most giants kept the s90 satin read (the s91b verdict's
+one passing giant was the lucky one whose front caught a face). Three knobs,
+each measured: secondary ahF 0.48-1.06 -> 0.62-1.17 H, half-widths 0.45-0.95 ->
+0.55-1.0 base, reaches 0.32-1.04 -> 0.45-1.2 ah, NF 3-4 -> 5-6. ownFrac now
+0.26 (430-560) / 0.36 (560-700) / 0.13 (700-900). Silhouette check (street
+north/morning): no needle blades, no molar slabs — the s91b lesson held because
+faces stayed WIDE with TIGHT apex scatter.
+### Round 2 — face strata (s91c aerial verdict: wedding-cake terracing)
+With faces owning ~30%, the 11 m strata rows fired on the planar faces as bold
+horizontal bands (~15 px at giant distance — no longer sub-pixel texture; the
+exact s70 topo-map read, re-exposed by the new coverage + the noonK 1.30
+boost). stratK now *= (1 - faceOwn*0.85) — faces keep a 15% ghost.
+### Round 3 — the pale road "stain" solved at last (s91_lightpool.mjs)
+The intermittent pale blob near the player in day street frames was NOT albedo:
+texel there is plain road (88,82,75) while the render reads ~+40 lum. Per-light
+A/B: killing the FILL directional (0xe8dccb @ 0.45, pos (-50,40,-30)) drops the
+delta to -2 — it was the fill's SPECULAR grazing off the road's roughness map.
+Fix: fill raised to y=85 (reflection vector points over street cameras; diffuse
+fill unchanged). Blob gone in all four re-shot street poses.
+### Round 4 — iso confirmation (s91_iso.mjs)
+The right giant's residual drip streaks survive couloir+gullyShade kills AND
+mute-off — baked flute normals on non-face surface, i.e. more face coverage was
+the only lever (round 1's NF/widen push is what actually closed it).
+### Verdict (s91g full sweep, harsh)
+Aerial noon: giants read as faceted snow-capped massifs with straight arêtes,
+rock feet, no terracing, no silky lobes — the s87/s89/s90 carry is CLOSED.
+Streets/morning/dusk/night/rain/plaza unchanged-correct, road stains gone.
+Build passes; bughunt bad:[] ERRORS none (128 vehicles, all finite).
+### CARRY (narrowed to cosmetic)
+- Upper snow bands of the giants still carry faint soft vertical streaking at
+  the diagnostic aerial cam only; every gameplay cam reads them clean. Reopen
+  only with a fresh harsh verdict at the aerial.
+- 900-1250 band stays 0% face-owned (far outer peaks) — invisible at every
+  gameplay camera; noted for any future aerial-cam work.
+- New probes: s91_facecover.mjs (bake aFace coverage stats),
+  s91_lightpool.mjs (per-light A/B), s91_iso.mjs (shader-term kills, current
+  line numbers).

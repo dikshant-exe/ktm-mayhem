@@ -62,8 +62,14 @@ post.setPixelRatio(renderer.getPixelRatio());
 const hemi = new THREE.HemisphereLight(0xbfd8ef, 0x9a8464, 1.0);
 // Shadowless fill from the opposite quadrant — city canyons live on ambient.
 // Warm dust tone: the old cool blue 0xcfe0f2 pushed shadowed asphalt navy.
+// s91 SPEC-SHEEN FIX: at y=40 the fill's specular painted a pale organic
+// blob on the asphalt at street views (the "road stain" that kept appearing
+// near the player: lightpool A/B tools/tmp/s91_lightpool.mjs — kill-fill
+// drops the blob delta ~+40 to -2, texel there is plain road). The fill
+// exists for DIFFUSE only; from high up its reflection vector points over
+// street-level cameras and the sheen dies. Same quadrant/tone.
 const fill = new THREE.DirectionalLight(0xe8dccb, 0.45);
-fill.position.set(-50, 40, -30);
+fill.position.set(-50, 85, -30);
 scene.add(fill);
 scene.add(hemi);
 // Warm dust-tinted sun (Kathmandu sits in a hazy bowl); daynight tunes hue
