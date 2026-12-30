@@ -4679,3 +4679,23 @@ somewhat reduced drips. bughunt bad:[] ERRORS none (127 vehicles, all finite).
 - Midband foreground plain / khaki outer-ring sliver: unchanged (s89 note stands).
 - tools/tmp/s90_iso{,2,3,4}.mjs + s90_muteab/crispab.mjs are the reusable live-patch
   A/B harness; s90_crop*.mjs the crop-stack judge.
+
+### Session 90 addendum — three bake-FORM attempts, all reverted (photographic verdicts)
+The narrowed carry (form, not shading) was attacked the same session since its
+preconditions were met (fresh aerial verdict fail + street check pass):
+- v1 smooth face DENTS (3 planes, 5-15% depth): invisible through the 60-70% giant-band
+  haze — a smooth perturbation of a smooth cone cannot read at 700 m.
+- v2 max-of-planes PYRAMID blend at 0.65: REGRESSION — between-face corners hold
+  50-80% height at the cone base, so every giant kept a wall to the ground and the
+  band merged into one continuous plateau slab (molar-teeth silhouettes).max-of-planes
+  needs per-face base radii to work; not compatible with the shared cone envelope.
+- v3 per-cone SECTOR SLOPES (4 coarse sectors, per-sector profile exponent, C1
+  hermite blend on the rays): renders clean, heights sane — but NO VISIBLE GAIN.
+  With 4 sectors a camera sees ~1 face per giant (no arête in frame), and the noon
+  wrap mute suppresses the slope-difference shading by design. Exponent variety
+  alone is not the form.
+All three reverted to HEAD (the committed s90 shading set stays — it moved the
+streak metric and the midband carve). STANDING VERDICT: closing the aerial-noon
+satin read needs an explicit per-massif FACE MESH construction (authored arêtes +
+faces as primary geometry, cones/flutes as detail), not modulation of the cone
+field. Project-scale task; do not reopen without a fresh aerial verdict.
