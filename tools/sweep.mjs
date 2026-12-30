@@ -101,6 +101,13 @@ for (const [name, x, z, hdg, time, rain, camPose] of (only ? POSES.filter(p => o
     g.sky.field.uniforms.uHazeAnchor.value = window.__fogDefault.hazeAnchor;
     g.sky.field.uniforms.uHazeBase.value = window.__fogDefault.hazeBase;
     g.player.placeAt({ x: px, y: 0, z: pz }, h);
+    // s92 BUG: rain pose was bone-dry through the whole pump-harness era.
+    // timer/rain alone leave monsoon.state at its initial 'dry', so every
+    // update() lerps rain toward target=0 — after the 600-frame convergence
+    // pump (10 s sim) the shot is fully dry (0.4^10). The old ?rain=1 URL
+    // path set state='rain' with it, which is why rain worked before that
+    // harness. Pin the STATE with the intensity.
+    g.monsoon.state = rn > 0 ? 'rain' : 'dry';
     g.monsoon.timer = 99999; g.monsoon.rain = rn || 0;
     // s91 HARNESS BUG FIXED: every pose after the first inherited paused=true
     // from the previous pose, so this 600-frame convergence pump ran while

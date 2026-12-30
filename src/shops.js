@@ -169,30 +169,55 @@ function shopSpot(rx, rz, side = 1) {
 // vehicle with "Ouch!" and the shop could never trigger. Search outward from
 // the preferred spot for a footprint the body + bay + a vehicle-radius margin
 // can occupy without touching any obstacle (and not on a junction mouth).
+// s92: since the phase-2 wall-to-wall rebuild the found pockets sit BEHIND
+// the lot rows, and the workshop never rotated off +z — bays stared at the
+// back of the row while the street saw the blank plaster back wall (the
+// s92head south "floating slab"; overheads s92_shop0/1/2). Now the search
+// orients the shop: the bay points at its road (ry ±90° by which side of
+// roadX the pocket lies), the clearance test uses the ROTATED footprint
+// (long axis along x), and the caller gets {pos, ry}.
 function clearShopSpot(obstacles, roadX, preferAlong, obstaclesOwn = null) {
   const bodyHalf = 2.9, bayHalf = 3.0;       // combined footprint half-extents
   const zLo = -2.0, zHi = 3.5 + 2.2;         // body back .. bay far edge (local z)
   const margin = 1.3;                        // vehicle radius + wiggle
-  const clear = (x, z) => {
+  const clear = (x, z, side, m) => {
     for (const r of roads) if (Math.abs(z - r) < ROAD_HALF + 5) return false; // junction mouth
+    // Rotated footprint (s92): the bay axis (local z, zLo..zHi — zHi already
+    // carries the vehicle room, s40 applied NO extra margin on this axis)
+    // maps to world x; the body width (±(bodyHalf+m), where the s40
+    // margin lived) maps to world z. side=+1 puts the bay at -x (toward
+    // roadX from the east kerb), side=-1 at +x.
+    const xLo = side > 0 ? zLo : -zHi;
+    const xHi = side > 0 ? zHi : -zLo;
+    const wHalf = bodyHalf + m;
     for (const o of obstacles) {
       if (o.x === x && Math.abs(o.z - (z - 1.6)) < 0.01) continue; // own (pushed later)
-      const dx = Math.abs(x - o.x) - (o.hw + bodyHalf + margin);
-      const dzLo = (z + zLo) - (o.z + o.hz);
-      const dzHi = (o.z - o.hz) - (z + zHi);
-      if (dx < 0 && dzLo < 0 && dzHi < 0) return false;
+      const dxLo = (x + xLo) - (o.x + o.hw);
+      const dxHi = (o.x - o.hw) - (x + xHi);
+      const dzLo = (z - wHalf) - (o.z + o.hz);
+      const dzHi = (o.z - o.hz) - (z + wHalf);
+      if (dxLo < 0 && dxHi < 0 && dzLo < 0 && dzHi < 0) return false;
     }
     return true;
   };
-  for (let off = 0; off <= 60; off += 4) {
-    for (const along of (off === 0 ? [preferAlong] : [preferAlong + off, preferAlong - off])) {
-      for (const side of [1, -1]) {
-        const x = roadX + side * (ROAD_HALF + 3.2);
-        if (clear(x, along)) return new THREE.Vector3(x, 0, along);
+  // s92 pass 2: the phase-2 wall-to-wall rows leave no >=8.4 m pockets on
+  // some frontages, so the margin-1.3 search can fail the whole ±60 m scan.
+  // The rows DO have ~7 m open-bay mouths (shopfront recesses) — retry the
+  // scan at margin 0 (width ±bodyHalf = 5.8 m gap) before ever giving up;
+  // a bay-mouth garage reads correct (that's what real Thamel garages are).
+  for (const m of [margin, 0]) {
+    for (let off = 0; off <= 60; off += 4) {
+      for (const along of (off === 0 ? [preferAlong] : [preferAlong + off, preferAlong - off])) {
+        for (const side of [1, -1]) {
+          const x = roadX + side * (ROAD_HALF + 3.2);
+          if (clear(x, along, side, m)) {
+            return { pos: new THREE.Vector3(x, 0, along), ry: side > 0 ? -Math.PI / 2 : Math.PI / 2 };
+          }
+        }
       }
     }
   }
-  return shopSpot(roadX, preferAlong, 1); // fallback: old behaviour
+  return { pos: shopSpot(roadX, preferAlong, 1), ry: 0 }; // fallback: old behaviour
 }
 
 // Painted work-bay apron: dark tarmac patch, corner brackets + a stop bar
@@ -261,17 +286,41 @@ export class Shops {
 
     const spots = [
       // Centre-relative road indices (s44 grid growth keeps world positions)
-      clearShopSpot(obstacles, roads[GRID_N - 2], -SPACING_HALF() + 10),
-      clearShopSpot(obstacles, roads[GRID_N - 1] - 8, SPACING_HALF() * 2 + 6),
-      clearShopSpot(obstacles, roads[GRID_N], -SPACING_HALF() * 2 - 6),
+      // s92 BUG: shop 2 passed roads[GRID_N-1] - 8 as the road line — a
+      // pre-s44-grid leftover that broke clearShopSpot's invariant (roadX
+      // must BE a road center: the spot offsets ±(ROAD_HALF+3.2) from it,
+      // and the junction-mouth check only tests the along-road axis). With
+      // SPACING 46, side +1 landed at x = -46 - 8 + 8.2 = -45.8, dead on
+      // road -46: the workshop's plaster back wall stood IN the carriageway
+      // 10 m ahead of the south sweep camera (s92head_street_day_south — a
+      // blank beige slab blocking the street). Roads carry no obstacles, so
+      // clear() happily passed. Pass the actual road line like shops 1/3.
+      // s92: the ±52 along-road constants were tuned for the pre-s44 22 m
+      // grid ("2 blocks + change") — with SPACING 46 they land 6 m from a
+      // junction line, inside clearShopSpot's 10 m junction-mouth exclusion,
+      // so shops 2/3 never found a pocket and fell back blind to this spot.
+      // Worse: the wall-to-wall centre blocks cannot host a workshop at all —
+      // the interior core box blocks every pocket, so both the margin-1.3 and
+      // margin-0 scans fail and the fallback wedged the shell invisibly
+      // inside a facade row. s92d obstacle-cage scan (tools/tmp/s92_scan.mjs)
+      // walked every road anchor against the FINAL obstacle list: real
+      // pockets exist beside roads -46 (south-west), 0 (north of the plaza)
+      // and +92 (north-east) — anchor there, mid-block.
+      clearShopSpot(obstacles, roads[GRID_N - 1], -SPACING_HALF() * 3),
+      clearShopSpot(obstacles, roads[GRID_N], SPACING_HALF()),
+      clearShopSpot(obstacles, roads[GRID_N + 2], SPACING_HALF() * 3),
     ];
 
     SHOP_DEFS.forEach((def, i) => {
-      const pos = spots[i];
+      const pos = spots[i].pos, ry = spots[i].ry;
       const g = this._buildWorkshop(def);
       g.position.copy(pos);
+      g.rotation.y = ry;
       scene.add(g);
-      obstacles.push({ x: pos.x, z: pos.z - 1.6, hw: 2.6, hz: 0.6 });
+      // Body obstacle, rotated footprint: at ry=±90° the local z axis runs
+      // along world x, so the body (-1.63..1.4 local z) spans hw≈1.65 along
+      // the road direction and the 5.5 m width becomes hz≈2.75.
+      obstacles.push({ x: pos.x, z: pos.z, hw: 1.65, hz: 2.75 });
 
       // Drive-in bay on the road side: a painted work-bay apron (the way
       // real Kathmandu garages mark their floor) plus a slim additive halo
@@ -310,9 +359,10 @@ export class Shops {
       g.add(ring);
       this._ringOffset = 3.5;
 
+      // Bay trigger point 3.5 m out the shop's FRONT (local +z rotated by ry)
       this.shops.push({
         def, pos, ring,
-        world: pos.clone().add(new THREE.Vector3(0, 0, 3.5)),
+        world: pos.clone().add(new THREE.Vector3(Math.sin(ry) * 3.5, 0, Math.cos(ry) * 3.5)),
         cooldown: 0, dwell: 0,
       });
     });

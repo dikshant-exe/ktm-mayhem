@@ -4801,3 +4801,62 @@ Build passes; bughunt bad:[] ERRORS none (128 vehicles, all finite).
 - New probes: s91_facecover.mjs (bake aFace coverage stats),
   s91_lightpool.mjs (per-light A/B), s91_iso.mjs (shader-term kills, current
   line numbers).
+
+## Session 92 (this env) — fresh harsh sweep at HEAD found 4 real defects; rain pose, shop-on-road, lamp-pool wash all fixed and verified
+### Fresh verdict (s92head full sweep, harsh)
+- street_rain FAILED: bone-dry road, clear sky, HUD "Day". s91g's "rain" pose had
+  been dry too — long-standing, not a regression.
+- street_day_south FAILED: a blank beige slab wall mid-street 10 m ahead of the camera.
+- dusk+night: bottom-right pale wash (the standing lamp-pool carry) — probed this time.
+- aerial/midband/street north/east/morning/plaza: unchanged-correct.
+
+### Fix 1 — the rain pose was never raining (tools/sweep.mjs)
+Sweep set g.monsoon.timer/rain but left monsoon.state at its initial 'dry', so every
+update() lerped rain toward target=0; the 600-frame convergence pump (10 s sim) killed
+it (0.4^10) before the shot. The old ?rain=1 URL path set state='rain' with it — rain
+died when the pump harness replaced URL boot. Harness fix: pin the STATE with the
+intensity. VERIFIED: s92h_street_rain — streaks, wet dark asphalt, rain sky, HUD
+"🌧️ Monsoon!".
+
+### Fix 2 — a workshop stood IN the carriageway (src/shops.js)
+s92_slab.mjs rayback: the beige slab was the shop-2 workshop's plaster back wall at
+(-45.8, 54.5). Root cause chain: (a) line 265 passed roads[GRID_N-1] - 8 as roadX — a
+pre-s44-grid leftover that broke clearShopSpot's invariant (roadX must BE a road
+centre); side +1 landed at x=-45.8, dead on road -46, and roads carry no obstacles so
+clear() passed. (b) Deeper: the ±52 preferAlong constants (tuned for the 22 m grid)
+sit inside the 10 m junction-mouth exclusion in the 46 m grid, so shops 2/3 had been
+hitting the blind FALLBACK all along. (c) Deepest: the wall-to-wall centre blocks
+cannot host a workshop at all — the interior core box blocks every pocket, so the
+rotating-frontage search (s92 added ry=±90° so the bay faces its road, with the
+clearance test on the rotated footprint and a margin-0 retry pass) still failed there.
+s92d scan walked every road anchor against the final obstacle cage: real pockets
+exist beside roads -46 / 0 / +92. Anchors set there; all three shops now return
+{pos, ry≠0} from the search. VERIFIED (s92c_shop0/1/2, camera over the road): legible
+fascia signs, open bays with mechanics, painted bay aprons on the road, right on the
+temple-square frontages — no more blank walls anywhere.
+
+### Fix 3 — the dusk/night bottom-right wash (src/city.js lampPoolMat)
+s92_probe.mjs rayback: the wash pixels hit the lamp pool InstancedMesh at 5.9-11.1 m —
+a pool quad under a lamp just off-frame right, its gradient tail covering the
+foreground uniformly at grazing angle with no pole in frame to anchor it. Fix:
+onBeforeCompile distance fade on the pool material, diffuseColor.a *=
+smoothstep(9.0, 13.0, vPoolDist) (first try 4.5-9.0 still left the 6-11 m pixels at
+30-100%). VERIFIED: s92h dusk/night — corner clean; pools down-street (>13 m) still
+light the asphalt.
+
+### Gates
+npm run build passes; s92g full sweep ERRORS none (118 vehicles); s92h re-shoot
+ERRORS none; bughunt bad:[] ERRORS none.
+
+### CARRY
+- Aerial snow-band vertical streaking: still faintly visible at the diagnostic aerial
+  cam (s92head_canyon_aerial, right giant's face) — unchanged from s91 carry.
+- A straight full-width horizontal line across the mid-hills in aerial + midband
+  (terrain zone boundary or haze band edge at constant z) — noticed fresh this
+  session; not yet probed. Judge on the next aerial pass.
+- Night road between pools is now very dark (fade killed the mid-field pools at
+  9-13 m). Accepted — matches loadshedding night; reopen if a night verdict fails.
+- New probes: tools/tmp/s92_probe.mjs (pose+pale-pixel+rayback ident),
+  s92_slab.mjs (bbox/parent/map-canvas ident), s92_shops.mjs + s92_shopfront.mjs
+  (overhead/frontage shots; camera pin AFTER __setPaused(true) — the s91 bug class),
+  s92_scan.mjs (clearShopSpot footprint test across every road anchor).

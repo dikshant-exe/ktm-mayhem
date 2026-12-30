@@ -2717,6 +2717,22 @@ export function buildCity(scene) {
     depthWrite: false,
     opacity: 0,
   });
+  // s92: near-field wash fix — a pool quad under a lamp just off-frame right
+  // read as a floating pale smudge over the foreground at dusk/night
+  // (s92head dusk+night bottom-right corner; s92_probe rays hit the pool
+  // InstancedMesh at 5.9-11.1 m). At grazing angles the gradient tail covers
+  // the near ground uniformly with no pole/head in frame to anchor it, so it
+  // reads as a smudge, not a pool. Fade pools out below ~9 m in-shader: a
+  // pool that close is under/behind the camera and carries no read — the
+  // pools ahead down the street are what make night streets work.
+  lampPoolMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vPoolDist;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  vPoolDist = length(mvPosition.xyz);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vPoolDist;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.a *= smoothstep(9.0, 13.0, vPoolDist);');
+  };
 
   // --- Roads (asphalt textured) ---
   // One texture per direction: the repeat rides the geometry's length axis,
