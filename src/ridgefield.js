@@ -171,7 +171,7 @@ const PEAKS = [];
     const base = 200 + h4 * 270;                    // tangential half-width, m
     // Fluting: spur ridges radiating from the summit (gullies between).
     // Without it every cone is one smooth ramp — v2's "big smooth wall".
-    PEAKS.push({
+    const P = {
       t: az / TAU, r, H, base,
       nS: 4 + Math.floor(ih(i, 7, SEED + 908) * 4),  // 4-7 major spurs
       ph: ih(i, 8, SEED + 908) * TAU,
@@ -181,7 +181,78 @@ const PEAKS = [];
       as: (ih(i, 9, SEED + 908) - 0.5) * 0.9,
       sq: 0.59,                                      // radial squeeze (1.7x front elongation)
       fs: SEED + 921 + (i % 16),                     // per-peak facet-noise seed
-    });
+    };
+    // s91 CRAGGY FACES — the s90 addendum's standing verdict: every shading
+    // lever was exhausted and the aerial-noon satin read is owned by the
+    // bake-level FORM (cone + flutes gives no macro face boundary for the
+    // noon light to exploit; three s90 bake attempts — smooth dents, shared-
+    // envelope pyramids, sector exponents — all reverted with verdicts).
+    // Each giant now carries 4-6 AUTHORED PLANAR FACES: true planes (one
+    // constant normal across the whole face) evaluated as barycentric
+    // height over a triangle from an apex near the summit down to a ground
+    // base arc. The max() junction between two faces is a straight ARETE —
+    // the primary geometry the verdict asked for. Per the s90 revert
+    // lessons: (a) faces reach h=0 inside their own footprint, so no
+    // between-face corners hold height at the base (the v2 plateau-slab
+    // failure needed a SHARED cone envelope; per-face footprints fix it);
+    // (b) faces are true planes with per-face slope, not smooth dents on a
+    // smooth cone (v1: invisible through 60-70% haze) and not exponent
+    // variety on a shared radial profile (v3: no face boundary in frame);
+    // (c) 4-6 faces with laterally scattered apexes, so any view catches
+    // 2-3 arêtes (v3's 4 pie sectors gave ~1 face per giant).
+    // Slope spread is deliberate: corner radial reaches 0.42-1.4x the face
+    // height give 35-67 deg pre-envelope faces — steep walls shed snow
+    // (dark gneiss through the existing steep/patch gates), shallow ramps
+    // hold it, and the noon wrap (un-muted on faces, see the shader note)
+    // separates them. Flutes/cones stay as the apron detail below the
+    // faces via the plain max().
+    {
+      const NF = 3 + Math.floor(ih(i, 30, SEED + 930) * 2); // 3-4 faces
+      const faces = [];
+      for (let k = 0; k < NF; k++) {
+        const s = SEED + 931;
+        const f1 = ih(i, 31 + k * 7, s), f2 = ih(i, 32 + k * 7, s),
+              f3 = ih(i, 33 + k * 7, s), f4 = ih(i, 34 + k * 7, s),
+              f5 = ih(i, 35 + k * 7, s), f6 = ih(i, 36 + k * 7, s),
+              f7 = ih(i, 37 + k * 7, s), f8 = ih(i, 38 + k * 7, s);
+        // k=0 pins the main summit face over the peak centre so the summit
+        // itself is an authored face, not the cone's rounded s74 tip dome.
+        // Corners stored in the SQUASHED eval frame (y is pre-multiplied by
+        // p.sq in peakField); radial reaches keep true slopes at
+        // atan(ah / (reach/0.59)).
+        // s91b NEEDLE-BLADE FIX (first aerial verdict: 4-6 narrow faces with
+        // wide apex scatter rendered each giant as a comb of thin paper
+        // blades — the s74 needle-crown lesson at massif scale): FEWER
+        // faces, WIDE half-widths (0.45-0.95 base — a face spans most of
+        // the massif), tight apex scatter — broad overlapping faces whose
+        // max() junctions criss-cross the interior into arêtes.
+        const ax = k === 0 ? 0 : (f1 - 0.5) * 0.70 * base;
+        const ay = k === 0 ? 0 : (f2 - 0.5) * 0.20 * base * 0.59;
+        // Main face 5% over H so the summit region is face-owned (the
+        // cone's s74 tip dome + fl noise otherwise reclaim the apex).
+        const ahF = k === 0 ? 1.05 : 0.48 + 0.58 * f3;
+        const wB = base * (0.45 + 0.50 * f4);
+        const wC = base * (0.45 + 0.50 * f5);
+        // Reach spread 0.32-1.04x ah (slopes ~37-72 deg pre-envelope):
+        // steep walls shed snow through the existing steep/patch gates
+        // (dark gneiss), shallow ramps hold it — per-face slope variety is
+        // what gives noon lighting face boundaries to separate.
+        const rB = ahF * H * (0.32 + 0.72 * f6) * 0.59;
+        const rC = ahF * H * (0.32 + 0.72 * f7) * 0.59;
+        faces.push({
+          ax, ay, ah: ahF * H,
+          bx: ax - wB, by: ay - rB,
+          cx: ax + wC, cy: ay - rC,
+          // Straighter than the cone's profK=1.31 concavity: a face at
+          // bend ~1 drops LINEARLY, so it overtakes the sagging cone flank
+          // below the summit and owns the upper body (bend >1 made every
+          // face lose everywhere — measured face-own frac 0.000).
+          bend: 0.85 + 0.30 * f8,
+        });
+      }
+      P.faces = faces;
+    }
+    PEAKS.push(P);
     // Lobes: every giant is 2-4 overlapping horns — never a lone cone.
     // s74 NEEDLE-CROWN FIX: lobes offset up to ~0.7*base sideways with base
     // 0.32-0.66*main meant a narrow lobe tucked at the SUMMIT showed only
@@ -252,9 +323,44 @@ const AZ_CELLS = 128;
 const BUCKETS = new Array(AZ_CELLS);
 for (let i = 0; i < AZ_CELLS; i++) BUCKETS[i] = [];
 for (const p of PEAKS) {
-  const w = Math.min(0.5, p.base / (TAU * 403) + 0.004);
+  // s91: faces scatter their apexes up to ~0.5 base and carry half-widths
+  // to ~0.6 base — the face footprint reaches ~1.15x the cone's, so the
+  // bucket registration widens for faced peaks or edge cells lose faces.
+  const w = Math.min(0.5, (p.faces ? 1.15 : 1.0) * p.base / (TAU * 403) + 0.004);
   const c0 = Math.floor((p.t - w) * AZ_CELLS), c1 = Math.floor((p.t + w) * AZ_CELLS);
   for (let c = c0; c <= c1; c++) BUCKETS[((c % AZ_CELLS) + AZ_CELLS) % AZ_CELLS].push(p);
+}
+
+// s91: barycentric height of the tallest authored face covering (x, y) in
+// the peak's local metric frame (x = tangential arc metres at p.r, y = the
+// squashed radial offset). Returns -1 when no face covers the point. Each
+// face is a triangle apex(A, ah) -> ground corners B, C (h=0); the linear
+// interpolant over the triangle IS the plane, w = apex barycentric weight,
+// and pow(w, bend) sags it slightly concave (Himalayan profile) while the
+// boundaries stay straight arêtes.
+function faceHeightAt(p, x, y) {
+  let best = -1;
+  const Fs = p.faces;
+  for (let fi = 0; fi < Fs.length; fi++) {
+    const F = Fs[fi];
+    const v0x = F.bx - F.ax, v0y = F.by - F.ay;
+    const v1x = F.cx - F.ax, v1y = F.cy - F.ay;
+    const v2x = x - F.ax, v2y = y - F.ay;
+    const d00 = v0x * v0x + v0y * v0y;
+    const d01 = v0x * v1x + v0y * v1y;
+    const d11 = v1x * v1x + v1y * v1y;
+    const d20 = v2x * v0x + v2y * v0y;
+    const d21 = v2x * v1x + v2y * v1y;
+    const den = d00 * d11 - d01 * d01;
+    if (den > -1e-6 && den < 1e-6) continue;
+    const u = (d11 * d20 - d01 * d21) / den;   // B weight
+    const v = (d00 * d21 - d01 * d20) / den;   // C weight
+    const w = 1 - u - v;                       // apex weight
+    if (u < -0.03 || v < -0.03 || w < 0) continue;
+    const fh = F.ah * Math.pow(w, F.bend);
+    if (fh > best) best = fh;
+  }
+  return best;
 }
 
 // Peak field at (t in [0,1) azimuth, r metres). Straight-sided cones,
@@ -278,6 +384,11 @@ function peakField(t, r) {
   // the actual carved gullies instead of painting free-floating noise blobs.
   let winFlute = 0;
   let winSpur = 0;
+  // s91: face dominance of the winning peak (0 = cone owns the surface,
+  // 1 = an authored planar face owns it) — stored per vertex and read by
+  // the shader to relax the noon flute-mute and (via winFlute/winSpur
+  // scaling) switch off every gully-anchored shade family on faces.
+  let winDom = 0;
   const rMin = Math.min(r, 1050);
   const list = BUCKETS[Math.floor((((t % 1) + 1) % 1) * AZ_CELLS)];
   for (let i = 0; i < list.length; i++) {
@@ -289,10 +400,22 @@ function peakField(t, r) {
     // so silhouettes are scalene triangles instead of equilateral toys.
     const dts = ((t - p.t + 0.5) % 1 + 1) % 1 - 0.5; // signed, [-0.5, 0.5)
     const da = Math.abs(dts) * TAU * rMin / (1.0 + p.as * (dts >= 0 ? 1 : -1));
-    if (da >= p.base) continue;
+    // s91: faced peaks skip the cone-only bail — their faces reach ~1.15x
+    // the cone footprint tangentially (the face inside-test decides).
+    if (da >= p.base * (p.faces ? 1.5 : 1.0)) continue;
     const dv = (r - p.r) * p.sq;
     const c = 1 - Math.sqrt(da * da + dv * dv) / p.base;
-    if (c <= 0) continue;
+    if (c <= 0) {
+      // s91: faces may cover ground outside the cone footprint — their
+      // base arcs land ON the plain (h=0 at the base line), so a face here
+      // is a ground-anchored planar spur, never a floating wall. Max it in
+      // with gully storage zeroed (planar faces carry no flutes).
+      if (p.faces) {
+        const fh = faceHeightAt(p, dts * TAU * p.r, dv);
+        if (fh > mx) { mx = fh; winFlute = 0; winSpur = 0; winDom = 1; }
+      }
+      continue;
+    }
     const c8 = c * c * c * c * c * c * c * c;
     if (c8 > apex) apex = c8;
     // s46 ANGULAR RELIEF: the old carve SUBTRACTED a cubed sine from the
@@ -475,7 +598,21 @@ function peakField(t, r) {
     // concave giants too.)
     const w = (cc - 0.85) / 0.15;
     const cr = cc <= 0.85 ? cc : 0.85 + 0.15 * (-w * w * w + w * w + w);
-    const h = p.H * cr * fl;
+    const hCone = p.H * cr * fl;
+    // s91 FACE MAX: the authored faces take the surface wherever they stand
+    // proud of the fluted cone — upper bodies and summits become planar
+    // faces joined by straight arêtes; the cone keeps the apron below and
+    // any flank a face doesn't cover. dom (0..1) = face dominance, fed to
+    // the shader via _lastFace and used to scale the stored gully depth —
+    // a face-owned vertex carries no flutes, so every vFlute-anchored
+    // shade family (couloir, gullyShade, rockGully, scrub, buttress) dies
+    // there instead of painting drip streaks over a planar wall.
+    let h = hCone;
+    let dom = 0;
+    if (p.faces) {
+      const fh = faceHeightAt(p, dts * TAU * p.r, dv);
+      if (fh > h) { h = fh; dom = fh / Math.max(fh, hCone, 1e-3); }
+    }
     // s80: store the gully depth WITHOUT the s78 giantK corrugation calm —
     // s78 calmed the baked HEIGHT deviations (the wax-drip bands) but its
     // note always meant the shader's couloir stripes to stay independent of
@@ -491,11 +628,20 @@ function peakField(t, r) {
     // a dropped flute paints smudges on a planar sheet). Foothill storage
     // unchanged (the accepted front's rockGully gates were tuned WITH the
     // old storage; giantBand's relaxed gates were firing on dropped flutes).
-    if (h > mx) { mx = h; const drG = lerp(1.0, dropK, giantGeo); winFlute = fade * gully * drG; winSpur = fade * spur * drG; }
+    if (h > mx) {
+      mx = h;
+      const drG = lerp(1.0, dropK, giantGeo);
+      // s91: a face-owned vertex carries no flutes — scale the stored
+      // gully/spur depth by cone ownership (1 - dom).
+      winFlute = fade * gully * drG * (1 - dom);
+      winSpur = fade * spur * drG * (1 - dom);
+      winDom = dom;
+    }
   }
   _apexK = apex;
   _lastFlute = winFlute;
   _lastSpur = winSpur;
+  _lastFace = winDom;
   return mx;
 }
 // s64b: apex halo written by the last peakField call (single-threaded bake).
@@ -508,6 +654,10 @@ let _lastFlute = 0;
 // broad-scale structure the s82 carry named as the next lever for the soft
 // noon giant body.
 let _lastSpur = 0;
+// s91: face dominance of the last peakField call's winning peak — stored
+// per grid vertex as aFace so the shader can tell authored planar faces
+// from fluted cone surface.
+let _lastFace = 0;
 
 // The heightfield. az in radians (period TAU), r in metres. Returns metres.
 // s77: after each call, fluteAt() returns the winning cone's gully depth
@@ -515,10 +665,11 @@ let _lastSpur = 0;
 // sequential, no extra peakField pass.
 export function fluteAt() { return _lastFlute; }
 export function spurAt() { return _lastSpur; }
+export function faceAt() { return _lastFace; }
 export function heightAt(az, r) {
   const t = az / TAU;
   const env = envelope(r);
-  if (env <= 0.0001) { _lastFlute = 0; _lastSpur = 0; return plainH(t, r); }
+  if (env <= 0.0001) { _lastFlute = 0; _lastSpur = 0; _lastFace = 0; return plainH(t, r); }
 
   // Highland pedestal under the giant band: massif gaps are passes at
   // ~14 m, not flat floor — the range never cuts to zero. (v2: 14 m and
@@ -659,15 +810,18 @@ export function heightParts(az, r) {
 const FIELD_VERT = `
 attribute float aFlute;
 attribute float aButt;
+attribute float aFace;
 varying vec3 vWorld;
 varying vec3 vNorm;
 varying float vFlute;
 varying float vButt;
+varying float vFace;
 void main() {
   vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
   vNorm = normalize(normal);
   vFlute = aFlute;
   vButt = aButt;
+  vFace = aFace;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
@@ -694,6 +848,7 @@ varying vec3 vWorld;
 varying vec3 vNorm;
 varying float vFlute;
 varying float vButt;
+varying float vFace;
 
 const float TAU = 6.28318530718;
 float hash1(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
@@ -1076,6 +1231,11 @@ void main() {
   // exactly where the melt + fade buried it. StratK is recomputed below,
   // after snowK exists, keyed to SNOW COVERAGE instead of an elevation guess.
 
+  // s91 FACE OWNERSHIP (declared here, first use): the bake's face
+  // dominance — 1 on authored planar faces, 0 on fluted cone surface.
+  // Broad faces are normal-STABLE across dozens of pixels, so the
+  // distance melts built for 1 px cone-tip aliasing must relax there.
+  float faceOwn = smoothstep(0.55, 0.85, vFace);
   // Ragged snowline: absolute elevation + high-freq dither; steep faces shed.
   // s19 street A/B: 148 m put snow on HALF the giant bodies and the range
   // read as a white glacier/cloud bank. 208 m keeps snow to the giant tops
@@ -1108,7 +1268,13 @@ void main() {
   // with distance like every other fine gate; real distant horns carry
   // their snow to the tip anyway.
   float shed = smoothstep(0.62, 0.40, steep);
-  shed = mix(shed, 1.0, far * 0.85);
+  // s91: the s64c full melt at range killed the only value contrast a noon
+  // giant can carry — with every face snowed, all planes converge on the
+  // same white and the satin read survives ANY geometry (s91c evidence).
+  // Faces are broad and normal-stable: their steep walls keep shedding at
+  // distance (dark gneiss through the s84 albedo), cone tips keep the
+  // anti-alias melt.
+  shed = mix(shed, 1.0, far * 0.85 * (1.0 - faceOwn * 0.9));
   float snowK = smoothstep(line, line + 14.0, y) * shed;
   // s73 PATCHY SNOW (the cardboard/satin verdict, fresh sweep): above the
   // line the snow still painted ONE continuous blanket — elevation-keyed
@@ -1131,7 +1297,9 @@ void main() {
   float snowPatch = vnRingL(t2 * 1.1 + 0.19, y2 / 42.0, 96.0, 1.0, 311.7) * 0.45
               + vnRingL(t2 * 0.55 + 0.44, y2 / 90.0, 48.0, 1.0, 331.3) * 0.55;
   float patchK = mix(0.55, 1.0, smoothstep(0.30, 0.60, snowPatch));
-  patchK *= mix(1.0, 0.78, smoothstep(0.48, 0.72, steep) * (1.0 - far * 0.7));
+  // s91: the steep-thin also keeps working on faces at range (same
+  // normal-stability argument as the shed above).
+  patchK *= mix(1.0, 0.78, smoothstep(0.48, 0.72, steep) * (1.0 - far * 0.7 * (1.0 - faceOwn)));
   snowK *= patchK;
   // s82 STRATA RE-KEY (the "smooth-pale body" carry, term-isolated in
   // s82_gates/gates2/probe2): from every street camera the foothill front
@@ -1384,7 +1552,11 @@ void main() {
   // brightness while the parallel folds lose ~60% of their shading swing.
   // Gated by uSunDir.y: morning/golden/dusk (the accepted low-sun looks)
   // keep the crisp wrap — there the macro lit/shade boundary is the look.
-  float noonFlat = giantBand * smoothstep(0.55, 0.85, uSunDir.y);
+  // s91: the mute exists to kill FLUTE-fold swing — authored faces carry
+  // real macro face boundaries (one constant normal per face, arête edges)
+  // and are exactly what noon lighting should separate, so the mute relaxes
+  // where a face owns the surface (faceOwn, declared at the snowline).
+  float noonFlat = giantBand * smoothstep(0.55, 0.85, uSunDir.y) * (1.0 - faceOwn);
   wrap = mix(wrap, 0.62 + (wrap - 0.62) * 0.25, noonFlat);
   // ambient rises with elevation: high massifs sit in open skylight (the
   // analytic pass carried a dayClear screen lift for the same reason — here
@@ -1655,12 +1827,16 @@ export function buildRidgeField(scene) {
   // s83: winning cone's spur-crest strength per vertex — the buttress swath
   // attribute (see spurAt).
   const SP = new Float32Array(AZ * RRt);
+  // s91: face dominance per vertex (see faceAt) — the shader's flute-mute
+  // relax and gully-shade deaths key on it.
+  const FA = new Float32Array(AZ * RRt);
   for (let j = 0; j < RRt; j++) {
     const r = radii[j];
     for (let i = 0; i < AZ; i++) {
       H[j * AZ + i] = heightAt((i / AZ) * TAU, r);
       FL[j * AZ + i] = fluteAt();
       SP[j * AZ + i] = spurAt();
+      FA[j * AZ + i] = faceAt();
     }
   }
 
@@ -1738,6 +1914,7 @@ export function buildRidgeField(scene) {
   geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   geo.setAttribute('aFlute', new THREE.BufferAttribute(FL, 1));
   geo.setAttribute('aButt', new THREE.BufferAttribute(SP, 1));
+  geo.setAttribute('aFace', new THREE.BufferAttribute(FA, 1));
   geo.setIndex(indices);
   geo.computeBoundingSphere();
 
