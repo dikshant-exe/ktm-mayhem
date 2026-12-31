@@ -4860,3 +4860,55 @@ ERRORS none; bughunt bad:[] ERRORS none.
   s92_slab.mjs (bbox/parent/map-canvas ident), s92_shops.mjs + s92_shopfront.mjs
   (overhead/frontage shots; camera pin AFTER __setPaused(true) — the s91 bug class),
   s92_scan.mjs (clearShopSpot footprint test across every road anchor).
+
+## Session 93 (this env) — the s92 mid-hills line carry probed and closed: terrace strip faded inside the camera's own height slice
+### State found
+s92 CARRY item 2 ("straight full-width horizontal line across the mid-hills in
+aerial + midband — terrain zone boundary or haze band edge at constant z; not yet
+probed"). Fresh s93head shots confirmed it real: midband_closeup showed a crisp
+pale band at y476 (29/31 columns step), aerial showed a ruled boundary at the
+hill toes.
+### Attribution (tools/tmp/s93_line.mjs rayback)
+Line pixels raycast back to the RIDGE MESH at r 331-332 (the ring's inner rim,
+R0=336) 32-42 m from the midband camera, world y 10.4-12.9 — i.e. the terrain
+right at the inner edge, not haze, not a zone seam. The pale band is the
+terraceK mosaic strip: keyed to the height band y 8-14 (a CONTOUR strip), and
+the midband camera (y=12) sits INSIDE that slice, so the 34 m Voronoi cells at
+32-42 m resolve as one edge-on pale smear bounded by the strip's own ramps —
+s79/s85's "pale stripe" class re-exposed by a camera the s85 melt (60-140 m)
+was never tuned for. kills via ?killfield=all removed the pale band but
+revealed a second edge-on strip (the frontBody radius ring 330-390 darkening);
+killfront A/B proved frontBody is LOAD-BEARING (killing it produces a huge
+cream band — the exact s88 failure it was built to fix). So only the terrace
+strip was the defect.
+### Fix — s93 EYE-LEVEL GUARD (src/ridgefield.js)
+terraceMelt *= smoothstep(2.5, 6.0, abs(vWorld.y - cameraPosition.y)): a
+y-keyed strip within ~2.5 m of the camera's own height cannot read as terraces,
+so it fades. s88c's "y-ramp coverage draws contour bands" lesson applied
+camera-relative. Street cams (y~2.5) keep the strip (toe is 5.5+ m above them);
+high cams never reach it. A/B (tools/tmp/s93_ab4.mjs, 4 boots, ?eyeguard=0):
+guard-off puts the straight streak back in midband; guard-on leaves only a soft
+low-slope grey shading that reads as ground haze.
+### Debug knobs added (src/ridgefield.js, no effect without flags)
+?killfield=terrace|plain|all|front and ?eyeguard=0 string-replace the fragment
+shader for term-isolation shots. GOTCHA logged: do NOT inject into the shader
+template with ${} — the minifier flattens the big template into a plain string
+and the literal ${} text broke GLSL compilation (the all-hazed s93_ab4 first
+run, 4 wasted boots). String .replace() after material creation is the pattern.
+### Aerial half of the carry
+Under the sweep's exact overrides (hazeAnchor 520 + hazeBase 30 — note
+s93_line.mjs originally missed hazeBase and skewed every mid-band tone), the
+aerial line does not reproduce at HEAD: hills descend into the mosaic plain
+with a natural toe. s93g sweep aerial confirms. Carry closed.
+### Gates
+npm run build passes; s93g full 11-pose sweep ERRORS none (131 vehicles);
+midband + aerial judged fresh and pass; street poses unchanged-correct (s92
+rain fix intact); bughunt bad:[] ERRORS none (126 vehicles, all finite).
+### CARRY
+- Midband: a soft blue-grey low-slope band remains (frontBody tone + haze) —
+  soft-edged, reads as ground haze, accepted; reopen only if it crisps up.
+- Aerial snow-band vertical streaking at the diagnostic aerial cam: unchanged
+  from s91/s92 (upper giants, aerial cam only).
+- New probes: tools/tmp/s93_line.mjs (row-consensus scan + rayback), s93_ab4.mjs
+  (4-boot guard on/off matrix; one server, page re-goto per variant),
+  s93_midband.mjs / s93_verify.mjs (killfield A/B), s93k/s93g shot sets.

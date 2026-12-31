@@ -1120,7 +1120,16 @@ void main() {
   // s85: (110,240) left the mosaic unmelted at 130-300 m — the crisp pale
   // stripe across the range base in every mid-band closeup (m_alb census).
   // Terraces are a close-range cue; gone by ~140 m.
-  float terraceMelt = 1.0 - smoothstep(60.0, 140.0, dist);
+  // s93 EYE-LEVEL GUARD: a y-keyed strip seen from a camera INSIDE its own
+  // height slice is unseeable as terraces — it resolves as one edge-on pale
+  // band across the frame (the s93 midband carry: straight full-width line,
+  // camera y=12 sitting in the 8-14 band, mosaic cells 34 m wide read as a
+  // flat smear at 32-42 m). s88c's lesson (coverage keyed within a y ramp
+  // draws contour bands) applied camera-relative: fade the strip within
+  // ~2.5 m of the camera's own height. Street cams (y~2.5) keep the strip
+  // (toe at y 8-14 is 5.5+ m away from them); high cams never reach it.
+  float terraceEye = smoothstep(2.5, 6.0, abs(vWorld.y - cameraPosition.y));
+  float terraceMelt = (1.0 - smoothstep(60.0, 140.0, dist)) * terraceEye;
   float fieldK = max(plainK, terraceK * terraceMelt);
   if (fieldK > 0.02) {
     // s47b GRID FIX: the cells were keyed in POLAR space (arc, radial) and
@@ -1990,6 +1999,39 @@ export function buildRidgeField(scene) {
     side: THREE.FrontSide,
     fog: false,
   });
+  // s93 DEBUG (tools/tmp A/B probes): ?killfield=terrace|plain|all zeroes the
+  // paddy-mosaic gates; ?eyeguard=0 disables the s93 camera-height guard —
+  // string-replaced into the fragment shader so term-isolation shots don't
+  // need a rebuild per hypothesis. (Done as replaces, NOT ${} injection:
+  // the minifier flattens the big shader template into a plain string and
+  // literal ${} text broke GLSL compilation — the s93_ab4 all-hazed boots.)
+  // No effect without the flags.
+  const killField = new URLSearchParams(location.search).get('killfield');
+  const eyeOff = new URLSearchParams(location.search).get('eyeguard') === '0';
+  if (eyeOff) {
+    mat.fragmentShader = mat.fragmentShader.replace(
+      'float terraceMelt = (1.0 - smoothstep(60.0, 140.0, dist)) * terraceEye;',
+      'float terraceMelt = (1.0 - smoothstep(60.0, 140.0, dist));');
+  }
+  if (killField) {
+    if (killField === 'terrace') {
+      mat.fragmentShader = mat.fragmentShader.replace(
+        'float fieldK = max(plainK, terraceK * terraceMelt);',
+        'float fieldK = plainK;');
+    } else if (killField === 'plain') {
+      mat.fragmentShader = mat.fragmentShader.replace(
+        'float fieldK = max(plainK, terraceK * terraceMelt);',
+        'float fieldK = terraceK * terraceMelt;');
+    } else if (killField === 'all') {
+      mat.fragmentShader = mat.fragmentShader.replace(
+        'float fieldK = max(plainK, terraceK * terraceMelt);',
+        'float fieldK = 0.0;');
+    } else if (killField === 'front') {
+      mat.fragmentShader = mat.fragmentShader.replace(
+        'alb = mix(alb, alb * vec3(0.19, 0.225, 0.20), frontBody * noonDeep);',
+        'alb = mix(alb, alb * vec3(0.19, 0.225, 0.20), 0.0);');
+    }
+  }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
   mesh.name = 'ridgeField';
