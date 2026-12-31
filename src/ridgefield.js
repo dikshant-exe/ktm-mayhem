@@ -332,6 +332,11 @@ const PEAKS = [];
   }
 }
 
+// s96: module flag — set from buildRidgeField's ?frontgeo=0 debug query
+// (guarded: Node-side probes import heightAt without a location).
+let _frontGeoOff = false;
+let _peakGeoOff = false;
+
 // Azimuth buckets: peakField runs ~184k times per bake and scrub/teleport
 // probes call it too; scanning all ~170 peaks per sample was ~1 s of
 // startup. Each peak is registered in every cell its footprint could
@@ -390,6 +395,20 @@ function faceHeightAt(p, x, y) {
 // (the cones' intersection line), which is what real side-by-side peaks do.
 function peakField(t, r) {
   let mx = 0;
+  // s96 DEBUG: ?frontgeo=0 drops the foothill-front band (unfaced peaks,
+  // r < 580) from the bake — ownership test for the midband drape carry
+  // (s96ab: pure macro normals still drape, so the bands are in the HEIGHT).
+  if (_frontGeoOff && r < 580) {
+    _apexK = 0; _lastFlute = 0; _lastSpur = 0; _lastFace = 0;
+    return 0;
+  }
+  // s96 DEBUG: ?peakgeo=0 flattens the ENTIRE peak field (plain + pedestal
+  // only) — the end of the drape-ownership chain: if bands survive every
+  // shading/albedo kill AND this, they live in the shader itself.
+  if (_peakGeoOff) {
+    _apexK = 0; _lastFlute = 0; _lastSpur = 0; _lastFace = 0;
+    return 0;
+  }
   // s64b: max cone-centre proximity (c^8) across the footprint — a tight
   // halo around every summit, read by heightAt to calm the surface grain.
   // The s64 height-keyed calm never fired on mid-envelope giants (their
@@ -851,6 +870,24 @@ void main() {
   // the fluted normals as local texture. ?macronorm=0 disables for A/B.
   float macroK = smoothstep(80.0, 220.0, distance(position.xz, cameraPosition.xz));
   vNorm = normalize(mix(normal, aMacro, macroK));
+  // s96 AZIMUTHAL WASH (midband drape carry, s96fr_nofront ownership shot:
+  // with the whole foothill front killed the curtain SURVIVED — full-height
+  // bright/shade stripes hanging off the giants' lobed aprons at 240-580 m,
+  // present in PURE macro normals, i.e. baked into the 150-250 m lobe-cone
+  // form itself; s90 narrowed the same carry to "lobe-cone FORM"). Every
+  // cone lights as a vertical lit/shade pair, and a quasi-regular comb of
+  // cones reads as drapery no matter which normal set shades it. Real
+  // mid-distance ranges lose exactly this lateral contrast to atmospheric
+  // scattering while slope shading (silhouette form) survives. So mute the
+  // TANGENTIAL component of the shading normal in the mid-distance band,
+  // keeping the radial/slope component. Fades back out past ~650 m where
+  // the range's own haze already washes contrast (street views of the
+  // giants keep their judged look).
+  float distXZw = distance(position.xz, cameraPosition.xz);
+  float azMute = smoothstep(150.0, 320.0, distXZw) * (1.0 - smoothstep(650.0, 1000.0, distXZw)) * 0.62;
+  vec3 radialDir = normalize(vec3(position.x, 0.0, position.z));
+  vec3 tangDir = normalize(cross(vec3(0.0, 1.0, 0.0), radialDir));
+  vNorm = normalize(vNorm - tangDir * dot(vNorm, tangDir) * azMute);
   vFlute = aFlute;
   vButt = aButt;
   vFace = aFace;
@@ -1846,6 +1883,11 @@ const WHITE1 = (() => {
 })();
 
 export function buildRidgeField(scene) {
+  // s96 DEBUG knob (no effect without the flag; typeof-guarded for Node):
+  try {
+    _frontGeoOff = new URLSearchParams(location.search).get('frontgeo') === '0';
+    _peakGeoOff = new URLSearchParams(location.search).get('peakgeo') === '0';
+  } catch { _frontGeoOff = false; _peakGeoOff = false; }
   const AZ = 1280;          // azimuth steps (closed ring)
   const RR = 144;           // radial steps (~6.25 m — resolves the rim front + det grain)
   const R0 = 336, R1 = 1150; // s44: inner edge past the 325m city corner (was 250 @ 9x9)
@@ -2199,6 +2241,32 @@ export function buildRidgeField(scene) {
   }[killField];
   if (killSnow) {
     mat.fragmentShader = mat.fragmentShader.replace(killSnow[0], killSnow[1]);
+  }
+  // s96 midband/aerial drape isolation: the PAINTED albedo stripe families
+  // (all keyed on baked vFlute/vButt, so none of them can paint the flat
+  // plain — a kill matrix over them splits painted vs lit drapes).
+  // ?killfield=butt|rgully|scrub|paintall
+  const killPaint = {
+    butt: ['alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), buttK * 0.95);',
+           'alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), 0.0);'],
+    rgully: ['col = mix(col, col * vec3(0.58, 0.64, 0.80), rockGully * (1.0 - snowK) * mix(0.85, 0.95, giantBand));',
+             'col = mix(col, col * vec3(0.58, 0.64, 0.80), 0.0);'],
+    scrub: ['scrubG *= mix(0.25, 1.0, smoothstep(0.30, 0.55, segN));',
+            'scrubG *= 0.0;'],
+  }[killField];
+  if (killPaint) {
+    mat.fragmentShader = mat.fragmentShader.replace(killPaint[0], killPaint[1]);
+  } else if (killField === 'paintall') {
+    mat.fragmentShader = mat.fragmentShader
+      .replace('alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), buttK * 0.95);',
+               'alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), 0.0);')
+      .replace('col = mix(col, col * vec3(0.58, 0.64, 0.80), rockGully * (1.0 - snowK) * mix(0.85, 0.95, giantBand));',
+               'col = mix(col, col * vec3(0.58, 0.64, 0.80), 0.0);')
+      .replace('scrubG *= mix(0.25, 1.0, smoothstep(0.30, 0.55, segN));',
+               'scrubG *= 0.0;')
+      .replace('alb = mix(alb, vec3(0.268, 0.286, 0.208), scrubG * 0.5);',
+               'alb = mix(alb, vec3(0.268, 0.286, 0.208), 0.0);')
+      .replace('alb *= 1.0 - gulK * 0.15;', 'alb *= 1.0;');
   }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;

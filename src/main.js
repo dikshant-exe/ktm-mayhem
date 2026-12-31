@@ -1114,7 +1114,20 @@ const _tmpColor = new THREE.Color();
 const _rainSky = new THREE.Color(0x5d6e80);
 // s47b: high-camera valley haze — pale warm dust (see applyFog OCEAN FIX).
 const _fogDustHigh = new THREE.Color(0xded8c8);
-const _roadDryColor = new THREE.Color(0xb3aa99);
+// s96: the whole road ALBEDO SCALE sat 2-3x below real asphalt, and the
+// s95 probes only half-saw it. Micro material matrix (tools/tmp/s96_micromat:
+// Lambert white / colored / x-map against the same hemi — every value lands
+// on the linear-math prediction, so the pipeline is honest) + an in-scene
+// white reference quad (227 at road level while the road rendered 0-2):
+// the asphalt canvas contributes a linear factor of only ~0.078, so dry
+// albedo was 0.70x0.078 = 0.031 and the s95 wet target took it to 0.017 —
+// 4-6x darker than real worn asphalt (0.06-0.12). Under rain's dimmed sun +
+// street shadow + ACES the pixels crush to 0-2 while the zebra paint
+// (albedo 0.69, 35x brighter) stays lit — the "black slab street". No wet
+// target can fix that while wet <= dry, so the DRY scale itself rises to
+// albedo ~0.05 and wet keeps a physical ~0.72 ratio (wet asphalt keeps
+// 60-80% diffuse; the wet READ comes from roughness, not 4x darkening).
+const _roadDryColor = new THREE.Color(0xdcd4c2);
 // s50: weatherfx used to re-lerp this same material color toward its own
 // 0x707a86 after this block every frame — two owners, tug-of-war tone; the
 // old 0x575349 target also read as a textureless BLACK slab in the s50
@@ -1125,7 +1138,10 @@ const _roadDryColor = new THREE.Color(0xb3aa99);
 // every shadowed wet street read as a black slab (s95_passab evidence; grade
 // floor fixed separately in post.js, this keeps the shadowed wet road from
 // sitting AT the crush point).
-const _roadWetColor = new THREE.Color(0x6e685c);
+// s96: re-targeted onto the raised dry scale (see _roadDryColor) — the blend
+// (k*0.66 toward this) now lands at ~0.72 of dry albedo, real wet-asphalt
+// diffuse, instead of ~0.55 of an already-too-dark dry.
+const _roadWetColor = new THREE.Color(0xaea89a);
 
 // s46: fog targets extracted so the screenshot harness can step fog against
 // an arbitrary camera placement (window.__applyFog) without a live tick.
