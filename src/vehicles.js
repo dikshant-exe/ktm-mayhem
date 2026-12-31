@@ -1124,7 +1124,10 @@ export function buildTempoModel() {
   const dark = mat(0x2a2a35);
   const roofMat = mat(0xe9e4d4); // dusty white — the classic two-tone crown
   const canvasMat = mat(0x33383f); // rolled-down canvas doors
-  const winMat = mat(0x35404f, 0x11161d, 0.1);
+  // s98: warm emissive (was dark slate) — the parade dial lifts intensity to
+  // a cabin-lamp glow through the glass band at night; the 0.1 day floor is
+  // a barely-there dust warmth, not a glow (daylight-glow class respected).
+  const winMat = mat(0x35404f, 0xff9c4e, 0.1);
   const chrome = new THREE.MeshStandardMaterial({ color: 0xb9bfc9, roughness: 0.35, metalness: 0.7 });
 
   const add = (geo, m, x, y, z, rx = 0, ry = 0) => {
@@ -1246,6 +1249,9 @@ export function buildTempoModel() {
 
   mergeVehicleBody(g);
   g.userData.paint = paint;
+  // s98: the window band material — the parade dial lifts it to a warm cabin
+  // glow at night (a rickshaw interior lamp read through the glass band).
+  g.userData.winMat = winMat;
   // headlight = the material (see scooter note above) — the mesh variant
   // left tempos glowing amber at noon.
   return { group: g, wheels, steer: [wheelFront], driver: tempoDriver, headlight: headMat, tailMat };
@@ -1254,6 +1260,109 @@ export function buildTempoModel() {
 // s97: repaint a tempo clone's cab paint — parade members get distinct
 // liveries (a procession of six identical greens read as a clone error).
 const tempoPaintCache = new Map();
+
+// s98 NIGHT PARADE PRESENCE: after dark the procession was three headlight
+// dots and a toast — the lead tempo (whose roof is bare) read as nothing at
+// all. Festival dress the LEAD like a real jatra procession tempo: a light
+// marquee frame over the roof, draped bulb strings, a pennant garland. All
+// bulbs merge into ONE mesh, pennants into another — +2 draws total. The
+// bulb/pennant materials come back so main.js dials them with nightFactor
+// (daylight-glow class: bulbs sit as dark glass at noon, ignite at night —
+// procession lamps run off the tempo's own battery, so they survive
+// loadshedding like the butter lamps do).
+export function decorateParadeTempo(group) {
+  const bulbMat = new THREE.MeshStandardMaterial({ color: 0x4a3d24, emissive: 0xffc978, emissiveIntensity: 0.3, roughness: 0.4 });
+  const pennantMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x8a2a24, roughness: 0.5, metalness: 0.2 });
+
+  const bulbGeos = [];
+  const bulb = new THREE.SphereGeometry(0.034, 8, 6);
+  const addBulb = (x, y, z) => {
+    const b = bulb.clone();
+    b.translate(x, y, z);
+    bulbGeos.push(b);
+  };
+  // Sagging bulb string between two points (a real wire arc, not a straight
+  // railed row — the s95/s96 lesson applies to dressing too).
+  const string = (ax, ay, az, bx, by, bz, n, sag) => {
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const drop = Math.sin(Math.PI * t) * sag;
+      addBulb(ax + (bx - ax) * t, ay + (by - ay) * t - drop, az + (bz - az) * t);
+    }
+  };
+
+  const post = new THREE.CylinderGeometry(0.022, 0.022, 0.62, 8);
+  const posts = [];
+  const addPost = (x, z) => {
+    const p = post.clone();
+    p.translate(x, 1.82, z);
+    posts.push(p);
+  };
+  // Roof top is y≈1.52; corner posts at ±0.60, ±0.72, rail level y 2.12.
+  for (const sx of [-0.6, 0.6]) for (const sz of [-0.72, 0.72]) addPost(sx, sz);
+
+  const bulbY = 2.12, sag = 0.3;
+  // bulb strings: both sides, across the nose, across the tail
+  for (const sx of [-0.6, 0.6]) string(sx, bulbY, -0.72, sx, bulbY, 0.72, 8, sag);
+  string(-0.6, bulbY, 0.72, 0.6, bulbY, 0.72, 6, sag * 0.8);
+  string(-0.6, bulbY, -0.72, 0.6, bulbY, -0.72, 6, sag * 0.8);
+
+  // rails: thin red-painted tubes linking the post tops (the frame the
+  // strings hang from must exist in daylight or the bulbs float)
+  const rail = new THREE.CylinderGeometry(0.014, 0.014, 1, 8);
+  const rails = [];
+  const addRail = (ax, ay, az, bx, by, bz) => {
+    const r = rail.clone();
+    const len = Math.hypot(bx - ax, by - ay, bz - az);
+    r.scale(1, len, 1);
+    // cylinder Y axis -> along the segment
+    const mid = new THREE.Vector3((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+    const dirv = new THREE.Vector3(bx - ax, by - ay, bz - az).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirv);
+    r.applyQuaternion(q);
+    r.translate(mid.x, mid.y, mid.z);
+    rails.push(r);
+  };
+  for (const sx of [-0.6, 0.6]) addRail(sx, bulbY, -0.72, sx, bulbY, 0.72);
+  addRail(-0.6, bulbY, 0.72, 0.6, bulbY, 0.72);
+  addRail(-0.6, bulbY, -0.72, 0.6, bulbY, -0.72);
+  // post bases land ON the roof shell (they pierce 1.52..2.12)
+  for (const sx of [-0.6, 0.6]) for (const sz of [-0.72, 0.72]) addRail(sx, 1.5, sz, sx, bulbY, sz);
+
+  // pennant garland along both side rails, hanging just below them,
+  // alternating maroon/gold via vertex colours (one material, one draw)
+  const penGeos = [];
+  const cols = [[0.58, 0.12, 0.18], [0.85, 0.62, 0.16]];
+  let ci = 0;
+  for (const sx of [-0.6, 0.6]) {
+    for (let i = 0; i < 8; i++) {
+      const z = -0.66 + i * 0.19;
+      const y = bulbY - 0.06;
+      const sway = ((i * 7) % 3 - 1) * 0.02;
+      const g = new THREE.BufferGeometry();
+      const v = new Float32Array([
+        sx, y, z - 0.055,
+        sx, y, z + 0.055,
+        sx + sway * Math.sign(sx), y - 0.17, z,
+      ]);
+      g.setAttribute('position', new THREE.BufferAttribute(v, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([sx, 0, 0, sx, 0, 0, sx, 0, 0]), 3));
+      const c = cols[ci = 1 - ci];
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array([...c, ...c, ...c]), 3));
+      penGeos.push(g);
+    }
+  }
+
+  const frameGeos = [...posts, ...rails];
+  const frame = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(frameGeos), postMat);
+  const bulbs = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(bulbGeos), bulbMat);
+  const pennants = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(penGeos), pennantMat);
+  const dress = new THREE.Group();
+  dress.add(frame, bulbs, pennants);
+  group.add(dress);
+  return { bulbMat, pennantMat };
+}
 export function rePaintTempo(group, hex) {
   let m = tempoPaintCache.get(hex);
   if (!m) {

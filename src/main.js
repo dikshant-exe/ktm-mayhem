@@ -1538,6 +1538,22 @@ function step(dt) {
           }
         }
       }
+      // s98: the tempo PARADE's lights were never dialed — convoy members
+      // aren't in vehicles.vehicles, so their lamps sat at the material's
+      // static base (0.2/0.15) all night: the procession was illegible after
+      // dark. Members run BRIGHTER than traffic (a procession advertises
+      // itself), with a warm cabin glow through the glass band; the lead's
+      // marquee bulbs ignite (they run off the tempo's battery — they keep
+      // burning through loadshedding, like the butter lamps).
+      for (const v of swarm.convoy) {
+        if (v.wrecked) continue;
+        if (v.tailMat) v.tailMat.emissiveIntensity = v.braking ? 2.4 : 0.35 + night * 1.9;
+        if (v.headlight) v.headlight.emissiveIntensity = 0.08 + night * 3.3;
+        const wm = v.mesh && v.mesh.userData.winMat;
+        if (wm) wm.emissiveIntensity = 0.1 + night * 1.15;
+      }
+      const pb = swarm.paradeBulbs;
+      if (pb) pb.emissiveIntensity = 0.25 + night * 3.1;
     }
     // Neon fades in at night; loadshedding browns it out. Past 1.0 the color
     // enters HDR range and the bloom pass makes signs/lamps glow.

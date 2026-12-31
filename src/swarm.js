@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Vehicle, rePaintTempo, TEMPO_COLORS } from './vehicles.js';
+import { Vehicle, rePaintTempo, decorateParadeTempo, TEMPO_COLORS } from './vehicles.js';
 import { roads, GRID_N, SPACING } from './city.js';
 
 // Periodic tempo parade: a convoy of auto-rickshaws barrels down a road.
@@ -85,6 +85,16 @@ export class TempoSwarm {
       rePaintTempo(v.mesh, TEMPO_COLORS[(this._paintIx = (this._paintIx ?? 0) + 1) % TEMPO_COLORS.length]);
       v.maxSpeed = 11 + Math.random() * 2;
       v._vmax = v.maxSpeed; // follower pacing caps are relative to this (s97)
+      // s98: members run a brighter lamp dial than traffic (main.js checks
+      // v.parade), and the FRONT tempo wears the festival marquee — after
+      // dark the procession was three headlight dots and a toast (s97
+      // carry). Front = furthest along the travel direction: with dir=1
+      // that's i=0, with dir=-1 the last member (spawn trails at start - 9i).
+      v.parade = true;
+      if (i === (dir === 1 ? 0 : 5)) {
+        const dress = decorateParadeTempo(v.mesh);
+        this.paradeBulbs = dress.bulbMat;
+      }
       v.placeOn(axis, dir, line, start - i * 9);
       this.scene.add(v.mesh);
       this.convoy.push(v);
