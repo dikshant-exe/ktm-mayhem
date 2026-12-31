@@ -5014,3 +5014,60 @@ unchanged (accepted carries intact).
 - New probes: tools/tmp/s95_rainprobe.mjs (rain/dry state + pixel dump),
   s95_aoab.mjs (composer vs raw), s95_lightab.mjs (light-arm attribution),
   s95_passab.mjs (gtao/grade toggle matrix).
+
+## Session 96 (this env) — the satin drapes were SIX redundant stripe systems; root-caused by ALBEDO STACK BISECT and faded as a family with distance
+### State found
+Fresh env (npm install + playwright chromium). HEAD = s95. An UNLOGGED lost session had left ~25 tools/tmp/s96_* probes (arm3-9 rain-road material isolation, texread/micromat texture readback, bake band analysis, peakgeo/frontgeo geometry kills, an azMute azimuthal-wash fix already IN src). Audited by resuming its probes; fresh s96head full sweep ERRORS none, harsh verdict: the aerial "satin curtain" carry is ALIVE at HEAD — both giants' snow faces and the green mid hills in regular full-height vertical bands — after s84-s95 all claimed it closed.
+### Attribution (hide matrix + shader-stack bisect, every arm shot and judged)
+- s96_which hide matrix: ridgefield mesh HIDDEN -> sky+ground completely CLEAN.
+  The drapes are drawn by the ridgefield mesh (dome, haze, analytic
+  cylinders all innocent).
+- ?macronorm=full (pure aMacro normals): bands IDENTICAL -> not the baked
+  normals. ?azmute=0.85 and =1.0 (tangential normal component fully muted,
+  default window): bands IDENTICAL -> not the tangential lighting comb.
+  ?normtest=noy (n.y pinned, xz kept): IDENTICAL. ?normtest=horiz (n forced
+  to pure UP — uniform lighting!): BANDS STILL PRESENT -> painted albedo,
+  not lighting at all.
+- ALBEDO STACK BISECT (new ?normtest=alb0..alb4 debug returns, pure alb, no
+  lighting/haze): alb0 (elevation+rock) CLEAN; alb1 (+scrub/dry/frontBody/
+  coneTint) CLEAN; alb2 (+paddy mosaic/gulK) BANDED; alb3 (+strata/butt/
+  geoB) BANDED. So the stripes live in the albedo terms — and killing any
+  ONE family (?killfield=all paddy, =gul, =cone, =dry, =butt, =paintall,
+  =paintmax — every kill verified LIVE via tools/tmp/s96_live.mjs) leaves
+  the drapes pixel-identical. THERE IS NO SINGLE DRAPE TERM: scrub, dry
+  grass, cone tones, buttress swaths, geoB bands, gull streaks, rockRib
+  couloirs and pat EACH paint the same read — every one is keyed on the
+  azimuth lattice (t2, fu 42-380 cells) with ONE-OR-TWO vertical cells over
+  a whole face (fv=1, y2/140-320), i.e. the s22 drapery disease the wobble
+  was meant to cure, re-introduced by each anti-flat term since s79.
+  ?normtest=litflat/litflatns (flat albedo, snow override killed) still
+  banded -> rockRib/pat confirmed as the lit-path members.
+### Fix (src/ridgefield.js)
+AZIMUTH-COLUMN FADE: distAz = true fragment distance (NOT uHazeAnchor-
+anchored — the aerial pose's anchor 520 shifted the first attempt's window;
+v2 uses raw length), azFade = 1 - smoothstep(280, 560, distAz), multiplied
+into EVERY family member: scrubG, dryN, coneTint, gulK, buttK, geoB,
+rockRib, pat. Structure at range stays on the macro form shading (lobes,
+aretes, cone slopes); the fine columns keep full strength under ~280 m
+where the s85-accepted foothill-front carving read lives. All kill arms
+re-keyed to the edited source so the matrix stays usable. New debug knobs:
+?azmute=k,hi0,hi1, ?normtest=noy|horiz|alb0..4|litflat|litflatns,
+?killfield=paintmax (whole-family kill). probes: tools/tmp/s96_which.mjs,
+s96_q.mjs (generic query shotter), s96_az.mjs, s96_live.mjs.
+### Gates
+npm run build passes; s96g full 11-pose sweep ERRORS none (134 vehicles);
+bughunt bad:[] ERRORS none (137 vehicles, all finite). Judged: aerial
+giants now smooth sun-lit faces with soft broad form shading (was regular
+satin drapes); street/dusk/rain/night poses unchanged-correct; midband
+200-400 m faces keep carved-gully texture (inside the keep zone, reads as
+terrain carving, not drapery).
+### CARRY
+- Mid-band faces at 200-400 m still show mild vertical streaking (keep-zone
+  carve texture); reopen only if it crisps into regular columns again.
+- The lost session's OTHER thread — rain-road darkness re-probe after s95
+  (arm3-9/texread/micromat, "is the asphalt map double-decoded") — was
+  parked unlogged and remains UNVERIFIED; the s96g rain pose reads
+  consistent with s95's accepted state, but the texel-level question is
+  open. Resume from tools/tmp/s96_rainprobe.mjs / s96_arm9.mjs.
+- Aerial: slight broad vertical washes remain on the right giant's lower
+  rock strip (macro-normal shading); accepted as form.

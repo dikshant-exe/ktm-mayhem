@@ -1043,6 +1043,26 @@ void main() {
   float wob2 = (n.x - n.z) * 0.5;
   float t2 = t + wob * 0.004;
   float y2 = y + wob2 * 120.0;
+  // s96 DISTANCE HOIST + AZIMUTH-COLUMN FADE (root cause at BISECT level,
+  // tools/tmp/s96f_alb*.mjs): pure elevation albedo (alb0) and the stack
+  // through coneTint (alb1) render CLEAN at the aerial cam; adding the paddy
+  // block + gull (alb2) brings the full-height vertical drapes back — and
+  // yet killing paddy alone (?killfield=all) or gull alone (?killfield=gul,
+  // both replaces verified live, tools/tmp/s96_live.mjs) leaves the drapes
+  // pixel-identical. So there is no single drape term: scrub, dry grass,
+  // cone tones, buttress swaths, geoB bands AND the gull streaks EACH paint
+  // the same read, because every one of them is keyed on the azimuth lattice
+  // (t2, fu = 42-380 cells) with one-or-two VERTICAL cells over a whole face
+  // (fv = 1, y2 / 140-320) — the s22 drapery disease the wobble was meant to
+  // cure, re-introduced by each anti-flat term since s79. At 400-900 m these
+  // 13-120 m stripes are few-pixel and just alias through mip + grade into
+  // the satin curtain every sweep since s84 keeps failing. The macro form
+  // shading (lobes, aretes, cone slopes) already carries distance structure;
+  // the fine column family fades out by 560 m and keeps full strength under
+  // ~280 m, where the foothill front's crisp carving read (s85, accepted)
+  // lives. azFade multiplies every member of the family below.
+  float distAz = length(vWorld - cameraPosition);
+  float azFade = 1.0 - smoothstep(280.0, 560.0, distAz);
   float scrubG = smoothstep(0.04, 0.30, vFlute)
                * smoothstep(4.0, 20.0, y) * (1.0 - smoothstep(110.0, 200.0, y));
   // s85 CURTAIN BREAK (mask census tools/s85_mask.mjs at the noon closeup
@@ -1058,13 +1078,13 @@ void main() {
   float segN = vnRingL(t2 * 2.2 + 0.13, y2 / 55.0, 71.0, 1.0, 371.9)
              * vnRingL(t2 * 0.9 - 0.4, y2 / 130.0, 96.0, 1.0, 211.3);
   scrubG *= mix(0.25, 1.0, smoothstep(0.30, 0.55, segN));
-  alb = mix(alb, vec3(0.268, 0.286, 0.208), scrubG * 0.5);
+  alb = mix(alb, vec3(0.268, 0.286, 0.208), scrubG * 0.5 * azFade);
   // (2) the dry-grass field re-keyed to two octaves at 90/170 m — patch
   // scale instead of one full-height column.
   float dryN = vnRing(t2 + 0.31, y2 / 90.0, 52.0, 1.0, 555.1)
              * vnRingL(t2 * 0.55 + 0.7, y2 / 170.0, 48.0, 1.0, 613.7);
   alb = mix(alb, vec3(0.412, 0.386, 0.262),
-            smoothstep(0.30, 0.55, dryN) * (1.0 - smoothstep(70.0, 160.0, y)) * 0.4);
+            smoothstep(0.30, 0.55, dryN) * (1.0 - smoothstep(70.0, 160.0, y)) * 0.4 * azFade);
   // s88 NOON CREAM FIX (the last carried mountain defect, root-caused this
   // session at the PIPELINE level): the front band's noon read — pale cream
   // with sd 7.6 through the composer vs 124.9/20.7 in a raw render — was
@@ -1119,7 +1139,7 @@ void main() {
   vec3 coneTint = mix(vec3(0.88, 0.96, 0.84), vec3(1.18, 1.06, 0.86),
                       smoothstep(0.30, 0.70, coneN));
   alb *= mix(vec3(1.0), coneTint, (1.0 - giantBand)
-           * smoothstep(10.0, 24.0, y) * (1.0 - smoothstep(140.0, 220.0, y)));
+           * smoothstep(10.0, 24.0, y) * (1.0 - smoothstep(140.0, 220.0, y)) * azFade);
 
   // s47: fragment distance is needed EARLY now — the paddy plain below fades
   // its patch contrast with it, same as the snow dither does later.
@@ -1284,7 +1304,7 @@ void main() {
   float gulMask = vnRingL(t2 * 3.0 + 0.37, y2 / 300.0, 71.0, 1.0, 91.1);
   float gulK = smoothstep(0.45, 0.75, gul) * smoothstep(4.0, 30.0, y) * (0.5 + 0.5 * steep)
              * smoothstep(0.34, 0.55, gulMask);
-  alb *= 1.0 - gulK * 0.15;
+  alb *= 1.0 - gulK * 0.15 * azFade;
 
   // s46 STRATA: horizontal rock layering (~11 m bands) on steep faces.
   // Sedimentary banding is the single strongest distance cue for "rock" —
@@ -1419,7 +1439,7 @@ void main() {
   // continuous snow, distance-melted like rockGully.
   float buttK = smoothstep(0.08, 0.30, vButt) * giantBand
               * (1.0 - snowK * 0.85) * (1.0 - far * 0.3);
-  alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), buttK * 0.95);
+  alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), buttK * 0.95 * azFade);
   // s84 BROAD GEOLOGIC BANDING (the satin carry's last lever — the s83
   // buttress verdict killed the 50-150 m scale as sub-perceptual through
   // the haze, and the haze cut + gully boost measured only +6-12% sd):
@@ -1441,7 +1461,7 @@ void main() {
   // carving read is the accepted front).
   alb = mix(alb, vec3(0.090, 0.096, 0.110), giantBand * 0.85);
   float geoB = mix(0.68, 1.32, smoothstep(0.30, 0.70, geoBand));
-  alb *= mix(vec3(1.0), vec3(geoB * 1.06, geoB, geoB * 0.90), giantBand * (1.0 - snowK * 0.75));
+  alb *= mix(vec3(1.0), vec3(geoB * 1.06, geoB, geoB * 0.90), giantBand * (1.0 - snowK * 0.75) * azFade);
   // Rock ribs + couloirs stripe the snowfields. s64 REBUILD — the s46
   // version is what kept every giant cap a satin sheet from the street:
   // (a) the rib product field ran on ~18 m az cells then thresholded —
@@ -1747,7 +1767,7 @@ void main() {
   // contrast reads at street-to-giant range).
   float rockRib = min(smoothstep(0.32, 0.46, rib) * mix(1.0, 2.2, giantBand), 1.0)
                 * (1.0 - snowK) * (1.0 - far * 0.15);
-  col = mix(col, col * vec3(0.50, 0.57, 0.78), rockRib * mix(0.35, 0.85, giantBand));
+  col = mix(col, col * vec3(0.50, 0.57, 0.78), rockRib * mix(0.35, 0.85, giantBand) * azFade);
   // s21 edge view: lit faces saturated to pure white (lit rock > 1.5 raw)
   // and the whole giant band read as one cream sheet. Soft highlight knee
   // after the snow mix — midtone contrast survives, the tops roll into the
@@ -1761,7 +1781,7 @@ void main() {
             * vnRing(t2, y2 / 90.0, 120.0, 1.0, 21.7);
   // s46 v3: 0.75 -> 0.5 — the broad soft blobs resolved as dark smudge
   // stains over the smoothed midband (v2 north/west verdict).
-  col *= mix(1.0, 0.84 + pat * 0.30, 0.5);
+  col *= mix(1.0, 0.84 + pat * 0.30, 0.5 * azFade);
 
   // Alpenglow on the sun-side flanks at low sun (kept).
   float flank = clamp(0.5 + 0.5 * cos(az - sunAz), 0.0, 1.0);
@@ -2177,6 +2197,61 @@ export function buildRidgeField(scene) {
       'vNorm = normalize(mix(normal, aMacro, macroK));',
       'vNorm = normalize(aMacro);');
   }
+  // s96 DEBUG: ?azmute=k,hi0,hi1 overrides the s96 azimuthal-wash strength
+  // and off-ramp (baked default: 0.62 strength, wash on from 150-320 m, off
+  // 650-1000 m). ?azmute=full = strength 1.0 with the off-ramp pushed to
+  // 1400-1900 m — the aerial giants sit at 700-1000 m from the aerial cam,
+  // where the default wash has mostly faded out.
+  const azQ = new URLSearchParams(location.search).get('azmute');
+  if (azQ) {
+    let k = 1.0, hi0 = 1400, hi1 = 1900;
+    if (azQ !== 'full') { [k, hi0, hi1] = azQ.split(',').map(Number); }
+    mat.vertexShader = mat.vertexShader.replace(
+      'float azMute = smoothstep(150.0, 320.0, distXZw) * (1.0 - smoothstep(650.0, 1000.0, distXZw)) * 0.62;',
+      'float azMute = ' + k.toFixed(2) + ' * smoothstep(150.0, 320.0, distXZw) * (1.0 - smoothstep(' + hi0 + '.0, ' + hi1 + '.0, distXZw));');
+  }
+  // s96 DEBUG: ?normtest=noy keeps the normal's horizontal components but
+  // pins n.y at a constant slope (kills any banding riding the VERTICAL
+  // deviation); ?normtest=horiz does the inverse (pure up-ish normal —
+  // uniform lighting, sanity arm). Applied after the azMute line.
+  const normQ = new URLSearchParams(location.search).get('normtest');
+  if (normQ === 'noy') {
+    mat.vertexShader = mat.vertexShader.replace(
+      'vNorm = normalize(vNorm - tangDir * dot(vNorm, tangDir) * azMute);',
+      'vNorm = normalize(vNorm - tangDir * dot(vNorm, tangDir) * azMute);\n  vNorm = normalize(vec3(vNorm.x, 0.75, vNorm.z));');
+  } else if (normQ === 'horiz') {
+    mat.vertexShader = mat.vertexShader.replace(
+      'vNorm = normalize(vNorm - tangDir * dot(vNorm, tangDir) * azMute);',
+      'vNorm = normalize(vNorm - tangDir * dot(vNorm, tangDir) * azMute);\n  vNorm = normalize(vec3(0.0, 1.0, 0.0));');
+  } else if (normQ === 'alb0' || normQ === 'alb1' || normQ === 'alb2' || normQ === 'alb3' || normQ === 'alb4') {
+    // s96 ALBEDO BISECT: gl_FragColor = alb (no lighting, no haze) returned
+    // at successive depths of the albedo stack — alb0 (elevation+rock only),
+    // alb1 (+scrub/dry/frontBody/cone), alb2 (+paddy mosaic/gull), alb3
+    // (+strata/butt/geoB), alb4 (full albedo). Stripes at a depth pin the
+    // band to the terms added between that depth and the previous one.
+    const anchors = {
+      alb0: '  float wob = (n.x + n.z) * 0.5;',
+      alb1: '  // s47: fragment distance is needed EARLY',
+      alb2: '  // s82 STRATA RE-KEY',
+      alb3: '  // Rock ribs + couloirs stripe the snowfields. s64 REBUILD',
+      alb4: '  vec3 col = alb * (uAmbCol * (0.55 + 0.42 * n.y + skyLift)',
+    };
+    mat.fragmentShader = mat.fragmentShader.replace(
+      anchors[normQ],
+      '  gl_FragColor = vec4(alb, 1.0); return;\n' + anchors[normQ]);
+  } else if (normQ === 'litflat' || normQ === 'litflatns') {
+    // s96 LIGHTING BISECT: flatten albedo to a constant right before the col
+    // line — anything striped in this render is painted by the LIGHTING
+    // normal or the SNOW family (snowCol/couloir/rib, which ride cap, not
+    // alb). litflatns additionally kills the snow override mix.
+    mat.fragmentShader = mat.fragmentShader.replace(
+      '  vec3 col = alb * (uAmbCol * (0.55 + 0.42 * n.y + skyLift)',
+      '  alb = vec3(0.5);\n  vec3 col = alb * (uAmbCol * (0.55 + 0.42 * n.y + skyLift)');
+    if (normQ === 'litflatns') {
+      mat.fragmentShader = mat.fragmentShader.replace(
+        'col = mix(col, snowCol, snowK);', 'col = mix(col, snowCol, 0.0);');
+    }
+  }
   if (killField) {
     if (killField === 'terrace') {
       mat.fragmentShader = mat.fragmentShader.replace(
@@ -2216,7 +2291,7 @@ export function buildRidgeField(scene) {
     snowtex: ['cap *= mix(vec3(1.0), texture2D(uSnowDiff, tuv).rgb * 1.85, snowTexK);',
               'cap *= vec3(1.0);'],
     shed: ['float shed = smoothstep(0.62, 0.40, steep);', 'float shed = 1.0;'],
-    gul: ['alb *= 1.0 - gulK * 0.15;', 'alb *= 1.0;'],
+    gul: ['alb *= 1.0 - gulK * 0.15 * azFade;', 'alb *= 1.0;'],
     patch: ['snowK *= patchK;', '/*s94: patchK killed*/'],
     // s94 round 4: couloir/gully/patch kills all left the bands — the only
     // remaining n-feeds are the snowGate sastrugi relief normals (below),
@@ -2230,6 +2305,14 @@ export function buildRidgeField(scene) {
     // direct sun). vnorm blends the lighting normal toward world-up.
     det: ['n = normalize(n - detGate * 1.15 * ((gx / em) * T + (gy / em) * vec3(0.0, 1.0, 0.0)));',
           '/*s94: detGate normals killed*/'],
+    // s96: cone tone picks + dry-grass field — the only albedo families the
+    // s94/s96 matrices never killed. Both key on t2 (azimuth) with ~1-2
+    // vertical cells over a whole face (fv=1), so each paints full-height
+    // vertical stripes at ~50 m azimuth wavelength. ?killfield=cone|dry
+    cone: ['alb *= mix(vec3(1.0), coneTint, (1.0 - giantBand)\n           * smoothstep(10.0, 24.0, y) * (1.0 - smoothstep(140.0, 220.0, y)) * azFade);',
+           '/*s96: coneTint killed*/'],
+    dry: ['alb = mix(alb, vec3(0.412, 0.386, 0.262),\n            smoothstep(0.30, 0.55, dryN) * (1.0 - smoothstep(70.0, 160.0, y)) * 0.4 * azFade);',
+          '/*s96: dryN killed*/'],
     rockn: ['n = normalize(n + rockTexK * 0.5 * (rn.x * Tg + rn.y * vec3(0.0, 1.0, 0.0)));',
             '/*s94: rock texture normals killed*/'],
     snown: ['n = normalize(n + snowTexK * 0.9 * (sn.x * Tg + sn.y * vec3(0.0, 1.0, 0.0)));',
@@ -2247,7 +2330,7 @@ export function buildRidgeField(scene) {
   // plain — a kill matrix over them splits painted vs lit drapes).
   // ?killfield=butt|rgully|scrub|paintall
   const killPaint = {
-    butt: ['alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), buttK * 0.95);',
+    butt: ['alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), buttK * 0.95 * azFade);',
            'alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), 0.0);'],
     rgully: ['col = mix(col, col * vec3(0.58, 0.64, 0.80), rockGully * (1.0 - snowK) * mix(0.85, 0.95, giantBand));',
              'col = mix(col, col * vec3(0.58, 0.64, 0.80), 0.0);'],
@@ -2258,15 +2341,36 @@ export function buildRidgeField(scene) {
     mat.fragmentShader = mat.fragmentShader.replace(killPaint[0], killPaint[1]);
   } else if (killField === 'paintall') {
     mat.fragmentShader = mat.fragmentShader
-      .replace('alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), buttK * 0.95);',
+      .replace('alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), buttK * 0.95 * azFade);',
                'alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), 0.0);')
       .replace('col = mix(col, col * vec3(0.58, 0.64, 0.80), rockGully * (1.0 - snowK) * mix(0.85, 0.95, giantBand));',
                'col = mix(col, col * vec3(0.58, 0.64, 0.80), 0.0);')
       .replace('scrubG *= mix(0.25, 1.0, smoothstep(0.30, 0.55, segN));',
                'scrubG *= 0.0;')
-      .replace('alb = mix(alb, vec3(0.268, 0.286, 0.208), scrubG * 0.5);',
+      .replace('alb = mix(alb, vec3(0.268, 0.286, 0.208), scrubG * 0.5 * azFade);',
                'alb = mix(alb, vec3(0.268, 0.286, 0.208), 0.0);')
-      .replace('alb *= 1.0 - gulK * 0.15;', 'alb *= 1.0;');
+      .replace('alb *= 1.0 - gulK * 0.15 * azFade;', 'alb *= 1.0;');
+  } else if (killField === 'paintmax') {
+    // s96: kill EVERY azimuth-keyed albedo family in the alb0->alb3 window
+    // (the bisect bracket that contained the drapes): scrub gate, dry grass,
+    // front noon deep, cone tone picks, strata, buttress swaths, geoB bands.
+    mat.fragmentShader = mat.fragmentShader
+      .replace('scrubG *= mix(0.25, 1.0, smoothstep(0.30, 0.55, segN));',
+               'scrubG *= 0.0;')
+      .replace('alb = mix(alb, vec3(0.268, 0.286, 0.208), scrubG * 0.5 * azFade);',
+               'alb = mix(alb, vec3(0.268, 0.286, 0.208), 0.0);')
+      .replace('alb = mix(alb, vec3(0.412, 0.386, 0.262),\n            smoothstep(0.30, 0.55, dryN) * (1.0 - smoothstep(70.0, 160.0, y)) * 0.4);',
+               '/*s96: dryN killed*/')
+      .replace('alb = mix(alb, alb * vec3(0.19, 0.225, 0.20), frontBody * noonDeep);',
+               'alb = mix(alb, alb * vec3(0.19, 0.225, 0.20), 0.0);')
+      .replace('alb *= mix(vec3(1.0), coneTint, (1.0 - giantBand)\n           * smoothstep(10.0, 24.0, y) * (1.0 - smoothstep(140.0, 220.0, y)) * azFade);',
+               '/*s96: coneTint killed*/')
+      .replace('alb = mix(alb, alb * vec3(0.55, 0.60, 0.66), stratK * 0.9 * noonK);',
+               'alb = mix(alb, alb * vec3(0.55, 0.60, 0.66), 0.0);')
+      .replace('alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), buttK * 0.95 * azFade);',
+               'alb = mix(alb, alb * vec3(1.22, 1.16, 1.08), 0.0);')
+      .replace('alb *= mix(vec3(1.0), vec3(geoB * 1.06, geoB, geoB * 0.90), giantBand * (1.0 - snowK * 0.75) * azFade);',
+               '/*s96: geoB killed*/');
   }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
