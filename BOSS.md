@@ -4912,3 +4912,57 @@ rain fix intact); bughunt bad:[] ERRORS none (126 vehicles, all finite).
 - New probes: tools/tmp/s93_line.mjs (row-consensus scan + rayback), s93_ab4.mjs
   (4-boot guard on/off matrix; one server, page re-goto per variant),
   s93_midband.mjs / s93_verify.mjs (killfield A/B), s93k/s93g shot sets.
+
+## Session 94 (this env) — the s91-93 aerial "satin curtain" carry finally ROOT-CAUSED at BAKE level: the drapes are the per-vertex FLUTE NORMALS themselves; fixed with a macro-normal distance blend
+### State found
+Fresh env (node_modules missing — npm install + npx playwright install chromium needed before any gate). Fresh s94head sweep clean, no errors; harsh verdict: the aerial snow-band carry alive and ugly — both giants' snow faces read as draped satin curtains (regular full-height parallel grey bands), same vertical draping down the green mid-hills. An UNLOGGED lost session had left tools/tmp/s94_ab.mjs + round-4 kill knobs in src/ridgefield.js; audited and resumed from there.
+### Attribution (5 kill rounds, every replace asserted live, crops compared)
+- Rounds 1-4 (lost session, re-verified): killing the painted terms — couloir,
+  gullyShade, wrapS flute-mute, patchK — left the bands pixel-identical.
+  Round 4's sastrugi-normal kill (?killfield=sasn) ALSO left them identical.
+- Round 5 (s94_ab2.mjs, new kills det/rockn/snown/vnorm/vnorm30): detGate
+  relief, rock texture normals, snow texture normals — all identical again.
+  ONLY vnorm (lighting normal blended 70% toward world-up) removed the bands.
+  Conclusion: the drapes are BAKED into the per-vertex normals — the flute
+  corrugation (50-150 m azimuth alternation) inside vNorm, lit by the direct
+  sun, paints dot(n,sun) as a dense azimuthal comb = full-height parallel
+  bands on every face. Every painted term was innocent; the s84/s88/s90
+  tone-level fixes could never have closed this.
+### Fix (src/ridgefield.js)
+MACRO NORMALS: a second normal set baked from a low-pass copy of the height
+grid (r-scaled separable box blur — azimuth kernel 20000/r cells, 3 passes,
+because flute wavelength is fixed in METRES while the azimuth cell size is
+2*pi*r/AZ; radial 17-tap box x2 for the 40-115 m det octaves), stored as
+aMacro. FIELD_VERT blends vNorm toward aMacro by camera distance
+(smoothstep(80, 220, dist to camera xz)): far vertices (every giant/hill view)
+get only the macro form shading (cone slopes, aretes, 250 m slabs), near
+vertices keep fluted normals as texture. Fragment-side det relief and every
+painted couloir/gully/patch/texture term are untouched, so surface interest
+survives the flattening. Debug knobs: ?macronorm=0 (old normals) and
+?macronorm=full (pure macro) for A/B; ?killfield=det|rockn|snown|vnorm|
+vnorm30 added for future term isolation.
+- Round 1 (halfwidth 16000/r, blend 180-420): dense comb reduced but broad
+  bands survived ON THE GIANTS at macroK=1 — residue was IN the macro bake;
+  blur strengthened (3 passes, 20000/r, radial +/-8) and blend tightened.
+- Round 2 (120-300): giants clean; mid-hill washes unchanged -> not partial-
+  blend leakage, they live in the macro bake's broad slab form -> accepted.
+- Round 3 (80-220, final): giants + midband clean; VERIFIED (s94f/s94g):
+  aerial giants read as smooth sun-lit faces with soft broad form shading,
+  midband hills have believable soft shading, no crisp drapes anywhere.
+  Street poses unchanged-correct (s92 rain fix intact).
+### Harness lessons
+- s94_fix.mjs: the liveness assert was written BACKWARDS (demanded the blend
+  survive a kill arm) — a kill arm "failing" it means the kill is LIVE.
+  Fixed to ok !== (name === 'on'). Trust shots over asserts when they
+  disagree; but fix the assert before the next session trusts it.
+### Gates
+npm run build passes; s94g full 11-pose sweep ERRORS none (128 vehicles);
+bughunt bad:[] ERRORS none (129 vehicles, all finite).
+### CARRY
+- Mid-hill broad soft vertical washes (aerial cam, in the macro bake's 250 m
+  slab form) — soft-edged, read as terrain shading; accepted; reopen only if
+  they crisp up.
+- Left giant's snowline rim shows slight pixel steps at the aerial cam
+  (pre-existing, mesh row resolution; was hidden under the drapes).
+- New probes: tools/tmp/s94_ab.mjs (lost session, audited), s94_ab2.mjs
+  (round-5 kills), s94_fix.mjs (on/off/full A/B, aerial + midband poses).

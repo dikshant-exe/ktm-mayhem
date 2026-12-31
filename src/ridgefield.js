@@ -828,6 +828,7 @@ const FIELD_VERT = `
 attribute float aFlute;
 attribute float aButt;
 attribute float aFace;
+attribute vec3 aMacro;
 varying vec3 vWorld;
 varying vec3 vNorm;
 varying float vFlute;
@@ -835,7 +836,21 @@ varying float vButt;
 varying float vFace;
 void main() {
   vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
-  vNorm = normalize(normal);
+  // s94 DRAPE FIX (root cause at bake level, tools/tmp/s94_ab*.mjs): rounds
+  // 1-5 killed every painted term (couloir/gully/wrap/patch), the sastrugi,
+  // det, rock/snow texture normals — the aerial snow bands survived ALL of
+  // them pixel-identical; only blending vNorm toward world-up removed them.
+  // So the drapes are the BAKED flute corrugation inside the per-vertex
+  // normals, lit by the direct sun (the flutes alternate in azimuth every
+  // 50-150 m -> dot(n,sun) is a dense azimuthal comb -> full-height parallel
+  // lit/shade bands on every face). Fix: blend toward aMacro — a LOW-PASS
+  // normal baked from the flute-smoothed height grid — as the vertex's
+  // distance to the camera grows. Macro normals keep the real form shading
+  // (cone slopes, aretes, slab undulation — they live at 150-400 m) and drop
+  // only the dense ripple. Near vertices (foothills from a close cam) keep
+  // the fluted normals as local texture. ?macronorm=0 disables for A/B.
+  float macroK = smoothstep(80.0, 220.0, distance(position.xz, cameraPosition.xz));
+  vNorm = normalize(mix(normal, aMacro, macroK));
   vFlute = aFlute;
   vButt = aButt;
   vFace = aFace;
@@ -1874,6 +1889,99 @@ export function buildRidgeField(scene) {
     }
   }
 
+  // s94 MACRO NORMALS: a second normal set baked from a LOW-PASS copy of the
+  // height grid (flutes smoothed out), blended into vNorm by camera distance
+  // in the vertex shader (see FIELD_VERT for the root-cause story). The
+  // smoothing is an r-scaled separable box blur: flute wavelength is 50-150 m
+  // IN AZIMUTH, and the azimuth cell size is 2*pi*r/AZ (1.6 m at the rim,
+  // 4.4 m at the giants), so the azimuth kernel must scale with r to reach
+  // half a flute period everywhere. s94 round 2: halfwidth 16000/r (±80 m at
+  // the giants) still let broad flute bands through — aMacro carried them at
+  // macroK=1 (s94f aerial verdict). 3 azimuth passes at 20000/r + ±8-row
+  // radial box x2 kills the whole 50-150 m family; the remaining macro
+  // structure is the intentional 250 m slab form. One-time bake cost ~30M
+  // adds — fine at startup.
+  const HM = new Float32Array(H);
+  const MAC = new Float32Array(AZ * RRt * 3);
+  {
+    const azR = new Int32Array(RRt);
+    for (let j = 0; j < RRt; j++) {
+      azR[j] = Math.max(10, Math.min(64, Math.round(20000 / radii[j])));
+    }
+    // azimuth pass, x3 (running-sum box per row, wrap-safe)
+    for (let pass = 0; pass < 3; pass++) {
+      const T = new Float32Array(AZ * RRt);
+      for (let j = 0; j < RRt; j++) {
+        const k = azR[j];
+        const w = 2 * k + 1;
+        let run = 0;
+        for (let d = -k; d <= k; d++) run += HM[j * AZ + ((d + AZ) % AZ)];
+        for (let i = 0; i < AZ; i++) {
+          T[j * AZ + i] = run / w;
+          run += HM[j * AZ + ((i + k + 1) % AZ)] - HM[j * AZ + ((i - k + AZ) % AZ)];
+        }
+      }
+      HM.set(T);
+    }
+    // radial pass x2 (17-tap box including the centre row, clamped at the
+    // grid edges — a centre-less 2-tap comb would ring between rows)
+    for (let pass = 0; pass < 2; pass++) {
+      const T = new Float32Array(AZ * RRt);
+      for (let j = 0; j < RRt; j++) {
+        for (let i = 0; i < AZ; i++) {
+          let sum = 0;
+          for (let d = -8; d <= 8; d++) sum += HM[Math.min(RRt - 1, Math.max(0, j + d)) * AZ + i];
+          T[j * AZ + i] = sum / 17;
+        }
+      }
+      HM.set(T);
+    }
+    // macro normals: the same central-difference code as the detailed bake,
+    // on HM (constant dz=2.0 approximation fine — macro normals only need
+    // the low-frequency gradient).
+    const dz = 2.0;
+    for (let j = 0; j < RRt; j++) {
+      const r = radii[j];
+      for (let i = 0; i < AZ; i++) {
+        const idx = j * AZ + i;
+        const a = (i / AZ) * TAU;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const hl = HM[j * AZ + ((i - 1 + AZ) % AZ)];
+        const hr = HM[j * AZ + ((i + 1) % AZ)];
+        const hd = HM[Math.max(j - 1, 0) * AZ + i];
+        const hu = HM[Math.min(j + 1, RRt - 1) * AZ + i];
+        const dxdz = (hr - hl) / (2 * dz);
+        const drUp = radii[Math.min(j + 1, RRt - 1)] - r;
+        const drDn = r - radii[Math.max(j - 1, 0)];
+        const dydz = (hu - hd) / (drUp + drDn);
+        const tx = ca * dxdz, tz = -sa * dxdz;
+        const rx = sa * dydz, rz = ca * dydz;
+        let nx = -tx - rx, ny = 1, nz = -tz - rz;
+        const il = 1 / Math.hypot(nx, ny, nz);
+        MAC[idx * 3] = nx * il;
+        MAC[idx * 3 + 1] = ny * il;
+        MAC[idx * 3 + 2] = nz * il;
+      }
+    }
+    // one 3-tap lap so the macro normals carry no residual per-cell sawtooth
+    const S2 = new Float32Array(AZ * RRt * 3);
+    for (let j = 0; j < RRt; j++) {
+      for (let i = 0; i < AZ; i++) {
+        const a2 = ((i - 1 + AZ) % AZ), b2 = (i + 1) % AZ;
+        const jd = Math.max(j - 1, 0) * AZ, ju = Math.min(j + 1, RRt - 1) * AZ, jc = j * AZ;
+        for (let c = 0; c < 3; c++) {
+          S2[(jc + i) * 3 + c] = (MAC[(jc + a2) * 3 + c] + MAC[(jc + b2) * 3 + c]
+            + MAC[(jd + i) * 3 + c] + MAC[(ju + i) * 3 + c] + MAC[(jc + i) * 3 + c] * 2) / 6;
+        }
+      }
+    }
+    MAC.set(S2);
+    for (let k = 0; k < MAC.length; k += 3) {
+      const il = 1 / Math.hypot(MAC[k], MAC[k + 1], MAC[k + 2]);
+      MAC[k] *= il; MAC[k + 1] *= il; MAC[k + 2] *= il;
+    }
+  }
+
   const positions = new Float32Array(AZ * RRt * 3);
   const normals = new Float32Array(AZ * RRt * 3);
   const dz = 2.0; // az sample step in metres for the normal finite difference
@@ -1949,6 +2057,7 @@ export function buildRidgeField(scene) {
   geo.setAttribute('aFlute', new THREE.BufferAttribute(FL, 1));
   geo.setAttribute('aButt', new THREE.BufferAttribute(SP, 1));
   geo.setAttribute('aFace', new THREE.BufferAttribute(FA, 1));
+  geo.setAttribute('aMacro', new THREE.BufferAttribute(MAC, 3));
   geo.setIndex(indices);
   geo.computeBoundingSphere();
 
@@ -2013,6 +2122,19 @@ export function buildRidgeField(scene) {
       'float terraceMelt = (1.0 - smoothstep(60.0, 140.0, dist)) * terraceEye;',
       'float terraceMelt = (1.0 - smoothstep(60.0, 140.0, dist));');
   }
+  // s94 DEBUG: ?macronorm=0 reverts the vertex shader to the raw baked
+  // normals; ?macronorm=full forces pure aMacro (diagnoses whether band
+  // residue lives in the blend or in the macro bake itself).
+  const macroQ = new URLSearchParams(location.search).get('macronorm');
+  if (macroQ === '0') {
+    mat.vertexShader = mat.vertexShader.replace(
+      'vNorm = normalize(mix(normal, aMacro, macroK));',
+      'vNorm = normalize(normal);');
+  } else if (macroQ === 'full') {
+    mat.vertexShader = mat.vertexShader.replace(
+      'vNorm = normalize(mix(normal, aMacro, macroK));',
+      'vNorm = normalize(aMacro);');
+  }
   if (killField) {
     if (killField === 'terrace') {
       mat.fragmentShader = mat.fragmentShader.replace(
@@ -2059,6 +2181,21 @@ export function buildRidgeField(scene) {
     // the rock/snow texture normals, and the baked vNorm itself.
     sasn: ['n = normalize(n - snowGate * 1.25 * ((sx2 / em2) * T2 + (sy2 / em2) * vec3(0.0, 1.0, 0.0)));',
            '/*s94: sastrugi normals killed*/'],
+    // s94 round 5: sasn/patch kills left the bands pixel-identical, so the
+    // carrier is not any painted term nor the sastrugi relief. Last
+    // candidates: detGate relief normals, the rock/snow TEXTURE normals,
+    // and the baked vNorm itself (per-vertex flute corrugation lit by the
+    // direct sun). vnorm blends the lighting normal toward world-up.
+    det: ['n = normalize(n - detGate * 1.15 * ((gx / em) * T + (gy / em) * vec3(0.0, 1.0, 0.0)));',
+          '/*s94: detGate normals killed*/'],
+    rockn: ['n = normalize(n + rockTexK * 0.5 * (rn.x * Tg + rn.y * vec3(0.0, 1.0, 0.0)));',
+            '/*s94: rock texture normals killed*/'],
+    snown: ['n = normalize(n + snowTexK * 0.9 * (sn.x * Tg + sn.y * vec3(0.0, 1.0, 0.0)));',
+            '/*s94: snow texture normals killed*/'],
+    vnorm: ['vec3 n = normalize(vNorm);',
+            'vec3 n = normalize(mix(vNorm, vec3(0.0, 1.0, 0.0), 0.7));'],
+    vnorm30: ['vec3 n = normalize(vNorm);',
+              'vec3 n = normalize(mix(vNorm, vec3(0.0, 1.0, 0.0), 0.3));'],
   }[killField];
   if (killSnow) {
     mat.fragmentShader = mat.fragmentShader.replace(killSnow[0], killSnow[1]);
