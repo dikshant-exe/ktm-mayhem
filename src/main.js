@@ -1345,7 +1345,7 @@ function step(dt) {
     }
 
     trafficLights.update(dt, dayNight.nightFactor);
-    vehicles.update(dt, f.pos, state.vehicle);
+    vehicles.update(dt, f.pos, swarm.convoy);
     swarm.update(dt, f.pos, vehicles.vehicles);
     cows.update(dt, clock.elapsedTime, dayNight.nightFactor);
 

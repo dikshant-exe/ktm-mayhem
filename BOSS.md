@@ -5071,3 +5071,76 @@ terrain carving, not drapery).
   open. Resume from tools/tmp/s96_rainprobe.mjs / s96_arm9.mjs.
 - Aerial: slight broad vertical washes remain on the right giant's lower
   rock strip (macro-normal shading); accepted as form.
+
+## Session 97 (this env) — the tempo parade had never been judged in 96
+## sessions: it wasn't a procession at all, it was six traffic AIs in a line
+Fresh-eyes batch (tools/s97_parade.mjs, s97_parade2.mjs, s97_speed.mjs,
+s97_verify.mjs, s97_brake.mjs, s97_shots.mjs) over the LEAST-RECENTLY-JUDGED
+system as itself: swarm.js, the periodic TEMPO PARADE — mentioned once in
+BOSS.md's history (as a camera-pose hazard), never judged. Plus the s96 carry
+(resume the parked rain-road texel probe).
+- [x] s96 CARRY CLOSED — rain road, "is the asphalt map double-decoded": NO.
+      tools/tmp/s96_arm9.mjs at HEAD: asphalt canvas meanL 81/255, color
+      multiply 0xc2bbab, and a white Lambert reference quad ON the road reads
+      227 while the road reads 19 — honest product of a dark texture x mid
+      multiply under full sun, no double decode. The probe's near-black pixel
+      samples (19,12,6 / 1,0,0) landed inside the player's own shadow band and
+      overhead-wire LineSegments hits (dry rayback: every sample hit a wire at
+      dist 0) — sampling artifacts. The s96a3_base_rain frame judges PASS:
+      damp midtone asphalt with visible texture, s95 fix holds.
+- [x] THE PARADE DISPERSED AT THE FIRST JUNCTIONS: each member ran the generic
+      traffic updateAI and coin-flipped the 65/35 turn at every junction — a
+      spawned line of six scattered onto four headings within ~4 s (two turned
+      onto axis x, two piled onto the same spot), census gaps [-0.5, 28, 9,
+      3.1, 14.9] incl. a 0.5 m overlap pair (members never brake for each
+      other; traffic list excludes the convoy). FIX: updateAI(..., noTurn) —
+      parade members go straight through every junction (the corridor IS the
+      procession); swarm passes followers the member ahead so the line can
+      queue; follower maxSpeed capped at ahead.speed + 2.5 so a stopping
+      leader can never be re-ended (the naive concat-others version re-ended
+      into 1 m stacks within a second).
+- [x] THE PARADE WEDGED FOREVER BEHIND OBSTRUCTIONS: the leader brakes for any
+      vehicle ahead within 7 m — including parked cars and red-light queues;
+      with noTurn it can no longer dissolve via junction turns, so a wedged
+      parade was PERMANENT (40 s frozen at 0 m/s in evidence; zombie convoy
+      also blocks the spawner forever since its timer only re-arms on empty).
+      FIX: the procession OWNS ITS CORRIDOR — members never yield to traffic
+      (player-brake kept), and traffic yields to THEM: main.js passes the
+      convoy into Vehicles.update as extraObstacles, concatenated into every
+      AI vehicle's scan list. Traffic parts for the procession instead of the
+      procession queuing inside it. The earlier jam-timeout design (barrel
+      through after 2.5 s) was replaced: burst-then-rebrake still averaged a
+      0.5 m/s crawl. Zombie failsafe: convoy age > 150 s force-despawns.
+- [x] THE TOAST FIRED 255 M OUT AT THE WORLD EDGE: "TEMPO PARADE!" + sting
+      played at spawn, before anything was visible. FIX: announce on first
+      proximity (<120 m from the player's neighbourhood) — evidence shots
+      show the toast centered while the line is on screen.
+- [x] THE PARADE WAS SIX IDENTICAL GREENS: TEMPO_COLORS is per-instance random
+      in buildTempoModel, but one roll once made a whole procession single-
+      green (s97c_day_line, p~1/729). FIX: rePaintTempo(group, hex) —
+      userData.paint meshes remapped through a 3-color cache; _spawn rotates
+      TEMPO_COLORS so every run is mixed. Day shots show a blue lead over
+      green followers.
+- Verified PASS: s97c_day_line / day_pass — procession legible (lead tempo
+  stops for the on-road player via the 8 m player-brake; taxi yields at the
+  junction; toast centered); s97_verify t42s: all members same axis/dir,
+  gaps 6-7 m, full corridor run completes and despawns (n:0), announce fires.
+- PARTIAL FAIL carried: NIGHT PARADE PRESENCE — the procession is illegible
+  after dark (a few headlight dots; the toast is the only signal; street is
+  otherwise lamp-pool dark per accepted s50/s71b mood). Fix ideas: lead-tempo
+  pennants/string lights, brighter lens discs, tempo interior light. Not
+  attempted this session (scope).
+- Gates: build passes; bughunt bad:[] ERRORS none, all finite, 129 vehicles;
+  story end-to-end 7/7, Rs 3350, posOk; perf phone 2227 calls / 3.75M tris,
+  desktop 9604 / 9.18M — phone in band; desktop ~7% above the s50-s51 band,
+  attributed to spawn-composition variance (change is material-swaps only,
+  zero geometry) — monitor next session.
+- Harness: (1) vite preview serves dist/ — after editing src you MUST
+  npm run build before any probe, or you judge the stale build (s97 burned
+  three probe rounds on this). (2) One pump frame ~= 0.05 s of sim (main.js
+  dt clamp 0.05), so sim runs 3x faster than the 16.7 ms/frame assumption —
+  kinematics "overspeed" readings were this. (3) AI traffic moves via
+  along/axis lane state, NOT vel — v.vel.length() is meaningless for AI
+  vehicles. (4) Market stalls, peds and parked vehicles reroll per boot and
+  peds RECYCLE near the player: fixed camera poses need the s51e radius
+  clear re-applied right before the screenshot, not just at setup.

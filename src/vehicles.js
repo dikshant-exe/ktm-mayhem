@@ -1251,6 +1251,23 @@ export function buildTempoModel() {
   return { group: g, wheels, steer: [wheelFront], driver: tempoDriver, headlight: headMat, tailMat };
 }
 
+// s97: repaint a tempo clone's cab paint — parade members get distinct
+// liveries (a procession of six identical greens read as a clone error).
+const tempoPaintCache = new Map();
+export function rePaintTempo(group, hex) {
+  let m = tempoPaintCache.get(hex);
+  if (!m) {
+    m = mat(hex);
+    m.roughness = 0.42;
+    m.metalness = 0.1;
+    tempoPaintCache.set(hex, m);
+  }
+  const paint = group.userData.paint;
+  group.traverse((o) => {
+    if (o.isMesh && o.material === paint) o.material = m;
+  });
+}
+
 export function buildPoliceModel() {
   // s61: the cruiser is the Quaternius 'Cop' — a real black/white livery with
   // a baked lightbar (probe-tinted: blue|white|red segments). cloneQCar remaps
@@ -1609,7 +1626,7 @@ export class Vehicle {
     this.fixed += (target - this.fixed) * Math.min(1, dt * 2.2);
   }
 
-  updateAI(dt, playerPos, vehicles, lights, ramps = null) {
+  updateAI(dt, playerPos, vehicles, lights, ramps = null, noTurn = false) {
     if (this.stopTimer > 0) {
       this.braking = true;
       this.stopTimer -= dt;
@@ -1638,7 +1655,14 @@ export class Vehicle {
     }
 
     this.along += this.dir * this.speed * dt;
-    if (this._atIntersection()) this._turnOrStraight();
+    if (this._atIntersection()) {
+      if (noTurn) {
+        // Tempo parade: the convoy is one procession — every member goes
+        // straight through every junction (s97; the 65/35 coin-flip dispersed
+        // a spawned line within two junctions, two members even overlapped).
+        this.next = this.next + this.dir * SPACING;
+      } else this._turnOrStraight();
+    }
     this._laneToWorld();
 
     this.mesh.position.copy(this.pos);
@@ -2038,10 +2062,14 @@ export class VehicleSystem {
     }
   }
 
-  update(dt, playerPos) {
+  update(dt, playerPos, extraObstacles = null) {
     // Player-driven vehicles are updated by main.js (which owns input);
     // the system only drives the AI traffic. Distant AI recycles near the
     // player so streets stay busy anywhere in the city.
+    // extraObstacles: vehicles outside this list (tempo parade, s97) that
+    // traffic must still yield to — a procession parts traffic, it doesn't
+    // queue inside it.
+    const scan = extraObstacles && extraObstacles.length ? this.vehicles.concat(extraObstacles) : this.vehicles;
     for (const v of this.vehicles) {
       // Distance-hide far traffic: keep the AI simulating so streets stay
       // coherent, but skip the draw + shadow cost beyond view distance.
@@ -2057,7 +2085,7 @@ export class VehicleSystem {
         v.relocateNear(playerPos, this.rampObstacles);
         continue;
       }
-      v.updateAI(dt, playerPos, this.vehicles, this.lights, this.rampObstacles);
+      v.updateAI(dt, playerPos, scan, this.lights, this.rampObstacles);
     }
   }
 
