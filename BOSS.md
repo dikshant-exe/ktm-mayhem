@@ -4966,3 +4966,51 @@ bughunt bad:[] ERRORS none (129 vehicles, all finite).
   (pre-existing, mesh row resolution; was hidden under the drapes).
 - New probes: tools/tmp/s94_ab.mjs (lost session, audited), s94_ab2.mjs
   (round-5 kills), s94_fix.mjs (on/off/full A/B, aerial + midband poses).
+
+## Session 95 (this env) — the "black slab street" in rain/dusk ROOT-CAUSED to the grade pass's cool-lows navy ADD at luma 0; splash rings were unlit chalk hoops
+### State found
+Fresh s95head full sweep, ERRORS none; harsh verdict: street_rain and street_dusk
+FAILED — the road rendered as a near-black NAVY slab wall-to-wall while facades
+stayed bright; rain pose also showed chalk-white ellipse RINGS lying on the
+tarmac (painted-circle read).
+### Attribution (pixel + pass probes, one boot per probe, tools/tmp/s95_*.mjs)
+- s95_rainprobe: rain road pixel sampled (0,0,26) with hemi 3.1, road albedo
+  0x878073 — diffuse math cannot produce black there. Gotcha logged: the road
+  is littered with 4-vertex transparent puddle planes at y 0.03-0.1, so
+  rayback pixel identification hits puddles/wires FIRST — verify by projecting
+  known road world-points instead.
+- s95_aoab (composer vs raw renderer.render): raw road (15,11,6) — still dark,
+  so not GTAO alone; composer (0,0,24-28) — a constant navy FLOOR appears.
+- s95_lightab (hemi x2.5 / sun x3 / road color x2.2 arms, raw): mid-distance
+  road responds to all three and reads fine (122-178); only the LOW-ALBEDO
+  shadowed wet road actually sits near the crush point.
+- s95_passab (gtao/grade toggle matrix, same frame): GTAO innocent (road
+  identical on/off). GRADE GUILTY: noGrade restores (17,13,7) vs full chain
+  (0,0,27). Root cause in GradeShader: the "cool lows" term added
+  vec3(-0.016,-0.008,0.028) at FULL strength when luma=0 — every crushed-black
+  pixel got a pure navy ADD. Wet/dusk roads sit at luma~0 over their whole
+  area, so the grade painted the street slab navy-black. The s50 wet albedo
+  (0.53 of dry) put the road exactly at that crush point.
+### Fix
+- src/post.js: cool-lows tint now rides lowBand = (1-l) * smoothstep(0, 0.09, g)
+  — full navy cast for MILD shadow, zero at crushed black (true blacks stay
+  neutral). Warm highs already scaled by l, untouched.
+- src/main.js: _roadWetColor 0x5e5950 -> 0x6e685c (~0.63 of dry) so the
+  shadowed wet road no longer sits AT the crush point.
+- src/weatherfx.js: splash rings were s50's visibility overcorrection —
+  0xdfeaf4 MeshBasicMaterial (UNLIT chalk, the same class as the s93 lane-dash
+  smear) at 0.62 peak opacity. Now MeshLambertMaterial 0x9aa4ac, thinner band
+  (RingGeometry 0.14-0.2), quadratic fade, peak 0.34 x rain, growth 3.4/s.
+### Gates
+npm run build passes; s95fix subset (rain/dusk/night/day-north) judged: rain
+road now warm dark asphalt (was navy slab), dusk street warm and readable,
+night neutral-dark, dry day unchanged-correct. s95g full 11-pose sweep ERRORS
+none (127 vehicles); bughunt bad:[] ERRORS none (all finite). Aerial/midband
+unchanged (accepted carries intact).
+### CARRY
+- Night road between lamp pools is still genuinely dark (neutral now, not
+  navy) — reads as power-cut night; acceptable, reopen only if pools thin out.
+- The accepted s94 carries stand (mid-hill soft washes, snowline rim steps).
+- New probes: tools/tmp/s95_rainprobe.mjs (rain/dry state + pixel dump),
+  s95_aoab.mjs (composer vs raw), s95_lightab.mjs (light-arm attribution),
+  s95_passab.mjs (gtao/grade toggle matrix).

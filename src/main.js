@@ -1121,7 +1121,11 @@ const _roadDryColor = new THREE.Color(0xb3aa99);
 // evidence (aggregate gone). Wet asphalt keeps ~half its albedo and its
 // surface pattern, so the target lifts and the lerp eases.
 // s63: retargeted after the dry albedo dropped to 0xb3aa99 (same ~0.53 ratio).
-const _roadWetColor = new THREE.Color(0x5e5950);
+// s95: lifted to ~0.63 — the s50 ratio plus the grade's navy-black floor made
+// every shadowed wet street read as a black slab (s95_passab evidence; grade
+// floor fixed separately in post.js, this keeps the shadowed wet road from
+// sitting AT the crush point).
+const _roadWetColor = new THREE.Color(0x6e685c);
 
 // s46: fog targets extracted so the screenshot harness can step fog against
 // an arbitrary camera placement (window.__applyFog) without a live tick.

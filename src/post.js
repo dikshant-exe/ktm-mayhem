@@ -43,7 +43,15 @@ const GradeShader = {
       c.rgb = (c.rgb - 0.18) * contrast + 0.18;
       float l = clamp(g, 0.0, 1.0);
       c.rgb += vec3(0.05, 0.014, -0.035) * l * warmth;         // warm highs
-      c.rgb += vec3(-0.016, -0.008, 0.028) * (1.0 - l) * warmth; // cool lows
+      // s95: the cool-low tint used to be full-strength at l=0, so every
+      // crushed-black pixel got a pure navy ADD — the wet/dusk road sat at
+      // luma≈0 over its whole area and the grade painted the street slab
+      // navy-black (probes s95_passab: road (0,0,27) graded vs (17,13,7)
+      // raw; GTAO innocent). The cool cast is for MILD shadow, not for
+      // crushed black — taper it out below g≈0.09 so true blacks stay
+      // neutral dark.
+      float lowBand = (1.0 - l) * smoothstep(0.0, 0.09, g);
+      c.rgb += vec3(-0.016, -0.008, 0.028) * lowBand * warmth; // cool lows
       vec2 d = vUv - 0.5;
       c.rgb *= 1.0 - vignette * dot(d, d);
       gl_FragColor = c;

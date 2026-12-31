@@ -139,11 +139,17 @@ export class WeatherFX {
     }
 
     // --- Splash rings on the tarmac ---
-    const ringGeo = new THREE.RingGeometry(0.16, 0.24, 14);
+    // s95: the s50 visibility overcorrection (0xdfeaf4 MeshBasicMaterial at
+    // 0.62 opacity) turned each ring into an unlit chalk hoop drawn on the
+    // road — frozen frames showed them as painted white circles (the same
+    // MeshBasicMaterial-glow class as the s93 lane-dash smear). Rain rings
+    // are water catching sky light: Lambert-lit pale grey, thinner band,
+    // ~half the peak opacity.
+    const ringGeo = new THREE.RingGeometry(0.14, 0.2, 14);
     this.splashes = [];
     for (let i = 0; i < SPLASHES; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: 0xdfeaf4,
+      const mat = new THREE.MeshLambertMaterial({
+        color: 0x9aa4ac,
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -253,8 +259,8 @@ export class WeatherFX {
         s.mesh.visible = false;
         continue;
       }
-      s.mesh.scale.setScalar(s.mesh.scale.x + dt * 4.2);
-      s.mesh.material.opacity = (1 - k) * 0.62 * rain;
+      s.mesh.scale.setScalar(s.mesh.scale.x + dt * 3.4);
+      s.mesh.material.opacity = (1 - k) * (1 - k) * 0.34 * rain;
     }
   }
 }
