@@ -2032,6 +2032,37 @@ export function buildRidgeField(scene) {
         'alb = mix(alb, alb * vec3(0.19, 0.225, 0.20), 0.0);');
     }
   }
+  // s94 SNOW-STRIPE ISOLATION (?killfield=couloir|gully|fold|snowshade): the
+  // s94 aerial carry — the giants' snow faces read as parallel full-height
+  // bands — is painted by three stacked families (couloir shadow, broad
+  // gully shade, surviving flute-corrugation normals through wrapS). One
+  // kill at a time; no effect without the flag.
+  const killSnow = {
+    couloir: ['snowCol = mix(snowCol, snowShadow, snowK * couloir * 0.95);',
+              'snowCol = mix(snowCol, snowShadow, 0.0);'],
+    gully: ['snowCol = mix(snowCol, snowShadow, snowK * gullyShade * 0.80);',
+            'snowCol = mix(snowCol, snowShadow, 0.0);'],
+    fold: ['wrapS = mix(wrapS, 0.60 + (wrapS - 0.60) * 0.25, noonFlat);',
+           'wrapS = mix(wrapS, 0.60, noonFlat * giantBand);'],
+    // s94 round 2: couloir/gully/wrap kills left the bands IDENTICAL, so the
+    // stripes ride a different path. Isolate the remaining carriers: the
+    // whole snow override (rock path alone), the snow textures, the shed
+    // gate (steep-wall rock-through), and the rock gully albedo stripes.
+    snow: ['col = mix(col, snowCol, snowK);', 'col = mix(col, snowCol, 0.0);'],
+    snowtex: ['cap *= mix(vec3(1.0), texture2D(uSnowDiff, tuv).rgb * 1.85, snowTexK);',
+              'cap *= vec3(1.0);'],
+    shed: ['float shed = smoothstep(0.62, 0.40, steep);', 'float shed = 1.0;'],
+    gul: ['alb *= 1.0 - gulK * 0.15;', 'alb *= 1.0;'],
+    patch: ['snowK *= patchK;', '/*s94: patchK killed*/'],
+    // s94 round 4: couloir/gully/patch kills all left the bands — the only
+    // remaining n-feeds are the snowGate sastrugi relief normals (below),
+    // the rock/snow texture normals, and the baked vNorm itself.
+    sasn: ['n = normalize(n - snowGate * 1.25 * ((sx2 / em2) * T2 + (sy2 / em2) * vec3(0.0, 1.0, 0.0)));',
+           '/*s94: sastrugi normals killed*/'],
+  }[killField];
+  if (killSnow) {
+    mat.fragmentShader = mat.fragmentShader.replace(killSnow[0], killSnow[1]);
+  }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
   mesh.name = 'ridgeField';
