@@ -5402,3 +5402,49 @@ hide-A/B rigs + pixel-diff (tools/s101_*.mjs):
   y 14-30) — buttress/couloir family not yet plainAir-gated; (c) aerial
   city roofs still read pale-white vs the ring aerial's terracotta (the
   "white blocks" half of carry 5 — facade colormap work, unchanged).
+
+## Session 102 (this env) — the "white blocks" half of carry (c) closed: the
+## pale was NEVER the roofs. Hide-A/B + raycast ground-truth owned it to the
+## footpath/annulus ground layers; roofs only needed matte + a terracotta
+## palette weighting
+Method: material-bucket hide A/B at the s101t aerial poses (tools/s102_*.mjs),
+then projected known world points to pixels and raycast each (s102_gt). The
+search was long because SIX hypotheses failed first — recorded so the next
+session doesn't repeat them:
+- roofs (tin/conc/mud) — hiding every roof-palette mesh moved the frame <1%;
+  the red roofs were already correct (the straight-down "sheen" hypothesis:
+  roughness 0.82 + metalness 0.12 did mirror-glint white at the aerial's
+  mirror angle — fixed anyway, see below — but it was NOT the white blocks).
+- kit 'tex' bucket — hiding it changed 679 px (nothing).
+- mystery white root meshes (macro/outer/scrub/683) — none individually owns
+  the rects; 683 turned out to be 28 tiny cloth quads at y 0.5-0.8 (harmless).
+- specular/plainAir/fog — fog dust lerp is uniform; plainAir is 0 on city.
+- OWNERS (proof: hiding the dcd4c2 road + d8d4c8 footpath family turns the
+  rects to tan ground; raycast ground-truth):
+  (1) FOOTPATH paving — sideMat 0xd8d4c8 x paving slabs 152+30 rendered
+      (190,163,145) through the fog stack and painted the pale lattice AND
+      block-interior patches. FIX: slabs 128+26, material 0xbdb9ac.
+  (2) ANNULUS margin — white x sage tile mean [113,117,92] rendered khaki
+      (182,181,147), the cream belt ringing the city edge. FIX: tile-mean
+      target [88,91,72] (same sage hue, 0.78x), s101 hue family kept.
+- ROOFS (kept fixes, wrong owner but right call): TIN_ROOF_COLORS weighted
+  5/8 rust/oxide (was 2/5), CONC warmed off pure grey; tin roughness
+  0.82->0.96, metalness 0.12->0, conc roughness 0.95->0.98 — the aerial
+  straight-down mirror-angle glint is gone for every future camera.
+- VERDICT (harsh, re-judged): s102sheen_noon_down + 300oblique crops — city
+  reads as terracotta roofscape on brown ground with a dark footpath
+  lattice; margin sits sage with the plain, no cream band, no white blocks.
+  Remaining (new carry, low): scattered pale conc/mud roofs at 520m still
+  read a step milky vs the ring aerial's deepest terracotta.
+- Gates: build passes; s101s_{graze,mtn,stupa,thamel,golden,dusk} re-shot —
+  street views hold (paving moodier, correct); story end-to-end 7/7, Rs
+  3350, posOk; bughunt bad:[] ERRORS none, all finite, 126 vehicles; perf2
+  desktop 9267/8.80M, phone 2560/3.88M — inside the historical band.
+- Harness lessons: (1) page.evaluate that RETURNS live THREE objects
+  destroys the execution context (structured-clone blowup) — return ids/
+  plain data only, it fails as "navigation destroyed", not as a clone error.
+  (2) A pale rendered pixel is NOT a pale material: white x dark canvas and
+  cream x bright canvas land in the same place — always raycast the pixel
+  AND read the material mean before editing colors. (3) The scene.children
+  index shifts between boots (pump state changes child count) — find meshes
+  by predicate, never by index.

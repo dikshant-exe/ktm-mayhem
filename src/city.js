@@ -740,10 +740,14 @@ function makePavingTexture() {
   ctx.fillRect(0, 0, 256, 256);
   const N = 8;                     // 8x8 slabs per tile
   const S = 256 / N;
-  // Per-slab tone: worn grey-beige concrete with warm variance
+  // Per-slab tone: worn grey-beige concrete with warm variance.
+  // s102: the footpath family rendered ~(190,163,145) through the aerial
+  // fog stack and painted the pale lattice ("white blocks" carry) — real
+  // worn paving is a step darker; street level gets a moodier, more
+  // believable kerb strip.
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
-      const v = 152 + Math.random() * 30;
+      const v = 128 + Math.random() * 26;
       ctx.fillStyle = `rgb(${v},${v - 5},${v - 18})`;
       ctx.fillRect(x * S + 1.2, y * S + 1.2, S - 2.4, S - 2.4);
     }
@@ -1035,13 +1039,19 @@ function makeConcreteRoofTexture() {
 // blocks push raw boxes (no color attribute) — sharing a material between
 // the two builders would mix attribute conventions in one merge bucket and
 // mergeGeometries would drop the whole bucket (s25: the mud roofs vanished).
-// Tin reads matte (rusted sheets); concrete rougher.
+// Tin reads matte (rusted sheets); concrete rougher. s102: roughness 0.82 +
+// metalness 0.12 let the whole sheet mirror-glint WHITE under an overhead
+// sun seen straight down (the aerial "white blocks" carry) — rusted/painted
+// corrugated sheet is diffuse; full-matte reads right from every angle.
 const _roofMats = new Map();
 // Rooftop sheeting palette (s25 roofscape): rust, oxide red, blue-grey,
 // faded green, dull zinc — the real KTM tin sea. Concrete slabs for the
 // taller replacements. Module level: both the Thamel and generic builders.
-const TIN_ROOF_COLORS = [0x9c5a40, 0xa85148, 0x8fa1ad, 0x7d9080, 0xa9a49b];
-const CONC_ROOF_COLORS = [0x9a958c, 0xa39e94, 0x8e897f];
+// s102: KTM's aerial roofscape is terracotta-dominant, so rust/oxide entries
+// are weighted 5/8; zinc/blue/green stay as accents. Concrete warmed off
+// pure-grey (read as white blocks under haze at distance).
+const TIN_ROOF_COLORS = [0x9c5a40, 0xa85148, 0x96543e, 0xb0573f, 0x944a38, 0x8fa1ad, 0x7d9080, 0xa9a49b];
+const CONC_ROOF_COLORS = [0x8f8a80, 0x978f83, 0x857f74];
 let _tinTex = null, _concTex = null;
 export function roofMatFor(scope, kind, color) {
   const key = scope + kind + color.toString(16);
@@ -1049,10 +1059,10 @@ export function roofMatFor(scope, kind, color) {
   if (!m) {
     if (kind === 'tin') {
       if (!_tinTex) _tinTex = makeTinRoofTexture();
-      m = new THREE.MeshStandardMaterial({ color, map: _tinTex, roughness: 0.82, metalness: 0.12 });
+      m = new THREE.MeshStandardMaterial({ color, map: _tinTex, roughness: 0.96, metalness: 0 });
     } else {
       if (!_concTex) _concTex = makeConcreteRoofTexture();
-      m = new THREE.MeshStandardMaterial({ color, map: _concTex, roughness: 0.95 });
+      m = new THREE.MeshStandardMaterial({ color, map: _concTex, roughness: 0.98 });
     }
     _roofMats.set(key, m);
   }
@@ -3095,8 +3105,8 @@ export function buildCity(scene) {
   pavingTexH.needsUpdate = true;
   pavingTexH.rotation = Math.PI / 2;
   pavingTexH.center.set(0.5, 0.5);
-  const sideMat = new THREE.MeshStandardMaterial({ color: 0xd8d4c8, map: pavingTex, roughness: 0.96 });
-  const sideMatH = new THREE.MeshStandardMaterial({ color: 0xd8d4c8, map: pavingTexH, roughness: 0.96 });
+  const sideMat = new THREE.MeshStandardMaterial({ color: 0xbdb9ac, map: pavingTex, roughness: 0.96 });
+  const sideMatH = new THREE.MeshStandardMaterial({ color: 0xbdb9ac, map: pavingTexH, roughness: 0.96 });
   const curbMat = new THREE.MeshStandardMaterial({ color: 0x8a887f, roughness: 0.9 });
   const FH = 0.22, FW = FOOTPATH_W;
   const sideGeoV = new THREE.BoxGeometry(FW, FH, inner);

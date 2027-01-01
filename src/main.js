@@ -373,7 +373,10 @@ const m4 = new THREE.Matrix4();
     octx.fillStyle = `rgba(${v},${v - 6},${dk ? v - 30 : v - 22},0.45)`;
     octx.fillRect(Math.random() * 1024, Math.random() * 1024, 1.6, 1.6);
   }
-  balanceTileMean(octx, 1024, 1024, [113, 117, 92]); // #71755c base mean (s101 sage shift)
+  // s102: the annulus rendered khaki (182,181,147) through the aerial fog
+  // stack — the pale "margin band" ringing the city — so the tile mean
+  // steps down ~0.78x; the sage hue family is kept.
+  balanceTileMean(octx, 1024, 1024, [88, 91, 72]); // sage, aerial-calibrated (s102)
   const outerTex = new THREE.CanvasTexture(oc);
   outerTex.wrapS = outerTex.wrapT = THREE.RepeatWrapping;
   outerTex.colorSpace = THREE.SRGBColorSpace;
