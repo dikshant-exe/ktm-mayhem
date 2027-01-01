@@ -1924,6 +1924,31 @@ export function makeGlowTexture(inner = 'rgba(255,236,190,0.55)', outer = 'rgba(
   return new THREE.CanvasTexture(c);
 }
 
+// s100 NIGHT STREET VERDICT: the shared hot-core glow profile (bright core
+// dies by 16% radius, tail at alpha 0.14 by 42%) left ~90% of each 10.5 m
+// pool quad invisible at eye level — the pixel census (tools/s100_poolpix)
+// measured the pool string decaying 173 -> 46 -> 28 -> 21 luminance at
+// 23/51/68/97 m, and the frames read as a black road between 1-2 m blobs.
+// A real sodium lamp spills a WIDE visible wash across the asphalt: own
+// texture with a hotspot over a genuine wash, still zero at the rim (the
+// additive square-edge rule from makeGlowTexture holds here too).
+export function makePoolTexture(inner = 'rgba(255,208,148,0.8)') {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  const a = (m) => inner.replace(/[\d.]+\)$/, `${(parseFloat(inner.match(/([\d.]+)\)$/)[1]) * m).toFixed(3)})`);
+  g.addColorStop(0, a(1));
+  g.addColorStop(0.14, a(0.9));
+  g.addColorStop(0.34, a(0.45));
+  g.addColorStop(0.58, a(0.18));
+  g.addColorStop(0.85, a(0));
+  g.addColorStop(1, inner.replace(/[\d.]+\)$/, '0)'));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
 // Pothole decal texture. s14: the old blue-gray radial gradient read as a
 // soft PURPLE shadow-blob on the warm asphalt. Real potholes: neutral dark
 // gray-brown, irregular rim, torn edge, aggregate speckle.
@@ -2733,21 +2758,28 @@ export function buildCity(scene) {
   staticBuckets.clear();
   // Shared lamp light-pool material (filled in by the street-lamp block below,
   // faded in/out by the main loop as night falls).
+  // s100: makePoolTexture (wide sodium wash, not the hot-core profile) and
+  // colour 1.5x — at opacity 0.40 the pool core now adds ~0.48 linear
+  // (~165/255 over the black night road) and the wash tail ~0.1-0.2, so the
+  // street between lamps reads as lit asphalt instead of a black hole.
   const lampPoolMat = new THREE.MeshBasicMaterial({
-    map: makeGlowTexture('rgba(255,208,148,0.8)'),
+    map: makePoolTexture('rgba(255,208,148,0.8)'),
     transparent: true,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     opacity: 0,
   });
+  lampPoolMat.color.setHex(0xffffff).multiplyScalar(1.5);
   // s92: near-field wash fix — a pool quad under a lamp just off-frame right
   // read as a floating pale smudge over the foreground at dusk/night
   // (s92head dusk+night bottom-right corner; s92_probe rays hit the pool
   // InstancedMesh at 5.9-11.1 m). At grazing angles the gradient tail covers
   // the near ground uniformly with no pole/head in frame to anchor it, so it
-  // reads as a smudge, not a pool. Fade pools out below ~9 m in-shader: a
-  // pool that close is under/behind the camera and carries no read — the
-  // pools ahead down the street are what make night streets work.
+  // reads as a smudge, not a pool. Fade pools out below ~9 m in-shader.
+  // s100 round 2: the 5-9 softening FAILED its graze regression (j_graze_night
+  // — a 6-10 m pool blanketed the foreground zebra crossing as a flat cream
+  // sheet; exactly the s92 class). 9-13 stays; street-view pools sit past
+  // 13 m (nearest judged pool vertices were at 9.75 m) so they don't need it.
   lampPoolMat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vPoolDist;')
@@ -4148,7 +4180,10 @@ export function buildCity(scene) {
     const lampLenses = new THREE.InstancedMesh(lampLensGeo, lampHeadMat, lampPts.length);
     // Warm light pool under each lamp — the thing that actually makes night
     // streets read as "lit". One shared additive material, faded in main loop.
-    const poolGeo = new THREE.PlaneGeometry(10.5, 10.5);
+    // s100: 10.5 -> 12.5 — pool centres sit 23 m apart (mid-block + corners);
+    // a 10.5 m quad left ~12 m of dead asphalt between pools even with a
+    // visible core. 12.5 m plus the wider wash closes most of the gap.
+    const poolGeo = new THREE.PlaneGeometry(12.5, 12.5);
     const lampPools = new THREE.InstancedMesh(poolGeo, lampPoolMat, lampPts.length);
     const q0 = new THREE.Quaternion();
     const qFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
