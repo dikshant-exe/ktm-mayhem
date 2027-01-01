@@ -158,7 +158,9 @@ function makeFacadeTexture({ wall, brick, trim, frame = null }) {
         ctx.fillRect(x - 4, y + wh - 34, ww + 8, 4);
         for (let p = x - 4; p <= x + ww + 4; p += 8) ctx.fillRect(p, y + wh - 30, 2, 26);
       }
-      wins.push([x + ww / 2, y + wh / 2, ww, wh]);
+      // s99: wins carry the storey index — the emissive pass groups by
+      // floor so whole floors can go dark (rooms, not confetti).
+      wins.push([x + ww / 2, y + wh / 2, ww, wh, s]);
     }
   }
   // Water-stain streaks from the slab edges + under window sills (very
@@ -188,14 +190,26 @@ function makeFacadeTexture({ wall, brick, trim, frame = null }) {
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  // Emissive map: same layout, only window glass bright
+  // Emissive map: same layout, only window glass bright.
+  // s99 VARIETY (the uniform-grid verdict, s99_night / s99_thamel_shopnight):
+  // every window previously burned the same #ffdf8a at full strength, so
+  // whole buildings read as one lit office slab. Real night streets: some
+  // rooms dark, some warm bulbs, some cool fluorescent (shops/clinics keep
+  // late hours), some dim. Dark rolls group by STOREY first (a whole floor
+  // out or one lit stairwell strip), then per-window — rooms, not confetti.
   const e = document.createElement('canvas');
   e.width = W; e.height = H;
   const ec = e.getContext('2d');
   ec.fillStyle = '#000';
   ec.fillRect(0, 0, W, H);
-  for (const [x, y, ww, wh] of wins) {
-    ec.fillStyle = '#ffdf8a';
+  const floorLit = {};
+  for (const [x, y, ww, wh, s] of wins) {
+    if (floorLit[s] === undefined) floorLit[s] = Math.random() > 0.18;
+    if (!floorLit[s]) continue;
+    if (Math.random() < 0.42) continue; // this room is dark
+    const kind = Math.random();
+    const col = kind < 0.60 ? '255,223,138' : kind < 0.85 ? '210,226,255' : '255,186,105';
+    ec.fillStyle = `rgba(${col},${0.40 + Math.random() * 0.60})`;
     ec.fillRect(x - ww / 2, y - wh / 2, ww, wh);
   }
   const et = new THREE.CanvasTexture(e);
@@ -2022,7 +2036,10 @@ function buildingMaterial(facade) {
   return new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: facade.map,
-    emissive: 0xffdf8a,
+    // s99: emissive now WHITE — the tint variety (bulb/fluorescent/dim amber)
+    // lives in the emissive canvas per window; a warm multiplier over it
+    // pushed every window back toward one tone.
+    emissive: 0xffffff,
     emissiveMap: facade.emissiveMap,
     emissiveIntensity: 0.0,
   });
@@ -2042,7 +2059,13 @@ function facadeMatFor(fi, w, h) {
     mat.map = facade.map.clone();
     mat.map.repeat.set(rx, ry);
     mat.map.needsUpdate = true;
-    mat.emissiveMap = facade.emissiveMap; // window-glow canvas, same tile layout
+    // s99 ALIGNMENT FIX: the emissiveMap was shared at repeat (1,1) while the
+    // map tiled rx x ry — at multi-tile faces the glow slabs landed OFF the
+    // drawn windows (the "big blank glowing slabs" in every night shot).
+    // Clone with the SAME repeat so each drawn window carries its own glow.
+    mat.emissiveMap = facade.emissiveMap.clone();
+    mat.emissiveMap.repeat.set(rx, ry);
+    mat.emissiveMap.needsUpdate = true;
     buildingMats.push(mat);
     facadeMatCache.set(key, mat);
   }

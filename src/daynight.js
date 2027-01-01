@@ -203,7 +203,12 @@ export class DayNight {
     // _night ramp had windows at ~half glow through late afternoon light
     // (bright-blue sky + fully lit windows read wrong in the s11 dawn shot);
     // smoothstep keeps them dark until daylight is genuinely fading.
-    const glow = THREE.MathUtils.smoothstep(this._night, 0.5, 0.95) * (this.powerOn ? 1.0 : 0.05);
+    const glow = THREE.MathUtils.smoothstep(this._night, 0.5, 0.95) * (this.powerOn ? 1.25 : 0.05);
+    // s99: peak raised 1.0 -> 1.25 — the emissive canvas now carries per-window
+    // alpha variance (0.40-1.0, plus 42% dark rooms), so the MEAN dropped ~35%.
+    // 1.25 restores most of the accepted lit-window punch while dark windows
+    // stay dark; 1.45 was probed (s99_winprobe2) to blow near windows (4-5 m)
+    // into frame-filling white slabs under bloom — far rows stayed legible.
     for (const m of this.buildingMats) m.emissiveIntensity = glow;
     // Headlights at night (spotlight, physical falloff)
     if (this.headlight) this.headlight.intensity = this._night * 60;

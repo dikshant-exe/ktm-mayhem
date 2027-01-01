@@ -5233,9 +5233,7 @@ in nearly every exterior frame).
   draw deltas are spawn-composition variance; phone still ~3% above the
   historical band top (s98 carry, unchanged).
 - NEW CARRIES from the sweep (all need their own judged rounds):
-  (1) NIGHT WINDOWS: every window on a building lights uniformly — pale
-      glowing grids with no dark-window variety; whole blocks read as lit
-      office slabs (s99_night, s99_thamel_shopnight).
+  (1) NIGHT WINDOWS: FIXED this session (below).
   (2) NIGHT STREETS read empty/dark — no lamp pools in several street
       frames (check culling vs the 9-13 m pool fade).
   (3) STUPA at night is a black blob — needs a subtle dome read (butter
@@ -5246,6 +5244,31 @@ in nearly every exterior frame).
       (s99_ring_day/h).
   (5) Aerial: city reads as white blocks on a tan pancake with a fuzzy
       rim — acceptable stylization, lowest priority (s99_aerial).
+- [x] NIGHT WINDOW VARIETY + EMISSIVE ALIGNMENT (carry 1): THREE defects in
+      one read. (a) The emissive canvas painted EVERY window #ffdf8a at
+      full strength — city.js makeFacadeTexture now rolls per-STOREY dark
+      floors (18%) and per-window dark rooms (42%), three colour families
+      (warm bulb 60% / cool fluorescent 25% / dim amber 15%) and alpha
+      0.40-1.0, so blocks read as rooms, not one lit office slab.
+      (b) facadeMatFor cloned the MAP to repeat (rx,ry) but SHARED the
+      emissiveMap at (1,1) — at multi-tile faces the glow landed OFF the
+      drawn windows. Emissive now cloned with the same repeat.
+      (c) daynight.js dial peak compensated 1.0 -> 1.25 for the lower
+      canvas mean; 1.45 was probed to blow near windows (4-5 m) into
+      frame-filling slabs under bloom (s99_winprobe2: blob centres
+      raycast onto exact drawn-window canvas px — alignment verified),
+      1.25 keeps far rows legible and near windows shaped.
+      buildingMaterial emissive 0xffdf8a -> 0xffffff (tint lives in the
+      canvas now). Day check: emissiveIntensity 0 — no daylight-glow
+      regression (s13 class).
+- Verified PASS: s99win_night_far (aerial: scattered lit windows, dark
+  gaps — reads as a real night city), s99win_night_street (floor-grouped
+  variety), s99win_shopnight (near window crisp, no blowout).
+- Gates: build passes; bughunt bad:[] ERRORS none, all finite, 129
+  vehicles; story end-to-end 7/7, Rs 3350, posOk; perf2 desktop 9155 /
+  9.21M, phone 2712 / 3.95M — same-count materials/draws (emissive clones
+  are per-cache-key textures only); phone still ~4% over the historical
+  band top (s98 carry, spawn-variance monitor).
 - Harness: perf2 crashed once with the phone-context death AFTER printing
   both census lines (known s45 flake — rerun, don't debug); the s99 sweep
   pose for Thamel-corridor golden hour sat INSIDE a block (x=-115,z=-120
