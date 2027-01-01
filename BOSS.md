@@ -5276,3 +5276,65 @@ in nearly every exterior frame).
   roads are at multiples of 46): pose on road lines +2-4 m offset, never
   block centres; monsoon shots need the state machine TICKED after
   forcing rain (set timer/rain BEFORE the pump, not after).
+
+## Session 100 (this env) — the unlogged night-street work judged live; the
+## dusk "mystery rectangles" root-caused to FOG BANKS via seeded boots
+This env inherited UNLOGGED s100 code in the tree (makePoolTexture wide-wash
+pool + 1.5x colour + 10.5->12.5 quads, the 9-13 m near-fade kept after a
+failed 5-9 softening, plaza lamp ring, butter-lamp ring + stupa plazaLight)
+plus six s100 probes. This session judged it all live and fixed the defect
+the s99 sweep actually photographed.
+- [x] NIGHT STREET POOLS VERDICT (tools/s100_judge.mjs, 8 poses day/dusk/
+      night): centre/V/ring/drive night frames all show wide sodium pools —
+      mid-street reads as lit asphalt between lamps; j_graze_night keeps the
+      accepted tradeoff (lit head, pool starts past 13 m); dusk dial 0.258 and
+      day 0.0 show no wash regression. The in-tree s100 pool work PASSES.
+- [x] THE "MYSTERY RECTANGLES" (j_dusk_street full-height translucent
+      sheets/columns; also faint in night frames) ROOT-CAUSED: NOT geometry,
+      NOT post (gtao/bloom/sky-field A/B all identical), NOT markers — the
+      RAYCAST hits that looked suspicious were rain LineSegments at op 0
+      (raycast ignores opacity; red herring). Owner: weatherfx FOG BANKS.
+      Method that cracked it: addInitScript seeding Math.random (mulberry32)
+      makes per-boot layouts reproducible — seed 2 always shows the veil;
+      then sprite-hide A/B owned 623k px of the frame. Mechanism: morning
+      mist (sunHeight~0.22 -> mist 0.56) turns banks on at golden hour; a
+      bank parked ON the camera is a screen-wide flat veil and its 26-60 m
+      disk edge crosses the frame as a straight terminator.
+      FIX (weatherfx.js): banks fade out under 7-18 m from the player
+      (smoothstep near-fade on opacity), sprite height ratio 0.32 -> 0.2
+      (bank tops 5-8 m — roofs and upper windows stay crisp; the 8-19 m
+      banks blanket whole facades and layered banks wore as one gray
+      windshield), and softCircleTexture's tail now dies by the 95% stop
+      (was 0.42 alpha held to 55% — the visible terminator).
+      Verified: seeds 2/3 re-shot — hard boundary gone, mist reads as
+      ground-hugging morning presence (s50 presence lesson holds), seed 3
+      crisp-warm unchanged. Day/night unaffected (banks off there).
+- [x] s99 CARRY (3) STUPA AT NIGHT: CLOSED by the in-tree plaza lamps +
+      butter-lamp ring + plazaLight — j_n_ring shows the dome reading warm
+      with lamp-pooled paving and a crowd on the square.
+- [x] s99 CARRY (4) OUTER-RING DENSITY: CLOSED as probe artifact. Player
+      teleported onto the east ring street (tools/s100_ring.mjs): census
+      36 peds / 24 vehicles / 4 stalls within 100 m; the frame shows a ped
+      mid-crossing, a delivery scooter, signboarded shopfronts. The s99
+      sweep never teleported the player and peds recycle near them — the
+      "dead ring" was the sweep, not the city.
+- [x] s98 CARRY phone perf monitor: CLOSED. perf2: desktop 8757 calls /
+      9.05M tris (below the s97-s99 band), phone 2571 / 3.95M — INSIDE the
+      historical band (1365-2599) for the first time since s98; the s98
+      "+3-7%" was spawn-composition variance, as suspected.
+- Gates: build passes; bughunt 40s free-drive bad:[] ERRORS none, all
+  finite, 130 vehicles; story end-to-end 7/7, Rs 3350, posOk; perf2 above.
+  Remaining s99 carry: (5) aerial white-blocks-on-tan-pancake, lowest
+  priority, still open.
+- Harness lessons (all burned this session): (1) probes MUST run from the
+  repo ROOT — tools spawn `vite preview` with cwd process.cwd(), so from
+  tools/ the server serves the wrong dir and __game never loads. (2) An
+  orphan vite from a crashed probe silently poisons the next run: the
+  fetch-alive check succeeds against the ORPHAN while the new strictPort
+  bind fails — pkill 'vite preview' between probe runs. (3) Piping a probe
+  through `tail` loses ALL output on SIGTERM timeouts — write to a file.
+  (4) Real-rAF probes under SwiftShader run ~10x slower than pumped ones;
+  bughunt legitimately needs 10-15 min here, not 40 s. (5) Seeded
+  Math.random via addInitScript is THE tool for reproducible boots when
+  hunting per-boot-random artifacts. (6) Raycaster reports transparent
+  materials at opacity 0 — filter hits by opacity before chasing them.

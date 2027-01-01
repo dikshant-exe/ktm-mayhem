@@ -16,7 +16,15 @@ function softCircleTexture(size = 128) {
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.05, size / 2, size / 2, size / 2);
   g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.55, 'rgba(255,255,255,0.42)');
+  g.addColorStop(0.5, 'rgba(255,255,255,0.4)');
+  // s100: the old tail held 0.42 alpha out to the 55% stop, so a bank whose
+  // disk crossed the frame read as a hard-edged translucent SHEET with a
+  // straight visible terminator (seeded-boot A/B s100_mistab: 623k px own
+  // the veil; j_dusk_street "mystery rectangles"). Die the tail earlier and
+  // lower so the rim melts: the disk boundary never shows, the mid-distance
+  // bank still reads (s50 lesson: mist must be a presence).
+  g.addColorStop(0.78, 'rgba(255,255,255,0.1)');
+  g.addColorStop(0.95, 'rgba(255,255,255,0)');
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
@@ -126,7 +134,11 @@ export class WeatherFX {
       });
       const s = new THREE.Sprite(mat);
       const scale = 26 + Math.random() * 34;
-      s.scale.set(scale, scale * 0.32, 1);
+      // s100: 0.32 ratio put bank TOPS at 8-19 m — at 18-40 m that blankets a
+      // whole 3-4 storey facade, and layered banks wore as one flat gray
+      // windshield veil (s100_seed_2 vs seed_3). Ground mist is SHORT: cap
+      // tops around 5-8 m so roofs and upper windows stay crisp above it.
+      s.scale.set(scale, scale * 0.2, 1);
       s.visible = false;
       this.banks.push({
         sprite: s,
@@ -228,7 +240,16 @@ export class WeatherFX {
           b.y + Math.sin(b.phase) * 0.5,
           b.home.y
         );
-        b.sprite.material.opacity = Math.min(0.5, mist * (0.4 + 0.16 * Math.sin(b.phase * 1.7)));
+        // s100: a bank right on top of the camera is a screen-wide flat veil
+        // with no depth cue — worse, its 26-60 m disk edge crosses the frame
+        // as a straight translucent line (the j_dusk_street "mystery
+        // rectangles", owned by seeded A/B s100_mistab). Real mist you stand
+        // IN stops being a picture: fade each bank out under ~18 m so it
+        // only ever reads as ground mist at a DISTANCE. Mid-distance banks
+        // keep the s50 strength budget.
+        const bankDist = Math.hypot(b.home.x - playerPos.x, b.home.y - playerPos.z);
+        const nearFade = THREE.MathUtils.smoothstep(bankDist, 7, 18);
+        b.sprite.material.opacity = Math.min(0.5, mist * (0.4 + 0.16 * Math.sin(b.phase * 1.7))) * nearFade;
       }
     } else {
       for (const b of this.banks) b.sprite.visible = false;
