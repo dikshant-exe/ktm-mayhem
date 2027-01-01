@@ -1553,7 +1553,17 @@ function step(dt) {
         if (wm) wm.emissiveIntensity = 0.1 + night * 1.15;
       }
       const pb = swarm.paradeBulbs;
-      if (pb) pb.emissiveIntensity = 0.25 + night * 3.1;
+      // s98 second judge: 3.1 still died at 40 m (bloom never engaged — the
+      // plaza bulb cluster glows at the same range because ITS emissives go
+      // HDR). 5.0 puts the garland where the bloom pass picks it up.
+      if (pb) pb.emissiveIntensity = 0.25 + night * 5.0;
+      // s98 judged: the bulb GARLAND read as a dot silhouette at 19 m —
+      // sub-pixel spheres under the bloom threshold. The additive halo
+      // sprite over the marquee carries the luminous read at distance
+      // (street-lamp pool pattern). Tempo-battery powered like the bulbs:
+      // survives loadshedding, so no glow-floor term here.
+      const ph = swarm.paradeHalo;
+      if (ph) ph.opacity = night * 0.85;
     }
     // Neon fades in at night; loadshedding browns it out. Past 1.0 the color
     // enters HDR range and the bloom pass makes signs/lamps glow.

@@ -94,6 +94,7 @@ export class TempoSwarm {
       if (i === (dir === 1 ? 0 : 5)) {
         const dress = decorateParadeTempo(v.mesh);
         this.paradeBulbs = dress.bulbMat;
+        this.paradeHalo = dress.haloMat;
       }
       v.placeOn(axis, dir, line, start - i * 9);
       this.scene.add(v.mesh);

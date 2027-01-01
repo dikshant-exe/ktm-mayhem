@@ -5144,3 +5144,60 @@ BOSS.md's history (as a camera-pose hazard), never judged. Plus the s96 carry
   vehicles. (4) Market stalls, peds and parked vehicles reroll per boot and
   peds RECYCLE near the player: fixed camera poses need the s51e radius
   clear re-applied right before the screenshot, not just at setup.
+
+## Session 98 (this env) — the lost s98 night-parade code judged; the
+## marquee was a dot silhouette, the halo was occluded by its own rails
+Fresh-eyes judgment of the UNLOGGED s98 fix sitting in the tree (swarm/
+vehicles/main lamp dials) plus the s97 perf carry. Probes: tools/s98_night.mjs
+(five poses, day/dusk/night), s98_closeup.mjs, s98_project.mjs (world→screen
+projection + clipped zoom), s98_zoom.mjs (frozen true-marquee tempo, zoomed).
+- [x] s97 CARRY CLOSED — desktop perf back in band: perf2 census reads
+      desktop 8741 calls / 8.92M tris (s97 logged 9604 / 9.18M, itself
+      "~7% above band" on spawn variance — now BELOW), phone 2643 / 4.00M.
+      The 5x blowout I first measured (perfcount/perfphone: 49k calls /
+      45.6M tris) is a PROBE ARTIFACT, not a regression: those two probes
+      set info.autoReset=false, reset ONCE, then render 3+ frames (their own
+      composer.render AND the live game loop's frames) before sampling —
+      they accumulate a whole second of gameplay. perf2 (reset per frame)
+      is the only census either gate should quote. Verified at HEAD too
+      (stash/pop): identical blowout without my changes.
+- [x] THE UNJUDGED s98 DIALS PASS: convoy members' tail/headlight/window
+      dials (main.js, `v.parade` branch) read at night — lit windshield
+      bands, bright headlamp discs (s98_night_pass_close). The procession
+      is no longer "three headlight dots and a toast".
+- [x] BUT THE MARQUEE FAILED ITS FIRST JUDGMENT: the lead tempo's festival
+      frame existed (bbox max y 2.15, rails at 2.12) yet the bulb garland
+      read as a dot SILHOUETTE at 19 m — 3.4 cm spheres, sub-pixel, under
+      the bloom threshold, while the plaza bulb cluster blazed at the same
+      range because ITS emissives go HDR. Two-round fix: (1) bulbs 0.034 →
+      0.055 + one additive halo sprite over the marquee (makeGlowTexture,
+      the street-lamp-pool pattern), dialed by nightFactor in main.js —
+      tempo-battery powered, survives loadshedding like the butter lamps;
+      (2) emissive 3.1 → 5.0 (bloom engages, the plaza-cluster lesson) and
+      halo center lifted 2.28 → 2.62 — at 40 m the rails (y 2.12) occluded
+      the sprite's lower half and only the gradient's dim top sliver cleared
+      the frame; the core now sits above the marquee and reads as a lamp
+      burning over the procession.
+- Verified PASS: s98d_night_zoom (19 m, frozen: bulb arcs lit, warm halo,
+  pennant silhouettes); s98_night_pass_close (blazing festival marquee
+  filling the frame); s98_night_line_far (glow + toast carry the 40-70 m
+  read); day/dusk poses show NO daylight-glow regression (halo opacity 0 at
+  nightFactor 0 — the s13 bug class checked live).
+- Gates: build passes; bughunt bad:[] ERRORS none, all finite, 139
+  vehicles; story end-to-end 7/7, Rs 3350, posOk; perf2 in band (above).
+- Harness lessons (all burned this session): (1) swarm._spawn() pushes into
+  the EXISTING convoy — update() guarantees it empty, direct probe calls
+  must clear it first (stacked convoys polluted the first run). (2) The
+  lamp dials run per-frame in the LIVE loop: spawn-then-freeze probes must
+  pump UNPAUSED after spawning or the fresh materials sit at spawn base
+  (read "0.3 exactly" was the tell). (3) pumpHidden renders NOTHING —
+  screenshots need real __pump frames or the canvas stays virgin navy.
+  (4) On-foot third-person puts the player's own back across the frame
+  centre: hide the player MODEL for scene judgment shots (camera kept).
+  (5) Frustum/projection + clipped screenshots (Box3 → project → clip)
+  beat pose guessing; note screen-right is -x when facing +z.
+- CARRY: marquee far-read (40 m+) is modest next to the plaza cluster —
+  legible as "something lit atop that vehicle" plus the toast; reopen only
+  if it dies entirely again. Phone calls 2643 at the TOP of the historical
+  band (1365-2599) — monitor next session; nothing in s98 added draws
+  beyond one sprite (+0 calls under culling; bulbs stay one merged mesh).
