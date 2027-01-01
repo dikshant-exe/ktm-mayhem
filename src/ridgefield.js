@@ -1622,7 +1622,17 @@ void main() {
   // s74: far fade 0.45 -> 0.25 — with baked det buried under the snow
   // (terrace fix) the photographic grain is the only surface interest the
   // caps have at city distance; melting 45% of it off left them satin.
-  float snowTexK = snowK * (1.0 - far * 0.25);
+  // s99 SPECKLE FIX: the old far fade PLATEAUS below 1 on the giants (they
+  // sit 400 m+ from every reachable camera), so snow_02 kept sampling at
+  // ~1.6 cm/texel against ~0.6 m pixels — its dot motif point-sampled into
+  // a regular moire CARPET on every cap (the "TV static" verdict, s99zoom
+  // kills: ?killfield=snowtex cleans the face; snown/sasn/det do not — the
+  // carrier is the diffuse, not any normal family). Same hard gate the rock
+  // side got in s74: grain lives inside ~250 m, gone by ~420 m. At city
+  // distance the caps' surface interest is carried by the procedural
+  // terraces + couloir/gully shade (s75-s90 stack) — the kill frame shows
+  // they hold the read without the grain.
+  float snowTexK = snowK * (1.0 - far * 0.25) * (1.0 - smoothstep(250.0, 420.0, dist));
 
   // Lighting from the REAL normal: wrap diffuse keeps the anti-sun flanks
   // readable; sun term strengthened (0.10 + 1.45 wrap) so lit faces vs shade

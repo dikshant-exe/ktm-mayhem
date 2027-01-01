@@ -5201,3 +5201,55 @@ projection + clipped zoom), s98_zoom.mjs (frozen true-marquee tempo, zoomed).
   if it dies entirely again. Phone calls 2643 at the TOP of the historical
   band (1365-2599) — monitor next session; nothing in s98 added draws
   beyond one sprite (+0 calls under culling; bulbs stay one merged mesh).
+
+## Session 99 — fresh-eyes sweep condemned the snow caps: the "TV static"
+## was the snow DIFFUSE point-sampling into a moire carpet; hard gate fixed it
+19-pose sweep (tools/s99_fresheyes.mjs) across the whole 11x11 city, all
+light regimes. Verdicts: Thamel corridors/plaza/stupa/market/drive all read
+well; the mountains did not — every snowfield above the snowline rendered
+as high-contrast dot static, the single worst element in the game (visible
+in nearly every exterior frame).
+- [x] SNOW MOIRE root-caused at term level (tools/s99_snowab.mjs, killfield
+      A/B + 2.4x zooms): ?killfield=snowtex cleans the cap; snown (texture
+      normals), sasn (sastrugi) and det (det relief) do NOT — the carrier is
+      the snow_02 DIFFUSE alone. Mechanism: tuv = (t2*620, y/16) puts the
+      1024px texture at ~1.6 cm/texel while a city-distance pixel covers
+      ~0.6 m — the texture's dot motif point-samples into a REGULAR dot
+      grid (moire), which the s74 far fade never removed because it
+      plateaus below 1 at giant distance (they sit 400 m+ from every
+      reachable camera). The s74 "grain is the only surface interest" note
+      predates the s75-s90 stack: the kill frame shows terraces + crisp
+      faces + couloir/gully shade hold the cap read on their own.
+      FIX: the same hard distance gate the rock side got in s74 —
+      snowTexK *= 1 - smoothstep(250, 420, dist). Grain survives where
+      texel density is honest (front-range patches near the city edge);
+      caps at city distance go clean procedural.
+- Verified PASS: s99fix_mtn / s99fix_thamel zooms (dot carpet gone, flute
+  terraces + snowline keep the form — no satin regression), s99fix_stupa
+  full frame (background peaks clean white cones).
+- Gates: build passes; bughunt bad:[] ERRORS none, all finite, 131
+  vehicles; story end-to-end 7/7, Rs 3350, posOk; perf2 desktop 9295 /
+  9.03M, phone 2672 / 3.90M — change is shader-only (one smoothstep term),
+  draw deltas are spawn-composition variance; phone still ~3% above the
+  historical band top (s98 carry, unchanged).
+- NEW CARRIES from the sweep (all need their own judged rounds):
+  (1) NIGHT WINDOWS: every window on a building lights uniformly — pale
+      glowing grids with no dark-window variety; whole blocks read as lit
+      office slabs (s99_night, s99_thamel_shopnight).
+  (2) NIGHT STREETS read empty/dark — no lamp pools in several street
+      frames (check culling vs the 9-13 m pool fade).
+  (3) STUPA at night is a black blob — needs a subtle dome read (butter
+      lamps / uplight) (s99_stupa_dusk).
+  (4) OUTER-RING streets show zero traffic/peds/stalls in frame — partly
+      probe artifact (peds recycle near the player; the sweep never
+      teleported the player), but density weighting should be checked
+      (s99_ring_day/h).
+  (5) Aerial: city reads as white blocks on a tan pancake with a fuzzy
+      rim — acceptable stylization, lowest priority (s99_aerial).
+- Harness: perf2 crashed once with the phone-context death AFTER printing
+  both census lines (known s45 flake — rerun, don't debug); the s99 sweep
+  pose for Thamel-corridor golden hour sat INSIDE a block (x=-115,z=-120
+  is mid-block since the 11x11 move — Thamel block centre is (-115,-115),
+  roads are at multiples of 46): pose on road lines +2-4 m offset, never
+  block centres; monsoon shots need the state machine TICKED after
+  forcing rain (set timer/rain BEFORE the pump, not after).
