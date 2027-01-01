@@ -326,10 +326,14 @@ const m4 = new THREE.Matrix4();
   // blotches (the macro-overlay character that used to mute the plain — the
   // macro ring piece had to move outward to kill the band it stamped, so the
   // blotches are baked here instead), plus sparse grit. ~300m tiles.
+  // s101: base + sweeps shifted from tan-olive (#6e6c56) toward the ridge
+  // plain's sage family — from the air the 264-336 annulus band used to read
+  // as a warm "beach" between the city and the (now relief-lit) sage fields;
+  // greener here makes the city edge sit directly in the field belt.
   const oc = document.createElement('canvas');
   oc.width = oc.height = 1024;
   const octx = oc.getContext('2d');
-  octx.fillStyle = '#6e6c56';
+  octx.fillStyle = '#71755c';
   octx.fillRect(0, 0, 1024, 1024);
   for (let i = 0; i < 190; i++) {
     // strong contrast: fog washes the plain hard past ~70m, so baked
@@ -342,7 +346,7 @@ const m4 = new THREE.Matrix4();
     // Smaller + fainter again, and the tile gets mean-balanced below so the
     // trilinear cross-fade has no DC error to circle.
     const v = 84 + Math.random() * 70;
-    octx.fillStyle = `rgba(${v},${v - 6},${v - 32},${0.10 + Math.random() * 0.09})`;
+    octx.fillStyle = `rgba(${v},${v - 2},${v - 26},${0.10 + Math.random() * 0.09})`;
     octx.beginPath();
     octx.ellipse(Math.random() * 1024, Math.random() * 1024, 14 + Math.random() * 46, 10 + Math.random() * 34, Math.random() * 3, 0, Math.PI * 2);
     octx.fill();
@@ -350,7 +354,7 @@ const m4 = new THREE.Matrix4();
   for (let i = 0; i < 130; i++) {
     // dry-grass olive sweeps
     const g = 78 + Math.random() * 36;
-    octx.fillStyle = `rgba(${g + 18},${g + 6},${g - 32},${0.10 + Math.random() * 0.09})`;
+    octx.fillStyle = `rgba(${g + 20},${g + 8},${g - 26},${0.10 + Math.random() * 0.09})`;
     octx.beginPath();
     octx.ellipse(Math.random() * 1024, Math.random() * 1024, 12 + Math.random() * 40, 8 + Math.random() * 28, Math.random() * 3, 0, Math.PI * 2);
     octx.fill();
@@ -369,7 +373,7 @@ const m4 = new THREE.Matrix4();
     octx.fillStyle = `rgba(${v},${v - 6},${dk ? v - 30 : v - 22},0.45)`;
     octx.fillRect(Math.random() * 1024, Math.random() * 1024, 1.6, 1.6);
   }
-  balanceTileMean(octx, 1024, 1024, [110, 108, 86]); // #6e6c56 base mean
+  balanceTileMean(octx, 1024, 1024, [113, 117, 92]); // #71755c base mean (s101 sage shift)
   const outerTex = new THREE.CanvasTexture(oc);
   outerTex.wrapS = outerTex.wrapT = THREE.RepeatWrapping;
   outerTex.colorSpace = THREE.SRGBColorSpace;
@@ -388,7 +392,18 @@ const m4 = new THREE.Matrix4();
     const r0 = WORLD.half - 12, r1 = r0 + 38; // RingGeometry planar UVs: uv dist = r/1000
     g.addColorStop(r0 / 500, 'rgba(0,0,0,1)');   // transparent (black alpha)
     g.addColorStop(r1 / 500, 'rgba(255,255,255,1)'); // opaque
-    g.addColorStop(1, 'rgba(255,255,255,1)');
+    // s101 FRINGE FIX: the annulus used to run opaque to its r=500 edge, but
+    // the ridge plain (R0=336) rises through y=0.01 within its first ~10 rows
+    // — the two surfaces were sub-metre apart over a 160 m annulus band and
+    // z-fought into the hairy fringe ringing every aerial pancake (owned by
+    // the hide A/B: hiding either layer removed the fuzz). The annulus now
+    // fades out just past the plain's inner edge: opaque THROUGH r=336 (an
+    // earlier fade left a 318-336 dome-coloured gap ring — the base ground
+    // square ends at 264/373 before the plain begins), gone by 346 where the
+    // plain is ~0.8 m above it and wins the depth test outright.
+    g.addColorStop(336 / 500, 'rgba(255,255,255,1)');
+    g.addColorStop(346 / 500, 'rgba(0,0,0,1)');
+    g.addColorStop(1, 'rgba(0,0,0,1)');
     fx.fillStyle = g;
     fx.fillRect(0, 0, 256, 256);
   }
@@ -530,7 +545,20 @@ const m4 = new THREE.Matrix4();
     const wc = new THREE.Color(), rc = new THREE.Color();
     const q = new THREE.Quaternion(), eu = new THREE.Euler(), v3 = new THREE.Vector3(), sc = new THREE.Vector3();
     huts.forEach((h, k) => {
-      const y = heightAt(Math.atan2(h.x, h.z), Math.hypot(h.x, h.z));
+      // s101 FLOAT FIX: a centre-only heightAt sample sits the box on one
+      // point of an analytic field whose carved apron gullies the baked mesh
+      // lowpasses — huts on gully lips hung up to the gully's full depth
+      // above the visible ground (s101t_140 top-left). Sit on the LOWEST of
+      // the four floor corners + a 0.25 m tuck: worst case sinks a corner
+      // slightly, never floats one.
+      const ew = h.w / 2, ed = h.d / 2;
+      let y = Infinity;
+      for (const [ox, oz] of [[-ew, -ed], [ew, -ed], [-ew, ed], [ew, ed], [0, 0]]) {
+        const px = h.x + ox * Math.cos(h.ry) - oz * Math.sin(h.ry);
+        const pz = h.z + ox * Math.sin(h.ry) + oz * Math.cos(h.ry);
+        y = Math.min(y, heightAt(Math.atan2(px, pz), Math.hypot(px, pz)));
+      }
+      y -= 0.25;
       q.setFromEuler(eu.set(0, h.ry, 0));
       v3.set(h.x, y + h.h / 2, h.z);
       sc.set(h.w, h.h, h.d);

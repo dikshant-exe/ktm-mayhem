@@ -5338,3 +5338,67 @@ the s99 sweep actually photographed.
   Math.random via addInitScript is THE tool for reproducible boots when
   hunting per-boot-random artifacts. (6) Raycaster reports transparent
   materials at opacity 0 — filter hits by opacity before chasing them.
+
+## Session 101 (this env) — the aerial carry (5) closed: "white blocks on a
+## tan pancake with a fuzzy rim" root-caused to a FIVE-TERM street-calibration
+## chain and fixed with one view-verticality key (plainAir)
+Fresh-eyes sweep (s99_fresheyes rerun, 19 poses) re-judged every regime
+first: street/square/drive/golden/mountain frames hold (emptiness in
+corridor frames re-confirmed as the recycle-near-player probe artifact,
+s100 verdict; the sweep's monsoon + golden poses are known-broken —
+rain forced after the pump, golden pose inside a block). The one open
+carry owns the aerials, and this session took it apart term by term with
+hide-A/B rigs + pixel-diff (tools/s101_*.mjs):
+- [x] OWNERSHIP: the "void" past the pancake is the RIDGE PLAIN fully
+      hazed (hiding ridge: 376k px diff); the pancake itself is the base
+      ground square + annulus; the FRINGE is annulus(0.01m) vs plain
+      first-rows z-fight over r 336-500 (hiding either layer removes it).
+      The aerial regime is unreachable in gameplay (chase cam tops out
+      ~10m) — it is the probe/judgment camera, which is why six prior
+      aerial verdicts never saw this chain.
+- [x] plainAir (ridgefield.js FIELD_FRAG): vert = (camY - fragY)/dist,
+      plainAir = vert * (1 - smoothstep(14,30,y)) — 0 for every grazing
+      street sightline, ~0.9 for straight-down floor fragments. Five gates
+      key on it:
+      (1) s48 ANTI-SUN BLUE TINT relaxed — the blue airlight calibrated on
+          mountain WALLS painted the whole floor slate-blue from above
+          (the "blue sea": measured (83,106,112) vs pancake (164,160,130)).
+      (2) s88/s89 NOON CREAM CUTS (frontBody x0.19 + mosaic x0.44) relaxed —
+          the ACES-noon value fix is a grazing-sightline number; from above
+          it exposed a near-black moat (s101t_520 pass-2 verdict).
+      (3) HAZE Y-KEY 1.32 (grazing dust-path boost) relaxed; final hz
+          relief x(1-0.55*plainAir) after the s78 parity line.
+      (4) fieldMelt 150-460 relaxed x(1-0.8*plainAir) + mosaic strength
+          mix(1-far*0.62, 0.85, plainAir) + bund seam 0.16->0.30 — the
+          melt was erasing 34m cells that resolve at 60-100px from 300-520m
+          (the flat tan pancake), and the dusty palette's mean sits ON the
+          base albedo so 38% strength was invisible (uniform sage read).
+      (5) gulK painted-streak gate — false drainage rays on the flat plain
+          (no carved gullies there) die under plainAir.
+- [x] ANNULUS: fades out through r 336-346 (was opaque to 500). Opaque
+      THROUGH 336 — a 318-332 fade left a dome-coloured gap ring between
+      the ground square (264/373) and the plain start (336). Texture
+      rebalanced tan-olive -> sage (#6e6c56 -> #71755c, sweeps greener) so
+      the city edge sits in the field belt instead of a warm "beach".
+- [x] FARMSTEAD HUT float fix (main.js): centre-only heightAt sample let
+      huts on apron-gully lips hang (s101t_140); now sits on the LOWEST of
+      five floor samples - 0.25m. (The remaining aerial "floaters" raycast
+      to the race marker beam at (238,38,233) — game object, correct.)
+- Verified PASS: s101t_520/300/140 — city -> dusty margin -> sage mosaic
+  plain -> hazed rim, no blue sea, no fringe, no rings (tone profile
+  127,153,158 -> 149,163,151 -> 155,166,146 -> 173,168,144, one soft
+  warm-out). Street regressions s101s_{graze,mtn,stupa,thamel,golden,dusk}
+  unchanged vs the s99 sweep set (plainAir ~ 0 on every grazing view).
+  Revert A/B: ?aerialfloor=0.
+- Gates: build passes; bughunt 40s free-drive bad:[] ERRORS none, all
+  finite, 131 vehicles; story end-to-end 7/7, Rs 3350, posOk; perf2
+  desktop 9327 / 8.97M, phone 2746 / 4.01M — shader-only change (no new
+  draws); phone calls ~6% over the historical band top, consistent with
+  the s98/s99 spawn-variance monitor (perf2's first phone boot timed out
+  under three concurrent probes — rerun solo, don't debug that flake).
+- Carries: (a) the aerial mosaic reads as soft mottling, not a crisp field
+  quilt, at 520m — could push palette hue spread under plainAir; (b) faint
+  radial rays remain on the far pedestal plain (partial plainAir at
+  y 14-30) — buttress/couloir family not yet plainAir-gated; (c) aerial
+  city roofs still read pale-white vs the ring aerial's terracotta (the
+  "white blocks" half of carry 5 — facade colormap work, unchanged).

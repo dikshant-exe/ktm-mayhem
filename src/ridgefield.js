@@ -996,6 +996,22 @@ void main() {
   float giantBand = smoothstep(600.0, 720.0, rBand);
   float steepGate = mix(smoothstep(0.30, 0.52, steep), smoothstep(0.14, 0.30, steep), giantBand);
 
+  // s101 PLAIN-AIR (the aerial "blue sea + sandy coastline" root cause chain,
+  // owned term-by-term from the s101t_140/520 rigs): every distance-keyed melt
+  // and haze term here was calibrated on STREET sightlines — long, grazing
+  // paths through the low dust layer. A camera above the floor points DOWN:
+  // the path through that same dust layer is short, so the plain hazes far
+  // less. vert = view verticality (0 grazing -> ~1 straight down); plainAir
+  // keys it to floor fragments only (mountain flanks, y>25, keep every
+  // street-calibrated term untouched). Declared up here because the s88/s89
+  // noon cuts below need the same key.
+  float vert = clamp((cameraPosition.y - vWorld.y)
+                   / max(length(vWorld - cameraPosition), 1.0), 0.0, 1.0);
+  // y gate at 14-30: the plain's highland pedestal (r 500-680) sits at ~14 m
+  // and is still FLOOR from every camera — with a 10-25 gate the far plain
+  // kept its haze and read as a blue band past the mosaic (s101t_520 pass 3).
+  float plainAir = vert * (1.0 - smoothstep(14.0, 30.0, y));
+
   // Elevation-band albedo: valley olive foothills -> slate green mid ->
   // gray-brown high ranges. Steep faces shed their soil and show rock
   // (below the snow zone only).
@@ -1127,7 +1143,12 @@ void main() {
   // note, now measured twice). Near-s84-magnitude cut 0.19/0.225/0.20 with
   // the G trim; the plain (rBand 390+) rides the same gate toward the dark
   // paddy target instead of staying a cream sheet.
-  alb = mix(alb, alb * vec3(0.19, 0.225, 0.20), frontBody * noonDeep);
+  // s101: that cut owns the aerial moat — from above, the relieved haze
+  // exposes the plain at 19-22% albedo: a near-black slate ring around the
+  // city (measured (83,106,112) vs the pancake's (164,160,130)). The cut is
+  // an ACES-noon value fix for GRAZING sightlines; downward views of the
+  // floor relax it (mountain flanks y>25 keep every street verdict).
+  alb = mix(alb, alb * vec3(0.19, 0.225, 0.20), frontBody * noonDeep * (1.0 - plainAir));
   // s85 CONE TONE PICKS (s79's "adjacent cones pick different greens/browns
   // the way real fronts do" — the dry field was supposed to carry this and
   // collapsed to a drape instead). Broad warm-tan <-> cool-green chroma
@@ -1258,12 +1279,15 @@ void main() {
     // sRGB no matter what the base albedo does. Darken the mosaic toward the
     // dusty-olive band at high sun only (noonDeep gates it — every other
     // regime keeps the accepted palette).
-    palb *= mix(vec3(1.0), vec3(0.44, 0.48, 0.44), noonDeep);
+    // s101: same aerial relaxation as the frontBody cut — without it the
+    // mosaic cells stay at 44-48% while the base lifts, inverting the field
+    // contrast into dark speckle on a bright sheet.
+    palb *= mix(vec3(1.0), vec3(0.44, 0.48, 0.44), noonDeep * (1.0 - plainAir));
     // mud bunds: dark rim ONLY along the Voronoi seam (F2-F1 small), thin
     // and subtle — a mud bund between fields, not the grid's dark line
     // network over the whole floor.
     float seam = smoothstep(2.6, 0.7, d2 - d1);
-    palb *= 1.0 - seam * 0.16;
+    palb *= 1.0 - seam * mix(0.16, 0.30, plainAir);
     // s47: the seam-fixed mosaic read as a crisp pixel-quilt from the city
     // edge (27 m cells surviving at 55% contrast half a kilometre out);
     // distant fields must melt toward the haze the way real paddies do.
@@ -1280,10 +1304,26 @@ void main() {
     // blobs"). Fix: melt the palette toward the LOCAL base albedo with
     // distance — pattern amplitude and mean tone converge together, so
     // blurred cells can never leave a tone step.
-    float fieldMelt = smoothstep(150.0, 460.0, dist);
-    alb = mix(alb, mix(palb, alb, fieldMelt), fieldK * (1.0 - far * 0.62)
+    // s101: the 150-460 melt is a GRAZING-view number (a 34 m cell at 460 m
+    // street distance is sub-pixel). Straight down from 300-520 m the same
+    // cell is 60-100 px wide — the melt was erasing a fully-resolvable mosaic,
+    // the flat tan pancake of the aerial carry. Relax it by plainAir.
+    float fieldMelt = smoothstep(150.0, 460.0, dist) * (1.0 - 0.8 * plainAir);
+    // s101: the (1-far*0.62) leg left 38% mosaic at aerial range — and since
+    // the palette mean sits ON the base albedo (s47b dusty palette), 38% of a
+    // 1.3x hue spread is invisible: the relieved plain read as one uniform
+    // sage sheet. Downward views keep ~85% mosaic instead.
+    alb = mix(alb, mix(palb, alb, fieldMelt), fieldK * mix(1.0 - far * 0.62, 0.85, plainAir)
                            * (0.25 + 0.75 * smoothstep(0.30, 0.52, n.y)));
   }
+  // s101 PLAIN VALUE MATCH: the plain's street-calibrated albedo (foot olive,
+  // ~0.33 linear) is half the brightness of the dusty tan it meets at the city
+  // edge, so every aerial relief pass so far just revealed a DARK moat around
+  // the tan pancake (s101t_520 verdict). From downward views the floor lifts
+  // toward the dry-season valley read — pale dusty fields, slightly darker
+  // than the bare dirt at the city edge. Multiplicative so mosaic cells keep
+  // their relative contrast; street grazing (plainAir ~ 0) untouched.
+  alb = mix(alb, alb * vec3(1.62, 1.50, 1.30), plainAir);
 
   // s22: all (t, y)-keyed terms get a face-wobble offset from the baked
   // normal. Noise keyed only on (azimuth, height) is CONSTANT down each
@@ -1302,8 +1342,12 @@ void main() {
   // dark streaks STACKED a second stripe system on the first (double drapery).
   // A 2D dropout mask makes the streaks come and go, and the amplitude drops.
   float gulMask = vnRingL(t2 * 3.0 + 0.37, y2 / 300.0, 71.0, 1.0, 91.1);
+  // s101: the painted streaks fired on the FLAT plain too (y 5-14 crosses the
+  // old gate; there are no carved gullies out there to anchor them) — from a
+  // high cam they radiate as false drainage rays over the fields. Downward
+  // views of the floor drop them; street grazing keeps every accepted read.
   float gulK = smoothstep(0.45, 0.75, gul) * smoothstep(4.0, 30.0, y) * (0.5 + 0.5 * steep)
-             * smoothstep(0.34, 0.55, gulMask);
+             * smoothstep(0.34, 0.55, gulMask) * (1.0 - plainAir);
   alb *= 1.0 - gulK * 0.15 * azFade;
 
   // s46 STRATA: horizontal rock layering (~11 m bands) on steep faces.
@@ -1844,7 +1888,11 @@ void main() {
   // Valley haze hugs the base (1.32) and thins toward the peaks (0.72) —
   // the range must RISE OUT of the plain, not float on it (street A/B: a
   // uniform haze factor left white masses sitting on the horizon line).
-  hz *= 1.32 - 0.78 * clamp(y / 260.0, 0.0, 1.0);
+  // s101: the 1.32 base boost is a grazing-sightline number (a street cam's
+  // ray to the plain skims metres of dust); a high cam's ray to the floor
+  // crosses the dust layer once. Relax it for downward views or the plain
+  // stays buried under the boost from every aerial (the s101t_140 blue sea).
+  hz *= mix(1.32 - 0.78 * clamp(y / 260.0, 0.0, 1.0), 1.0, plainAir);
   // s47b FOG PARITY: the exp haze saturates FASTER than scene fog, so from
   // a high camera the ridge plain hit ~85-100% haze while the Lambert base
   // plane beside it sat at 43% fogged warm tan — a crisp bright DISC whose
@@ -1881,7 +1929,12 @@ void main() {
   // hazy air is BLUE-GREY and pale, not slate: the blue tint doubles and the
   // haze factor itself gains a mild anti-sun lift. Day-gated: at low sun the
   // anti-sun airlight is warm dust, not blue — see the lowSun lift below.
-  hazeTint = mix(hazeTint, vec3(0.47, 0.60, 0.76), (1.0 - flank) * dayClear * uDayK * 0.9 * (1.0 - goldenK));
+  // s101: this blue was calibrated on mountain WALLS seen from street cams.
+  // From any camera above the floor it painted the whole valley PLAIN
+  // slate-blue — the "blue sea" half of the aerial carry (the plain sits
+  // anti-sun from half the headings and carries y<25, so it wore the tint at
+  // 0.8+ strength). Downward views of the floor keep the dust tint.
+  hazeTint = mix(hazeTint, vec3(0.47, 0.60, 0.76), (1.0 - flank) * dayClear * uDayK * 0.9 * (1.0 - goldenK) * (1.0 - plainAir));
   // s49: golden-hour anti-sun lift, stronger than the noon one — at sunset
   // the whole air volume between camera and ridge glows, not just the
   // sun-side line of sight.
@@ -1899,6 +1952,12 @@ void main() {
   // EXACTLY the dome's fog tone, tint or no tint. The directional tints
   // keep working in the partial-haze band where they read.
   hazeTint = mix(hazeTint, uHazeColor, smoothstep(0.80, 0.98, hz));
+  // s101 FINAL FLOOR RELIEF (after parity, deliberately): whatever the tint
+  // regime, a downward ray to the floor crosses the dust layer once — cap the
+  // plain's haze under high cameras at ~45% so the paddy mosaic and the scrub
+  // read. Street rims (vert ~ 0) are untouched and keep the s47b/s78 parity
+  // verdicts byte-for-byte.
+  hz *= 1.0 - 0.55 * plainAir;
   col = mix(col, hazeTint, clamp(hz, 0.0, 1.0));
 
   col *= uNightK;
@@ -2193,6 +2252,13 @@ export function buildRidgeField(scene) {
     mat.fragmentShader = mat.fragmentShader.replace(
       'float terraceMelt = (1.0 - smoothstep(60.0, 140.0, dist)) * terraceEye;',
       'float terraceMelt = (1.0 - smoothstep(60.0, 140.0, dist));');
+  }
+  // s101 DEBUG: ?aerialfloor=0 reverts the plainAir verticality relief to the
+  // pre-s101 aerial regime (term-isolation A/B for the pancake carry).
+  if (new URLSearchParams(location.search).get('aerialfloor') === '0') {
+    mat.fragmentShader = mat.fragmentShader.replace(
+      'float plainAir = vert * (1.0 - smoothstep(10.0, 25.0, y));',
+      'float plainAir = 0.0;');
   }
   // s94 DEBUG: ?macronorm=0 reverts the vertex shader to the raw baked
   // normals; ?macronorm=full forces pure aMacro (diagnoses whether band
