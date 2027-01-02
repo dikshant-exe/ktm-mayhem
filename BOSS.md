@@ -5516,3 +5516,10 @@ not a missing-texture bug, it is arithmetic.
 - Open carries now: mountains' flat low-poly read + straight-ish snowline at
   distance (heavily calibrated s45-s91 shader — do not touch without
   term probes); Thamel corridor ped density (perf-gated).
+- s103 CENSUS follow-up: the Thamel-corridor (z -110..-130) thinness was
+  traced to the core anchor along-range (-85..85, src/peds.js:148) — but
+  that range and the tile spans are the MEASURED s44/s56 verdicts (two
+  sessions of street-view census tuning). Widening trades centre density
+  down for corridor density up with no net gain and +0 perf cost accepted.
+  CLOSED as calibrated tradeoff, not a defect. Re-open only with a
+  street-view census sweep, not a single-frame judgment.
