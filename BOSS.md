@@ -5448,3 +5448,44 @@ session doesn't repeat them:
   AND read the material mean before editing colors. (3) The scene.children
   index shifts between boots (pump state changes child count) — find meshes
   by predicate, never by index.
+
+## Session 103 (this env) — the "toy pastel" root cause found: the noon light
+## stack ran 5.7x albedo, blowing every wall to ACES ~0.9 regardless of texture
+Fresh-eyes sweep (19 poses, s99_fresheyes) + boot-time (0.32, the DEFAULT a
+player gets — earlier sweeps all judged ?time=0.5) + texture dumps +
+pixel-crops. The facades WERE textured (brick, stains, shutters — good art),
+but every wall rendered pale pastel and dark navy glass rendered MID-GREY.
+Raycast ground-truth: the near walls carry the real facade maps — the wash is
+not a missing-texture bug, it is arithmetic.
+- [x] OWNERSHIP: sun.intensity noon 2.70 + hemi 3.00 + fill 0.45, exposure
+      1.28 -> lit-face M ~ 5.7 x albedo. Albedo 0.5 renders ACES(2.5+) ~ 0.9;
+      albedo 0.08 glass renders ACES(0.35) ~ 0.55 grey. NO facade palette can
+      survive that — s88/s89's "noon cream cuts" were symptoms of this same
+      disease. FIX (daynight/main/post): sun (0.12+daylight*1.20), hemi
+      (0.32+daylight*0.62), fill 0.28, exposure 1.12, grade saturation 1.26 /
+      contrast 1.12. Lit M ~ 2.2 (ACES ~0.72), shaded M ~ 1.2 (ACES ~0.5).
+      Night hemi floor compensated (effNight adder 0.55 -> 0.73) — night
+      re-shot, moody but not void, s71 lesson holds. The ridge field shader
+      already ran its own ~2.1 noon curve, so city/mountain now AGREE instead
+      of the city blowing 3x pastel.
+- [x] FACADES REBAKED (makeFacadeTexture): walls dusty+saturated (terracotta/
+      ochre/teal/olive/tan brick, albedo 0.35-0.55; was cream/pale pink/pale
+      blue 0.6-0.75), trim frames wood-tone (near-white frames washed to
+      stickers), glass #0e1218 with baked sky wedge + reflection band +
+      30% warm interior hint + 35% curtain-on-one-side (glass reads as a
+      surface, not a painted rect), windows 30x66 -> 34x72, weathering
+      contrast up (patches 0.13->0.20 dark, damp band 0.24, streaks 0.17).
+- [x] LOT_TINTS: whitewash/cream/pale-blue family -> dusty washes
+      (f2e9d8/d8b98a/cf9e86/9fb9be/cbbd96) and the per-lot roll
+      1.1-1.45 -> 0.85-1.15 — it was BRIGHTENING the pale kit colormap.
+- Gates: build passes; s99 fresheyes re-judged (boot/noon/day/night/monsoon/
+  stupa/aerial deeper + denser, real lit/shade contrast; aerial roofs now
+  terracotta on olive); story end-to-end 7/7 Rs 3350 posOk; bughunt bad:[]
+  ERRORS none, all finite, 126 vehicles; perf2 desktop 9085/8.95M, phone
+  2322/3.81M — inside the historical band.
+- Carries: (1) mountains read flat low-poly with a straight-line snowcap
+  "hat" (own shader, untouched this session); (2) golden pose in the sweep
+  rig is inside a block (known probe defect) — golden band needs a fair
+  re-judge after the rebalance; (3) street emptiness is the recycle-near-
+  player probe artifact (s100) but boot streets still LOOK empty in detached
+  frames — needs a player-teleported census shot.
