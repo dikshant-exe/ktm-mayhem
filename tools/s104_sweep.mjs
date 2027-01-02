@@ -28,7 +28,10 @@ const shots = [
   { name: 's104_west_day', time: 0.5, ex: -90, ey: 3.0, ez: -88, tx: -115, ty: 10, tz: -115 },
   { name: 's104_crowd', time: 0.5, ex: R(4) - 2, ey: 1.65, ez: -120, tx: R(4) + 5, ty: 1.4, tz: -140 },
   { name: 's104_drive', time: 0.5, code: `(() => { const g=window.__game; const v=g.vehicles.nearest(g.player.pos,99999); if(v&&g.player.enterVehicle) g.player.enterVehicle(v); const w=new g.THREE.Vector3(); v.mesh.getWorldPosition(w); const f=new g.THREE.Vector3(Math.sin(v.heading),0,Math.cos(v.heading)); window.__pose={ex:w.x-f.x*6,ey:2.7,ez:w.z-f.z*6,tx:w.x+f.x*9,ty:1.2,tz:w.z+f.z*9}; })()` },
-  { name: 's104_golden', time: 0.70, ex: -115, ey: 1.7, ez: -120, tx: -115, ty: 2.2, tz: -180 },
+  // s108: the old pose (-115,-120) spawned the camera INSIDE a block (solid
+  // brown frame — s107 known-left 3, a harness bug not a game bug). Moved to
+  // the R(4) street centreline, same heading south as thamel_v.
+  { name: 's104_golden', time: 0.70, ex: R(4) + 3.5, ey: 1.7, ez: -110, tx: R(4) + 3.5, ty: 2.2, tz: -175 },
   { name: 's104_night', time: 0.93, ex: R(4) + 3.5, ey: 1.7, ez: -110, tx: R(4) + 3.5, ty: 2.2, tz: -170 },
   { name: 's104_night_far', time: 0.93, ex: 0, ey: 60, ez: 60, tx: -115, ty: 8, tz: -115 },
   { name: 's104_ring_day', time: 0.5, ex: R(8) + 3.5, ey: 1.7, ez: 140, tx: R(8) + 3.5, ty: 2.0, tz: 205 },

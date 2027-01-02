@@ -39,6 +39,17 @@ uniform float uCloudAmt;
 uniform float uSunsetK;   // 0..1, low-sun window from DayNight
 varying vec3 vDir;
 
+// s108 DIORAMA DOME (aerial carry): vDir is normalized per VERTEX, then
+// linearly interpolated. From a high camera (520 m) the 32x16 dome's
+// triangles are 10+ deg across and sit only ~700-1700 m out, so the
+// interpolated direction is visibly off the sphere inside each triangle —
+// every direction-keyed term (gradient pow(h,0.55), the below-horizon
+// fogband, the cloud plane projection) warped per-triangle and the whole
+// upper half of an aerial frame rendered as pastel faceted polygons.
+// Renormalize per fragment — vertices sit exactly on the sphere, so the
+// renormalized barycentric mix is the exact on-sphere direction.
+vec3 dir = normalize(vDir);
+
 float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise2(vec2 p){
   vec2 i = floor(p), f = fract(p);
@@ -53,7 +64,7 @@ float fbm2(vec2 p){
 }
 
 void main() {
-  float h = clamp(vDir.y, 0.0, 1.0);
+  float h = clamp(dir.y, 0.0, 1.0);
   // Zenith -> horizon; horizon carries a warm dust band (Kathmandu haze)
   vec3 c = mix(horizonColor, topColor, pow(h, 0.55));
   // s47 AERIAL BAND FIX: below the horizon the dome used to keep painting
@@ -80,20 +91,20 @@ void main() {
   // cut (up to ~+0.16) and only wash back to sky by ~+0.34 — the chopped
   // fogged silhouette then melts into matching haze with a soft top edge,
   // the way a real hazy valley swallows its far ranges.
-  c = mix(uFogColor, c, smoothstep(0.16, 0.34, vDir.y));
+  c = mix(uFogColor, c, smoothstep(0.16, 0.34, dir.y));
   // Dust band hugging the horizon, strongest just above it
-  float dust = exp(-abs(vDir.y - 0.02) * 26.0);
+  float dust = exp(-abs(dir.y - 0.02) * 26.0);
   c = mix(c, horizonColor * vec3(1.05, 1.0, 0.9), dust * (1.0 - nightFactor) * 0.4);
   // Directional sunset: a hot amber burn hugging the horizon around the
   // sun's azimuth, fading to a pale rose glow on the opposite side. The
   // old uniform SKY_SUNSET lerp painted the whole dome one flat mauve —
   // real dusk is a gradient around the horizon (s16dusk evidence).
-  float sd = dot(normalize(vec3(vDir.x, 0.0, vDir.z)), normalize(vec3(sunDir.x, 0.0, sunDir.z)));
-  float horiz = exp(-max(vDir.y - 0.03, 0.0) * 6.5);
+  float sd = dot(normalize(vec3(dir.x, 0.0, dir.z)), normalize(vec3(sunDir.x, 0.0, sunDir.z)));
+  float horiz = exp(-max(dir.y - 0.03, 0.0) * 6.5);
   vec3 burn = mix(vec3(0.80, 0.60, 0.66), vec3(1.0, 0.56, 0.26), 0.5 + 0.5 * sd);
   c += burn * uSunsetK * horiz * (0.18 + 0.62 * pow(max(sd, 0.0), 2.5));
   // Sun scatter: broad warm brightening + tight core near the sun
-  float s = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
+  float s = max(dot(dir, normalize(sunDir)), 0.0);
   c += vec3(1.0, 0.72, 0.42) * pow(s, 5.0) * 0.22 * sunGlow * (1.0 - nightFactor);
   c += vec3(1.0, 0.85, 0.55) * pow(s, 60.0) * 0.55 * sunGlow * (1.0 - nightFactor);
   // Slight teal lift high up so the zenith never goes dead-flat
@@ -101,9 +112,9 @@ void main() {
 
   // Cloud layer: fbm on a plane projection of the view ray — no quads, the
   // cloud shapes live in the shader and can never show a sprite boundary.
-  float cfade = smoothstep(0.015, 0.11, vDir.y) * (1.0 - nightFactor) * uCloudAmt;
+  float cfade = smoothstep(0.015, 0.11, dir.y) * (1.0 - nightFactor) * uCloudAmt;
   if (cfade > 0.002) {
-    vec2 cuv = vDir.xz / (vDir.y + 0.20) * 1.5 + vec2(uTime * 0.006, uTime * 0.0025);
+    vec2 cuv = dir.xz / (dir.y + 0.20) * 1.5 + vec2(uTime * 0.006, uTime * 0.0025);
     float n = fbm2(cuv);
     // Softly clustered coverage: clear sky gaps stay genuinely clear
     float cov = smoothstep(0.48, 0.74, n);
@@ -114,14 +125,14 @@ void main() {
     // exactly on the ridge silhouette and read as a SNOW MASSIF (white
     // meringue wall in day shots under monsoon coverage). Distant clouds melt
     // into the horizon tone and thin out right above the rim.
-    float chz = exp(-max(vDir.y - 0.02, 0.0) * 7.0);
+    float chz = exp(-max(dir.y - 0.02, 0.0) * 7.0);
     cloudCol = mix(cloudCol, horizonColor * 1.03 + vec3(0.02), chz * 0.88);
-    cov *= 0.55 + 0.45 * smoothstep(0.02, 0.26, vDir.y);
+    cov *= 0.55 + 0.45 * smoothstep(0.02, 0.26, dir.y);
     c = mix(c, cloudCol, cov * cfade * 0.9);
   }
 
   // Dither kills gradient banding in the dusk sky (8-bit gradients band hard)
-  c += (hash2(vDir.xz * 613.7) - 0.5) * 0.012;
+  c += (hash2(dir.xz * 613.7) - 0.5) * 0.012;
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -421,7 +432,12 @@ export class Sky {
       // 1200 encloses the max camera height (~430 m) within the 1500 far
       // plane; the apron past 1200 m it occludes is >=99% haze, i.e. the
       // same fog colour the dome now paints below the horizon.
-      new THREE.SphereGeometry(1200, 32, 16),
+      // s108: 32x16 -> 64x32. From a high camera the dome surface sits
+      // 700-1700 m out; the renormalized direction above is exact only up to
+      // linear-interpolation error, which scales with triangle solid angle —
+      // near the horizon rows the 32-wide quads were still ~8 deg across.
+      // One extra draw of ~4k tris with depthWrite off is noise.
+      new THREE.SphereGeometry(1200, 64, 32),
       new THREE.ShaderMaterial({
         uniforms: this.domeUniforms,
         vertexShader: DOME_VERT,

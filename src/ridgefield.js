@@ -932,6 +932,19 @@ varying float vFace;
 
 const float TAU = 6.28318530718;
 float hash1(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
+// s108: plain 2D value noise on world-xz cell coordinates (the paddy mosaic
+// block needs interior + district noise; vnRing's mod() lattice trap bit the
+// first cut — fu=1 collapsed the x axis to 1D stripes). Coordinates must be
+// pre-scaled to cells by the caller.
+float vn2(vec2 p, float seed){
+  vec2 iv = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash1(iv.x * 57.31 + iv.y * 131.71 + seed);
+  float b = hash1((iv.x + 1.0) * 57.31 + iv.y * 131.71 + seed);
+  float c = hash1(iv.x * 57.31 + (iv.y + 1.0) * 131.71 + seed);
+  float d = hash1((iv.x + 1.0) * 57.31 + (iv.y + 1.0) * 131.71 + seed);
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
 float vnRing(float tu, float tv, float fu, float fv, float seed){
   vec2 xy = vec2(tu * fu, tv * fv);
   vec2 iv = floor(xy), f = fract(xy);
@@ -1265,7 +1278,14 @@ void main() {
     // from a jittered ~34 m point grid — patch shapes with no preferred
     // direction, bund only along the thin F2-F1 seam.
     vec2 g = vWorld.xz;
-    vec2 gp = g / 34.0;
+    // s108 DOMAIN WARP: the straight 34 m jittered Voronoi quilted the plain
+    // into same-size polygon tiles — the biggest remaining "facet" cue after
+    // the interior mottling landed (cells kept one size, straight edges, full
+    // coverage). Warp the lattice coordinate with a ~130 m noise so cells
+    // stretch to ~19-55 m with ragged, non-parallel edges.
+    vec2 gw = vec2(vn2((g + 550.0) / 117.0, 229.3) - 0.5,
+                   vn2((g + 550.0) / 143.0, 353.9) - 0.5) * 1.1;
+    vec2 gp = g / 34.0 + gw;
     vec2 base_cell = floor(gp);
     float d1 = 1e9, d2 = 1e9;
     vec2 id1 = vec2(0.0);
@@ -1298,8 +1318,57 @@ void main() {
     // the olive base so the band can't read as a cream drape.
     // s48b: 54% stub made the floor a tan sheet; a working valley in season
     // reads mostly growing rice — ~42% grow / 33% stub / 25% ripe.
-    vec3 palb = f1 < 0.42 ? grow : (f1 < 0.75 ? stub : ripe);
+    // s108 CROP DISTRICTS: the per-cell pick made neighbours independent —
+    // from the air the plain resolved as confetti (the strongest remaining
+    // "facet" cue after interior mottling). Real paddies cluster: whole
+    // neighbourhoods plant the same crop. Sample a ~160 m district noise at
+    // the cell centre and blend it 55/45 with the per-cell hash, so fields
+    // group into same-crop patches while keeping per-cell variety.
+    float district = vn2((id1.x * 34.0 + 550.0) / 160.0, 93.1);
+    float pick = mix(f1, district, 0.55);
+    vec3 palb = pick < 0.42 ? grow : (pick < 0.75 ? stub : ripe);
     palb *= 0.90 + 0.20 * hash1(id1.x * 91.7 + id1.y * 47.9 + 5.1);
+    // s108 FLAT-CELL FIX (aerial "diorama dome" carry, ownership PROVEN by
+    // the first cut: keying this block changed exactly the condemned facet
+    // field — the "sky-dome polygons" were these Voronoi cells all along;
+    // 34 m at the ring-aerial's ~320 m sightline is ~140 px, the observed
+    // facet size). First cut also FAILED its own judgment: fu=1.0 collapsed
+    // vnRing's x-lattice (mod(iv.x,1)=0 -> 1D z-stripes) so cells stayed
+    // flat, and a +-18% r-boost turned the hue lean into pink/mint confetti.
+    // This cut: a real 2D value noise (own bilinear hash, no vnRing mod
+    // trap) at 12 m + 30 m for interior wet/dry mottling; per-cell cultivation
+    // rows along a per-cell angle (~3.2 m, band-limited); hue lean capped at
+    // +-12% and swung toward wet-green/dry-tan, never pink. Keyed on
+    // plainAir so the accepted street reads stay untouched.
+    if (plainAir > 0.02) {
+      vec2 mc = (g + 550.0) / 12.0;
+      vec2 mi = floor(mc), mf = fract(mc);
+      vec2 mu = mf * mf * (3.0 - 2.0 * mf);
+      float mA = hash1(mi.x * 57.31 + mi.y * 131.71 + 311.7);
+      float mB = hash1((mi.x + 1.0) * 57.31 + mi.y * 131.71 + 311.7);
+      float mC = hash1(mi.x * 57.31 + (mi.y + 1.0) * 131.71 + 311.7);
+      float mD = hash1((mi.x + 1.0) * 57.31 + (mi.y + 1.0) * 131.71 + 311.7);
+      float mot = mix(mix(mA, mB, mu.x), mix(mC, mD, mu.x), mu.y) * 0.65;
+      vec2 sc = (g + 550.0) / 30.0;
+      vec2 si = floor(sc), sf = fract(sc);
+      vec2 su = sf * sf * (3.0 - 2.0 * sf);
+      float sA = hash1(si.x * 57.31 + si.y * 131.71 + 819.1);
+      float sB = hash1((si.x + 1.0) * 57.31 + si.y * 131.71 + 819.1);
+      float sC = hash1(si.x * 57.31 + (si.y + 1.0) * 131.71 + 819.1);
+      float sD = hash1((si.x + 1.0) * 57.31 + (si.y + 1.0) * 131.71 + 819.1);
+      mot += mix(mix(sA, sB, su.x), mix(sC, sD, su.x), su.y) * 0.35;
+      palb *= 1.0 + (mot - 0.5) * 0.34;
+      // cultivation rows: stripes across the cell along a per-cell angle,
+      // ~3.2 m spacing, soft-banded so mip can melt them cleanly at range
+      float ang = f2 * 6.2832;
+      float rows = sin(dot(g, vec2(cos(ang), sin(ang))) * (6.2832 / 3.2) + f1 * 10.0);
+      palb *= 1.0 + smoothstep(0.2, 0.9, rows) * 0.10 - 0.05;
+      // wet/dry hue lean per cell: greener where wet, dustier where dry
+      float hueK = (f2 - 0.5) * 2.0;
+      palb.r *= 1.0 + hueK * 0.10;
+      palb.g *= 1.0 + hueK * 0.14;
+      palb.b *= 1.0 - hueK * 0.08;
+    }
     // s89 NOON PLAIN CUT (root cause by elimination: the s89b outer-ring
     // Lambert x0.28 cut moved the composited plain ZERO points — the plain
     // the mountain cams see is THIS mosaic, repainted AFTER the s88 frontBody
