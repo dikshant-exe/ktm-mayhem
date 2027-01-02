@@ -5489,3 +5489,30 @@ not a missing-texture bug, it is arithmetic.
   re-judge after the rebalance; (3) street emptiness is the recycle-near-
   player probe artifact (s100) but boot streets still LOOK empty in detached
   frames — needs a player-teleported census shot.
+
+## Session 103 (cont) — carry 3 closed: the gameplay census; the emptiness was
+## the probe, and the harness learned a screenshot lesson
+- [x] GAMEPLAY CAMERA CENSUS (tools/s103_census.mjs): teleport the player to
+      three streets at DEFAULT boot time, pump 480 sim frames with the
+      renderer noop'd, restore render, screenshot the game's own chase cam.
+      centre main road: 305 peds / 28 vehicles / bus+car crossing / shops;
+      stupa square: 345 peds / 22 vehicles; Thamel corridor (-46,-110): 16
+      peds / 13 vehicles / banner / market stalls / signboards. Streets are
+      NOT empty in gameplay — the s100 recycle-artifact verdict re-confirmed
+      with the real camera. Remaining minor carry: the Thamel corridor run
+      (centre square excluded) holds fewer peds than the square — density
+      tuning only if perf2 stays in band (peds are skinned meshes; 324 live
+      at the square already).
+- Harness lessons: (1) under the pump harness the RAF loop is frozen — after
+  noop-pumping, the canvas still shows the pre-boot CLEAR COLOUR (uniform
+  navy looks exactly like a broken teleport). Call
+  g.renderer.render(scene, camera) explicitly after restoring render before
+  page.screenshot. (2) player model is g.player.model, not .mesh — teleports
+  must copy BOTH pos and model.position. (3) peds/vehicles/cows expose
+  .model/.mesh/.group/.pos variably — census accessors must try all four.
+- Golden-hour carry (2) also closed: open-corridor poses at 0.70-0.72 +
+  dusk 0.82 re-judged PASS (tools/s103_golden.mjs) — the s81c dimness worry
+  did not materialise after the noon rebalance.
+- Open carries now: mountains' flat low-poly read + straight-ish snowline at
+  distance (heavily calibrated s45-s91 shader — do not touch without
+  term probes); Thamel corridor ped density (perf-gated).
