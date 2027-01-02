@@ -5679,3 +5679,14 @@ fringe), and confirmed the ziggurat notch carry. All three owned and fixed:
   every detached-camera tool — key render-affecting state on the camera being
   rendered. (2) TDZ: pushing to a const declared later in the module is a
   boot crash; declare shared arrays before their first push site.
+- Final sweep verdict: mtn street (the session's condemned pose) now reads as
+  real massifs over clean rounded foothills — curtains, notch, specks all
+  gone; boot/stupa, night, night_far hold; aerial sky clean. Known-left for
+  the next session, ranked: (1) the aerial's "diorama dome" read — pastel
+  faceted sky-dome polygons fill the upper half from high cams, and the tan
+  field-belt rectangles on the plain are flat; both are the s101/s106
+  accepted aerial state, untouched this session. (2) thamel_v sweep pose is
+  an EMPTY block (no traffic/peds/signs visible) — either the pose or a real
+  thin block; needs a census before rebuilding anything. (3) the s104_golden
+  sweep pose spawns the camera inside a building (solid-brown frame) — a
+  test-harness bug, not a game bug; move the pose to the street centreline.
