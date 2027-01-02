@@ -2178,6 +2178,33 @@ export function buildRidgeField(scene) {
     }
   }
 
+  // s107 ARETE RELAX (the s106 "ziggurat notch" carry, root cause s106's
+  // own diagnosis: an s91 face-plane max() junction — a straight diagonal
+  // arete at constant slope — sampled on the mesh grid quantizes into
+  // UNIFORM risers + treads; from the street the eye reads 10+ identical
+  // steps as a stepped pyramid because haze suppresses every competing
+  // cue. The s104 AZ-2048 fix shrank the steps to ~2 px but kept them
+  // perfectly regular, which is exactly the tell.) Band-limit the stored
+  // height in azimuth with a 1-2-1 kernel (applied twice, wrap-safe): a
+  // 1-cell stair becomes a two-ramp chamfer and the diagonal reads as a
+  // line. Flutes span 12-60 az cells (s94 kernel math) and radial gullies
+  // live in the radial direction — both survive a 2-cell az blur; the
+  // detailed normals bake AFTER this from the relaxed grid, so shading
+  // stays consistent with the relaxed form. ?hrelax=0 reverts for A/B.
+  if (new URLSearchParams(typeof location !== 'undefined' ? location.search : '').get('hrelax') !== '0') {
+    const HR = new Float32Array(AZ * RRt);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let j = 0; j < RRt; j++) {
+        const base = j * AZ;
+        for (let i = 0; i < AZ; i++) {
+          const im = base + (i + AZ - 1) % AZ, ip = base + (i + 1) % AZ;
+          HR[base + i] = (H[im] + 2 * H[base + i] + H[ip]) * 0.25;
+        }
+      }
+      H.set(HR);
+    }
+  }
+
   // s94 MACRO NORMALS: a second normal set baked from a LOW-PASS copy of the
   // height grid (flutes smoothed out), blended into vNorm by camera distance
   // in the vertex shader (see FIELD_VERT for the root-cause story). The
