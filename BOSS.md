@@ -5590,3 +5590,50 @@ white shroud over a flat slate cone, and the green rim silhouettes step.
   structure under judgment — bisect through the post-knee values, or scale
   before returning. (4) RenderPass keeps its own camera; swapping g.camera
   does nothing — set passes.find(p => p.isRenderPass).camera.
+
+## Session 106 (this env) — the ring-aerial radial-ray carry (s101(b)) closed:
+## the "god-ray fan" is the frib ribbon family seen end-on — rock side AND
+## snow side — melted with one camera-height key (hbK)
+Fresh s104_sweep (18 poses) on the committed s105 state: streets/night/boot
+stupa square hold; the aerial carries condemned again (s104_ring_aerial: broad
+light wedges across the haze ring + comb fringe). Owned it layer by layer —
+recorded so the dead ends aren't retraced:
+- DEAD ENDS (each measured, not eyeballed): painted-albedo killfields moved
+  nothing (and paintmax's frontBody replace has gone STALE — pattern lacks the
+  s101 `(1.0 - plainAir)` tail — silent no-op, the s105 lesson bites again);
+  the s48b apron gully carve (?aprongully=0, new knob) is NOT the owner;
+  detGate relief + normtest=horiz + azmute=full all no-ops; scene.override
+  Material never takes (the game resets it — don't use that arm here).
+- GROUND TRUTH: raycast through ray pixels (tools/s106_gt) — every one hits
+  ridgeField. Gate-field masks (tools/s106g, s105_mask pattern with MISS
+  reporting): m_rockrib paints the exact ray fan.
+- ROOT CAUSE: the s105 frib warped-ribbon field elongates RADIALLY (fw*1.5
+  az cells ~20 m x y2/120 r cells 120 m). Street cams see the giants side-on
+  at 600-900 m where azFade ~ 0 (rockRib nearly dead) — but a high cam sits
+  300-400 m from the band where azFade ~ 1, so the whole ribbon system
+  projects END-ON as a fan of god-rays converging at the city. The snow-side
+  twins (faceCouloir/couloirTot/gullyShade/rockThrough cores) share frib —
+  the s106i proof: rockRib masked ~0 post-melt and the rays were UNCHANGED.
+- FIX: one camera-height key, hbK = clamp(uHazeBase/235) (1 street, ~0 from
+  any high cam; hoisted above the couloir block), melting the whole
+  frib-anchored family to a texture residual: rockRib 0.15, rockGully 0.35,
+  pat 0.35, couloirTot 0.15, gullyShade 0.15, faceCouloir rock-through 0.15.
+  Street giants byte-identical (hbK=1 → all melts = x1); the s105 "aerial
+  keeps accepted smooth caps" precedent extended to bodies.
+- Verdict (s106j shots): ring aerial's ray fan GONE — outer band reads as
+  soft hazed plain; mtn street unchanged (couloirs live). Known-left, new:
+  the stepped "ziggurat" notch on the mid-ridge silhouette (s106j_notch_crop,
+  3x) survived the s104 AZ-2048 fix — reads as an s91 authored face-plane
+  boundary crossing the bake lattice (uniform risers + flat top = straight
+  arête aliased by the grid), not mesh aliasing. Also carried: rim stubble
+  ring (scrub specks, accepted s102 margin read), rock-body ravine contrast
+  retune (s105 low).
+- Gates: build passes; bughunt/story/perf below.
+- Harness lessons: (1) runtime shader PATCH probes (s105_mask pattern) beat
+  killfield replaces — they report MISS instead of silently no-oping, and
+  one boot serves many arms; the URL killfields have rotted in two places
+  (aerialfloor constants, paintmax frontBody). (2) A term's mask matching a
+  visual pattern is NOT ownership — faceCouloir and rockRib share the frib
+  field, so the rock-side kill alone fixed nothing; mask the SURVIVING
+  render, not just the candidate. (3) scene.overrideMaterial is reset by
+  the game loop — geometry-only arms must pick another route.

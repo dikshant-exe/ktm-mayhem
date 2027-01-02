@@ -336,6 +336,7 @@ const PEAKS = [];
 // (guarded: Node-side probes import heightAt without a location).
 let _frontGeoOff = false;
 let _peakGeoOff = false;
+let _apronOff = false;
 
 // Azimuth buckets: peakField runs ~184k times per bake and scrub/teleport
 // probes call it too; scanning all ~170 peaks per sample was ~1 s of
@@ -813,7 +814,9 @@ export function heightAt(az, r) {
   // spacing at the apron, meandered, per-gully depth picked by a second
   // lattice; spurs between gullies lift slightly so the cuts read.
   const apron = smooth(355, 430, r) * (1.0 - smooth(540, 680, r));
-  if (apron > 0.001) {
+  // s106 DEBUG: ?aprongully=0 drops the apron drainage carve — ownership test
+  // for the ring-aerial radial rays (the s101(b) carry).
+  if (apron > 0.001 && !_apronOff) {
     const gw = (vnL(t, r / 130, 60, 2, SEED + 555) - 0.5) * 3.2;
     const gx = t * 61 + gw;
     const tri = Math.abs((((gx % 1) + 1) % 1) * 2 - 1); // 1 at gully centre-line
@@ -1194,6 +1197,14 @@ void main() {
   // v4: fade starts closer — the 280-750 band still left dither speckles
   // on the far ring from a 430 m aerial (s46v2_aerial_high).
   float far = smoothstep(160.0, 620.0, dist);
+  // s106 HIGH-CAM RAY KEY (root cause, tools/s106g_m_rockrib + s106i masks):
+  // hbK = camera-height key, 1 at street (uHazeBase 235), ~0 from any high
+  // camera. The whole frib/flute-anchored stripe family — rockRib, rockGully,
+  // pat, couloirTot, gullyShade, faceCouloir rock-through — reads as a fan of
+  // radial god-rays from a high cam (the ribbons elongate RADIALLY: 20 m az
+  // x 120 m r cells), while street cams see side-on ravines. Melts below key
+  // on this.
+  float hbK = clamp(uHazeBase / 235.0, 0.0, 1.0);
   // s48b: far starts melting at 160 m — right for the snow-dither and paddy
   // fades, but the SAME curve drove the relief (detGate) and lit/shade
   // contrast (wrap compression) fades, so the 400-700 m foothill band lost
@@ -1624,6 +1635,11 @@ void main() {
                     * smoothstep(0.22, 0.50, fCourse)
                     * (1.0 - far * 0.18);
   float couloirTot = max(couloir, faceCouloir * giantBand);
+  // s106 HIGH-CAM RAY MELT: the snow-side twin of the rockRib melt —
+  // faceCouloir rides the same radial-elongated frib field and is why the
+  // ring-aerial rays survived the rock-side kills (s106i mask: rockRib ~0,
+  // rays unchanged). One melt for the whole shade family.
+  couloirTot *= mix(1.0, 0.15, 1.0 - hbK);
   // s64 WIND-SCOUR: irregular patches where the cap thins to bare rock
   // (steep-biased, hard thresholded). Without any rock through the snow the
   // cap is one continuous white blanket — the "pasted cardboard" read.
@@ -1849,6 +1865,8 @@ void main() {
   // cap shows two disjoint drip families).
   gullyShade *= mix(1.0, (0.30 + 0.70 * smoothstep(0.30, 0.62, gCourse))
                        * mix(0.55, 1.20, gDepth), giantBand);
+  // s106 HIGH-CAM RAY MELT (see hbK above).
+  gullyShade *= mix(1.0, 0.15, 1.0 - hbK);
   snowCol = mix(snowCol, snowShadow, snowK * gullyShade * 0.80);
   // Bare rock in the deepest cuts and the scoured patches: snow must BREAK
   // somewhere, or the whole cap reads as one continuous white sheet.
@@ -1879,6 +1897,9 @@ void main() {
   // (aerial keeps the accepted smooth caps).
   rockThrough = max(rockThrough, smoothstep(0.55, 0.85, faceCouloir) * giantBand
                   * (1.0 - smoothstep(450.0, 700.0, dist)));
+  // s106 HIGH-CAM RAY MELT (see hbK above): the gneiss cores ride the same
+  // radial ribbon field.
+  rockThrough *= mix(1.0, 0.15, 1.0 - hbK);
   snowCol = mix(snowCol, snowRock, snowK * rockThrough);
   col = mix(col, snowCol, snowK);
   // s82 ROCK GULLY SHADE (the gameplay-camera half of the "smooth-pale body"
@@ -1901,6 +1922,8 @@ void main() {
   float frontK = (1.0 - giantBand) * smoothstep(400.0, 470.0, rBand);
   float rockGully = mix(smoothstep(0.10, 0.30, vFlute), smoothstep(0.13, 0.19, vFlute), frontK)
                   * mix(1.0 - far * 0.3, 1.0, giantBand);
+  // s106 HIGH-CAM RAY MELT (see the hbK definition above).
+  rockGully *= mix(1.0, 0.35, 1.0 - hbK);
   // s90: the rock side of the same intermittence (bare-rock gully shade on
   // the giants' slate bodies — third drip family if left uniform).
   rockGully *= mix(1.0, (0.30 + 0.70 * smoothstep(0.30, 0.62, gCourse))
@@ -1921,6 +1944,16 @@ void main() {
   // (s105 base crop: smooth slate gradient, no interior).
   float rockRib = min(smoothstep(0.26, 0.40, frib) * mix(1.0, 2.2, giantBand), 1.0)
                 * (1.0 - snowK) * (1.0 - far * 0.15);
+  // s106 HIGH-CAM RAY MELT (the s101(b) ring-aerial radial-ray carry, root
+  // cause measured with gate-field masks, tools/s106g_m_rockrib): the frib
+  // ribbons elongate RADIALLY (20 m az x 120 m r cells) — correct as ravines
+  // on a street cam's side-on view of the giants, but any high camera sits
+  // close enough to the band (azFade ~1 at 300-400 m, where street cams see
+  // azFade ~0) that the whole ribbon system projects as a fan of god-rays
+  // converging at the city. Same failure family as s101's painted drainage
+  // rays, one band higher. melt keyed on hbK (camera height: 1 street, 0
+  // high) — a hair of texture stays so the body isn't dead flat from drones.
+  rockRib *= mix(1.0, 0.15, 1.0 - hbK);
   col = mix(col, col * vec3(0.50, 0.57, 0.78), rockRib * mix(0.50, 0.95, giantBand) * azFade);
   // s21 edge view: lit faces saturated to pure white (lit rock > 1.5 raw)
   // and the whole giant band read as one cream sheet. Soft highlight knee
@@ -1935,7 +1968,7 @@ void main() {
             * vnRing(t2, y2 / 90.0, 120.0, 1.0, 21.7);
   // s46 v3: 0.75 -> 0.5 — the broad soft blobs resolved as dark smudge
   // stains over the smoothed midband (v2 north/west verdict).
-  col *= mix(1.0, 0.84 + pat * 0.30, 0.5 * azFade);
+  col *= mix(1.0, 0.84 + pat * 0.30, 0.5 * azFade * mix(1.0, 0.35, 1.0 - hbK));
 
   // Alpenglow on the sun-side flanks at low sun (kept).
   float flank = clamp(0.5 + 0.5 * cos(az - sunAz), 0.0, 1.0);
@@ -1974,7 +2007,8 @@ void main() {
   // leaving a pale sagging drape. Near-band relief must stay readable.
   // Gated by uHazeBase so high cameras (anchor 0) keep the full-haze plain
   // that hides the ground-disc seam.
-  float hbK = clamp(uHazeBase / 235.0, 0.0, 1.0);
+  // (hbK itself is defined earlier — s106 moved it up above the rockGully /
+  // rockRib block so the high-cam ray melts can key on it.)
   // s84 SATIN GIANTS (the s82/s83 carry, judged again in s84_noon_street):
   // the far cap rose to 1.0 — the giants sat at full haze and every body
   // term died under it. The lost session's cap at 0.85 measured NO visible
@@ -2077,6 +2111,9 @@ export function buildRidgeField(scene) {
     _frontGeoOff = new URLSearchParams(location.search).get('frontgeo') === '0';
     _peakGeoOff = new URLSearchParams(location.search).get('peakgeo') === '0';
   } catch { _frontGeoOff = false; _peakGeoOff = false; }
+  try {
+    _apronOff = new URLSearchParams(location.search).get('aprongully') === '0';
+  } catch { _apronOff = false; }
   // s104 MESH RESOLUTION (the silhouette stair-step carry): at AZ 1280 the
   // azimuth cell is 3.9 m at the giant band — ~3.4 px from a 240 m aerial and
   // 1-2 px from the street, and every diagonal silhouette resolved as a
@@ -2367,8 +2404,27 @@ export function buildRidgeField(scene) {
   // pre-s101 aerial regime (term-isolation A/B for the pancake carry).
   if (new URLSearchParams(location.search).get('aerialfloor') === '0') {
     mat.fragmentShader = mat.fragmentShader.replace(
-      'float plainAir = vert * (1.0 - smoothstep(10.0, 25.0, y));',
+      'float plainAir = vert * (1.0 - smoothstep(14.0, 30.0, y));',
       'float plainAir = 0.0;');
+  }
+  // s106 DEBUG: ray bisect at the ring-aerial pose. ?killfield=kfalb0 flattens
+  // the composed albedo after the field-mosaic block; ?killfield=kfcol0
+  // flattens the lit colour just before the haze mix; ?killfield=kfhz0 drops
+  // the haze mix entirely. Whichever arm kills the plain rays owns them.
+  if (killField === 'kfalb0') {
+    mat.fragmentShader = mat.fragmentShader.replace(
+      'alb *= 1.0 - gulK * 0.15 * azFade;',
+      'alb = vec3(0.35, 0.36, 0.30);\n  alb *= 1.0 - gulK * 0.15 * azFade;');
+  }
+  if (killField === 'kfcol0') {
+    mat.fragmentShader = mat.fragmentShader.replace(
+      'col = mix(col, hazeTint, clamp(hz, 0.0, 1.0));',
+      'col = vec3(0.5);\n  col = mix(col, hazeTint, clamp(hz, 0.0, 1.0));');
+  }
+  if (killField === 'kfhz0') {
+    mat.fragmentShader = mat.fragmentShader.replace(
+      'col = mix(col, hazeTint, clamp(hz, 0.0, 1.0));',
+      'col = mix(col, hazeTint, 0.0);');
   }
   // s94 DEBUG: ?macronorm=0 reverts the vertex shader to the raw baked
   // normals; ?macronorm=full forces pure aMacro (diagnoses whether band
