@@ -5523,3 +5523,70 @@ not a missing-texture bug, it is arithmetic.
   down for corridor density up with no net gain and +0 perf cost accepted.
   CLOSED as calibrated tradeoff, not a defect. Re-open only with a
   street-view census sweep, not a single-frame judgment.
+
+## Session 105 (this env) — the satin-giant carry closed at term level: the
+## bands were the s64 rock-through product half-melted at the near giants'
+## distance, and the "gully system" that was supposed to carry the caps does
+## not exist on the s91 faces at all
+Continued the first unfinished phase per the boss rule: all six boxes are
+checked, so the committed state got a fresh harsh sweep (tools/s104_sweep.mjs,
+18 poses incl. boot-default live cam). Verdict: streets/night/crowds/aerial
+hold; the weakest element is the open s103 carry — the giants read as a smooth
+white shroud over a flat slate cone, and the green rim silhouettes step.
+- Method note: every probe this session renders the RAW renderer (no composer)
+  at the s99 mountain pose (0,1.7,-238 -> 0,90,-800, haze anchor 235) with
+  __setPaused(true) — re-use tools/s105_probe.mjs (kill/A-B crops + pixel
+  stats) and tools/s105_mask.mjs (gate-field grayscale census) before touching
+  ridgefield again.
+- [x] ROOT CAUSE 1 — gate placement: giantBand ramped 600-720 while the giants
+      sit at r 540-880 (s45's own placement). The NEAREST, most-visible massif
+      took giantBand ~0 and the foothill vFlute gates s84 proved dead. Kills of
+      couloir/gully/buttress moved ZERO pixels (measured, not eyeballed).
+      Fix: ramp 540-660.
+- [x] ROOT CAUSE 2 — the faces have no gullies: mask census (vFlute*4) shows
+      the giant rendering SOLID BLACK — vFlute = 0 across the entire visible
+      face, because the s91 authored planes own it. s80's "front-lit giants
+      are carried by their gully system" is vacuous there; couloir/gullyShade/
+      buttress were structurally dead no matter the gates. Fix: faceCouloir —
+      a warped ribbon field (fw = t2 + y2*0.00006 meander = ~15 deg slant; the
+      first cut's 0.0009 = 76 deg rendered horizontal streaks) with a hard
+      70 m course dropout (smoothstep 0.22-0.50), painting cold-shadow
+      couloirs on the giant band. The first cut also reused the broad 240 m
+      gCourse, which left every ribbon one strength top-to-bottom = the s90
+      parallel-drip read; the finer dropout fixes it.
+- [x] ROOT CAUSE 3 — the terrace bands: a LONG bisect (term kills x12, colour
+      stages A-D, constant-lighting-normal, constant mix factor, flat-grey
+      shader, clouds off — do NOT repeat this ladder) pinned them to
+      snowK * rockThrough: the s64 rib/wind-scour breaks, kept at 50-0%
+      strength by the s70 250-450 m melt ramp exactly where the near giant's
+      cap sits (300-450 m), rendering as contour-parallel terraced stripes.
+      The s70 melt rationale (few-px aliasing) was right about 450+ and wrong
+      below it — the field terraces long before it aliases. Fix: melt
+      completes at 300 m; intentional rock structure = faceCouloir cores
+      (smoothstep 0.55-0.85) opened as dark gneiss through the snow.
+- [x] Supporting edits: rockRib rides the warped ribbon field (0.26-0.40
+      threshold, strength 0.50-0.95 on the band) so snow and rock read as ONE
+      carved system; strata's 15% face ghost retired (s91d's "sterile slabs"
+      is answered by the couloirs now — the ghost resolved as contour rows at
+      street range); snowCalm/farCalm burial completed by r 620/640 (the
+      partial band left fine det lit as terraces on the near giant).
+- Verdict (re-shot sweep): s104_mtn giants read as real massifs — smooth snow
+  with carved couloirs, ragged hems, faceted shoulders; drive/boot/centre
+  street views show structured peaks behind the skyline; aerial/dusk/night/
+  monsoon unchanged or better. Known-left: the ring-aerial radial-ray carry
+  (s101(b)) is still visible from high cams; rock body could take more
+  ravine contrast (the ribbon field now exists — retune thresholds before
+  adding new families).
+- Gates: build passes; bughunt 40s bad:[] ERRORS none, all finite, 129
+  vehicles; story end-to-end 7/7, Rs 3350, posOk; perf2 desktop 9089/9.88M,
+  phone 2465/4.21M — inside the band (phone tris a hair above the s103 low,
+  inside the spawn-variance monitor).
+- Harness lessons: (1) killfield kills apply String.replace SILENTLY — a
+  non-matching pattern is an invisible no-op; always confirm a "dead term"
+  with the mask of its gate field before concluding it never fires. (2) A
+  grayscale mask of a 0.85-1.0 field is indistinguishable from 1.0 — scale
+  masks ((snowK-0.8)*5) when the interesting range is narrow. (3) Early-
+  return probes of HDR intermediates (snowCol ~1.85) saturate and HIDE the
+  structure under judgment — bisect through the post-knee values, or scale
+  before returning. (4) RenderPass keeps its own camera; swapping g.camera
+  does nothing — set passes.find(p => p.isRenderPass).camera.
