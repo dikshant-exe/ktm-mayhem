@@ -35,6 +35,28 @@ import { createPost } from './post.js';
 const isCoarse = matchMedia('(pointer: coarse)').matches;
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
+// s107 SKY FLOATERS (ring_aerial carry): the outskirt scrub ring and farm
+// huts sit at r 258-423 on a terrain disc that reads as a haze-rimmed dome
+// from any high camera. The FAR-SIDE props (670 m away, 21 deg down) project
+// ABOVE the full-haze rim band (29+ deg down) and render as dark clods and
+// red-roof quads floating in the sky (s107_aerial_specks crops); the nearest
+// scrub combs the rim as a hairy fringe. No prop placement fixes this — at
+// 260 m up every outskirt distance is above the rim — so the props fade out
+// above 60 m render-camera height (physically right: through full haze 1-2 m
+// props are sub-pixel from the air; the gameplay chase cam never exceeds
+// ~10 m). Keyed on the camera ACTUALLY BEING RENDERED — the sweep tools
+// render detached cameras, so a game-camera check (cullStatic) never fired
+// there. Render-path wrapper, not cullStatic: EffectComposer.render reaches
+// renderer.render through this same own-property, and the harness render-
+// disable pattern captures/restores whatever is assigned at probe time, so
+// the wrap composes with both.
+let _realRender = renderer.render.bind(renderer);
+renderer.render = (scene, cam) => {
+  const y = cam ? cam.position.y : 0;
+  if (y > 60) { for (const m of outskirtProps) m.visible = false; }
+  else if (y <= 52) { for (const m of outskirtProps) m.visible = true; }
+  return _realRender(scene, cam);
+};
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarse ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -321,6 +343,9 @@ const m4 = new THREE.Matrix4();
 // (same detail texture, gray-green valley tone, sits 1cm above the base
 // ground so it wins only out here) mutes it without touching in-city dirt.
 // Never reached by gameplay (bounds clamp at WORLD.half — 244 since s44).
+// s107: 1-2 m outskirt props (scrub ring + farm huts) fade out from high
+// cameras — see the renderer.render wrap near the top.
+const outskirtProps = [];
 {
   // Dedicated outer-valley texture: muted tan-olive base with BIG soft
   // blotches (the macro-overlay character that used to mute the plain — the
@@ -458,6 +483,7 @@ const m4 = new THREE.Matrix4();
     scrubGeo.computeVertexNormals();
   }
   const scrub = new THREE.InstancedMesh(scrubGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), N);
+  outskirtProps.push(scrub);
   const TAU = Math.PI * 2;
   // s47b: the s46 dark-olive set resolved as BLACK crumpled-paper chips
   // scattered over the tan plain (west eye: a near-black lump on the road
@@ -585,6 +611,7 @@ const m4 = new THREE.Matrix4();
     roofs.receiveShadow = false; roofs.castShadow = false;
     walls.computeBoundingSphere(); roofs.computeBoundingSphere();
     scene.add(walls); scene.add(roofs);
+    outskirtProps.push(walls, roofs); // s107 high-cam fade (see cullStatic)
     // a few scrub clumps right around each farmstead (dooryard bushes)
     // s79 FLOAT FIX: same normalised-floor sink as the main scatter, and
     // inward jitter clamped past the city corner (bushes used to reach

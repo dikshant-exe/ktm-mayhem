@@ -5637,3 +5637,45 @@ recorded so the dead ends aren't retraced:
   field, so the rock-side kill alone fixed nothing; mask the SURVIVING
   render, not just the candidate. (3) scene.overrideMaterial is reset by
   the game loop — geometry-only arms must pick another route.
+
+## Session 107 (this env) — three s106 carries closed: foothill curtains,
+## ziggurat notch, aerial sky floaters
+Fresh s104_sweep on the committed s106 state re-condemned the mtn street pose
+(regular vertical curtain stripes down the whole foothill band), the aerial
+(dark clods + red-roof quads floating in the sky past the dome rim, hairy rim
+fringe), and confirmed the ziggurat notch carry. All three owned and fixed:
+- CURTAINS (tools/s107_mask census, mtn pose, patch arms with MISS reporting +
+  a per-column high-pass luminance metric): rockrib0 kill removes the stripes
+  (metric 1.27 -> 0.90, visually gone); pat/rockGully/det/rocktex/butt/sun
+  kills move nothing. GEOMETRY of the gate stack explains why: azFade dies at
+  560 m cam distance, so rockRib's s84 0.50 strength floor — the only part of
+  the paint alive below giantBand — is the ONLY rockRib output any street cam
+  can ever see, and it paints the sub-540 m foothill front as regular frib
+  columns. Fix: floor re-keyed mix(0.0, 0.95, giantBand). Giants (their
+  ravines at giantBand ~1 inside 560 m) byte-similar old/new.
+- ZIGGURAT NOTCH: s106's own diagnosis (s91 face-plane arete crossing the bake
+  lattice) is the whole story — a straight diagonal max() junction at constant
+  slope sampled per grid column yields UNIFORM risers+treads; s104's AZ-2048
+  shrank them to ~2 px but kept them perfectly regular, and haze suppresses
+  every competing cue. Fix: two wrap-safe 1-2-1 azimuth passes on the baked
+  height grid (chamfer every 1-cell stair), BEFORE the detailed-normal bake so
+  shading stays consistent. Flutes span 12-60 az cells (s94 kernel math), so
+  they survive. ?hrelax=0 reverts. Verdict: stepped pyramid gone, crest reads
+  as eroded rock; other silhouettes a touch more natural, giants crisp.
+- SKY FLOATERS: NOT paint, NOT the ridge shader — the OUTSKIRT PROPS (scrub
+  ring + farm huts, r 258-423). From a high cam the far-side props (670 m out,
+  21 deg down) project ABOVE the full-haze rim band (29+ deg down); no prop
+  placement can fix it (at 260 m up every outskirt distance is above the rim).
+  Fade the whole band above 60 m render-camera height, keyed on the camera
+  ACTUALLY BEING RENDERED: a renderer.render wrap at startup (cullStatic never
+  fired for the sweep's detached cams). EffectComposer reaches renderer.render
+  through the same own-property; harness render-disable captures/restores the
+  wrap, so it composes with both. Verdict (s107_aerial): sky clean; the
+  remaining rim fringe is foothill-cone tips in the haze band — terrain, reads
+  as distant hills, accepted.
+- Gates: build passes; bughunt clean; story 7/7 Rs 3350 posOk; perf desktop
+  9223/9.71M, phone 2897/4.34M — inside the spawn-variance band.
+- Harness lessons: (1) visibility keyed on the game camera is invisible to
+  every detached-camera tool — key render-affecting state on the camera being
+  rendered. (2) TDZ: pushing to a const declared later in the module is a
+  boot crash; declare shared arrays before their first push site.
