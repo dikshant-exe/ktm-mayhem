@@ -1389,7 +1389,13 @@ void main() {
   // s46: dither melts out with distance — near views keep the ragged line,
   // aerial views get a smooth band instead of polka dots.
   float dn = vnRing(t2, y2 / 45.0, 110.0, 1.0, 47.9) * 0.6
-           + vnRing(t2, y2 / 95.0, 230.0, 1.0, 83.3) * 0.4;
+           + vnRing(t2, y2 / 95.0, 230.0, 1.0, 83.3) * 0.4
+  // s104 HEM RAGGEDNESS: the 45/95 m octaves leave the far snowline one
+  // gentle wave (the aerial hem read as a smooth sweeping curve — the
+  // "straight-line hat" edge). A ~20 m vertical octave adds the jagged
+  // finger/rib rhythm real snowlines carry; it is 5-9 px at giant distance,
+  // above the s64c aliasing floor, and keys as pure threshold dither.
+           + (vnRing(t2 * 2.4 + 0.7, y2 / 20.0, 280.0, 1.0, 97.9) - 0.5) * 0.5;
   // s80: the full dither melt (1.0 - far) straightened every giant's
   // snowline into a perfect horizontal contour at range — the painted-band
   // read in the s80 crops (a 600 px dead-straight edge across the left
@@ -1400,7 +1406,12 @@ void main() {
   // front-lit giant (s81 crop) — real snowlines are crisp to their ragged
   // edge. Tighten to 14 m and keep more dither wander at range (melt 0.5 ->
   // 0.35, amp 24 -> 30): a hard but crooked line, never a straight contour.
-  float line = 172.0 + (dn - 0.5) * 30.0 * (1.0 - far * 0.35);
+  // s104: the s104 aerial still feathered the hem — the 14 m band is 12 px at
+  // giant distance, and 65% dither retention left one gentle wave. Keep 85%
+  // of the wander at range and tighten the transition to ~8 m there (near
+  // views keep the accepted 14 m: the far tighten keys on the far term alone).
+  float line = 172.0 + (dn - 0.5) * 30.0 * (1.0 - far * 0.15);
+  float snowBand = mix(14.0, 8.0, far);
   // s64c SUMMIT TEETH FIX (root cause found by zooming 5x + term bisection):
   // the steep-shed gate aliased on distant narrow summits — the baked
   // per-vertex steepness flickers above/below the 0.62-0.40 threshold at
@@ -1417,7 +1428,7 @@ void main() {
   // distance (dark gneiss through the s84 albedo), cone tips keep the
   // anti-alias melt.
   shed = mix(shed, 1.0, far * 0.85 * (1.0 - faceOwn * 0.9));
-  float snowK = smoothstep(line, line + 14.0, y) * shed;
+  float snowK = smoothstep(line, line + snowBand, y) * shed;
   // s73 PATCHY SNOW (the cardboard/satin verdict, fresh sweep): above the
   // line the snow still painted ONE continuous blanket — elevation-keyed
   // coverage with no spatial structure, so every cap was a smooth white
@@ -1749,7 +1760,19 @@ void main() {
   // the crisp snow wrap is what turned the surviving flute normals into
   // white-on-white drips. Mean-compensated in the snowCol sun term below.
   wrapS = mix(wrapS, 0.60 + (wrapS - 0.60) * 0.25, noonFlat);
-  vec3 snowCol = cap * (uAmbCol * (0.52 + 0.38 * n.y) + uSunCol * (0.15 + 1.45 * wrapS + 0.28 * noonFlat));
+  // s104 SNOW HEADROOM (the s103 "straight-line snowcap hat" carry, measured):
+  // noon lit snow summed ~2.6-3.0 linear and ACES pinned EVERY wrap/couloir
+  // variation to 1.0 — the s104 aerial measured 43.8% of the cap fully
+  // clipped (255,255,255), so the designed 1.9 lit/shade flank ratio and the
+  // couloir/gully shade families never survive tonemap: each cap reads as one
+  // satin white hat. Real sunlit snow holds 230-245 sRGB against 150-190
+  // blue-grey shade; that headroom is what lets face boundaries exist.
+  // Compress ONLY the sun term, high-sun gated (the golden alpenglow caps —
+  // measured 0% clip, accepted read — keep their full key). The ambient/shade
+  // side is untouched, so shade snow stays where it was and the contrast
+  // ratio rises.
+  float snowHead = mix(1.0, 0.72, smoothstep(0.50, 0.80, uSunDir.y));
+  vec3 snowCol = cap * (uAmbCol * (0.52 + 0.38 * n.y) + uSunCol * snowHead * (0.15 + 1.45 * wrapS + 0.28 * noonFlat));
   // s64 couloir shadow: not a tint of the lit colour — a separate ambient-
   // only cold-blue shade so the bands read as DEEP shadow, which is what
   // makes the stripe system carve instead of stain.
@@ -1977,8 +2000,18 @@ export function buildRidgeField(scene) {
     _frontGeoOff = new URLSearchParams(location.search).get('frontgeo') === '0';
     _peakGeoOff = new URLSearchParams(location.search).get('peakgeo') === '0';
   } catch { _frontGeoOff = false; _peakGeoOff = false; }
-  const AZ = 1280;          // azimuth steps (closed ring)
-  const RR = 144;           // radial steps (~6.25 m — resolves the rim front + det grain)
+  // s104 MESH RESOLUTION (the silhouette stair-step carry): at AZ 1280 the
+  // azimuth cell is 3.9 m at the giant band — ~3.4 px from a 240 m aerial and
+  // 1-2 px from the street, and every diagonal silhouette resolved as a
+  // regular stair of uniform risers (the "flat low-poly" tell, s104 crops:
+  // steps identical on the snow flank AND the grey rock flank, i.e. mesh,
+  // not shader). 2048 x 168 puts cells at 2.5 x 4.8 m: risers shrink to ~2 px
+  // and the finer flute/spur sampling makes the edge irregular instead of
+  // tiled. Cost: 389k -> 721k tris (+330k, ~+8% phone frame tris — accepted
+  // against the s98 monitor; one static draw), bake 196k -> 363k heightAt
+  // calls (boot +~40 ms, measured s104_boottime).
+  const AZ = 2048;          // azimuth steps (closed ring)
+  const RR = 168;           // radial steps (~4.8 m at the giant band)
   const R0 = 336, R1 = 1150; // s44: inner edge past the 325m city corner (was 250 @ 9x9)
   const dr = (R1 - R0) / RR;
   // s47 AERIAL RIM FIX: the old mesh ENDED at 1150. From any high camera the
