@@ -755,7 +755,15 @@ export function heightAt(az, r) {
   // old height band) — the tone change per metre drops below the band-
   // perception threshold and merges with farCalm into one soft depth fade.
   // Foothills (r < 540, h < 150) are untouched either way.
-  const snowCalm = 1.0 - smooth(545.0, 700.0, r) * 0.94;
+  // s105: spans tightened 700 -> 620 and strengths completed (0.94 -> 0.97,
+  // farCalm 0.85 -> 0.95 below): the partial-burial band left the NEAR giant
+  // (r 540-700 — the one every street camera sees first) carrying ~7-15 m of
+  // fine det, which its wrap rendered as wavy horizontal contour terraces
+  // across the cap (s105 crops; ?killfield=vnorm flattening removes the
+  // bands, proving the carrier is baked normals, not a painted term).
+  // Past 700 the burial was already ~complete, so the aerial verdicts keep
+  // their look; the s75 broad-slab octave survives separately via broadCalm.
+  const snowCalm = 1.0 - smooth(545.0, 620.0, r) * 0.97;
   // s74 CONTOUR-TERRACE FIX (band probes s74_bandprobe: the wavy bands on
   // the giants survive no_snowtex AND no_snowrelief — they are BAKED det,
   // sub-snowline where snowCalm never fires). At giant distance every
@@ -763,7 +771,7 @@ export function heightAt(az, r) {
   // flutes-calm faces. The giants get their form from cones/arêtes/flutes and
   // the shader's couloir/patch/texture terms; fine baked grain belongs to the
   // foothill band, where it still reads as facets.
-  const farCalm = 1.0 - smooth(560.0, 700.0, r) * 0.85;
+  const farCalm = 1.0 - smooth(560.0, 640.0, r) * 0.95;
   const calmAll = calm * snowCalm * farCalm;
   // s75 BROAD SLAB FORM (the s74 carry "giant faces read slightly flat"):
   // farCalm buried ALL baked relief past r 700 — the s74 terrace fix threw
@@ -993,7 +1001,17 @@ void main() {
   // key a radius gate and give the giants steep thresholds calibrated to
   // their gentler normals instead of distance-melting the terms away.
   float rBand = length(vWorld.xz);
-  float giantBand = smoothstep(600.0, 720.0, rBand);
+  // s105 RE-RAMP (measured, tools/s105_probe.mjs): kills of couloir, gully
+  // and butt at the street mountain camera moved ZERO pixels and rockGully
+  // only sd 12.4 -> 10.8 — the whole structure family was still dead where
+  // the satin read lives. Owner: this gate ramped 600-720 while the giants
+  // sit at r 540-880 (s45's own placement), so the NEAREST, most-visible
+  // massif front (toe ~460, crest face 540-700) sat at giantBand ~0 and took
+  // the foothill vFlute gates that s84 proved fire ~0 on calmed giant flutes.
+  // The ramp now opens at the band's own front. The s80 600-720 numbers were
+  // calibrated against the AERIAL's far side; every street camera sees the
+  // near front first.
+  float giantBand = smoothstep(540.0, 660.0, rBand);
   float steepGate = mix(smoothstep(0.30, 0.52, steep), smoothstep(0.14, 0.30, steep), giantBand);
 
   // s101 PLAIN-AIR (the aerial "blue sea + sandy coastline" root cause chain,
@@ -1477,7 +1495,11 @@ void main() {
                // the rows are ~15 px, no longer sub-pixel texture). A true
                // authored face carries ONE normal and no contour rows; keep
                // a 15% ghost so faces aren't sterile slabs.
-               * (1.0 - faceOwn * 0.85);
+               // s105: the 15% ghost is retired — the s91d "sterile slabs"
+               // worry is answered by the face couloirs + rock-through now,
+               // and at street-to-giant range the 11/34 m rows resolved as
+               // the wavy contour terraces across the caps (s105 crop).
+               * (1.0 - faceOwn);
   float noonK = mix(1.0, 1.30, smoothstep(0.45, 0.75, uSunDir.y));
   alb = mix(alb, alb * vec3(0.55, 0.60, 0.66), stratK * 0.9 * noonK);
   // s83 BUTTRESS SWATHS (the s82 carry: "further gains need either
@@ -1571,6 +1593,37 @@ void main() {
   couloir *= mix(1.0, (0.30 + 0.70 * smoothstep(0.30, 0.62, gCourse))
                         * mix(0.55, 1.20, gDepth), giantBand);
   couloir = min(couloir * mix(1.0, 3.0, giantBand), 1.0);
+  // s105 FACE COULOIRS (measured root cause, tools/s105_mask.mjs): the
+  // s91-authored planar faces own the giants' upper bodies and carry
+  // vFlute = 0 over their ENTIRE visible area (mask census: the giant renders
+  // solid black in vFlute*4). Every flute-anchored shade term — couloir,
+  // gullyShade, buttress — is therefore structurally dead exactly where the
+  // satin-cap verdict lives, and s80's "front-lit giants are carried by
+  // their gully system" is vacuous on faces that have no gullies. Real
+  // front-lit Himalayan faces read through their COULOIR SYSTEM anyway:
+  // intermittent cold-shadow ribbons sweeping down the snow, and dark gneiss
+  // ribs crossing it. Paint them from a dedicated warped ribbon field on the
+  // giant band (the flute anchor stays for the foothills, where carving
+  // exists and the s77 free-floating-blob lesson applies). The s90 parallel-
+  // drip trap is designed against, not inherited: the columns MEANDER in
+  // azimuth as they descend (fw warp — straight vertical columns were the
+  // first verdict's failure) and HARD-DROPOUT along the run (70 m course
+  // cells — the first cut's broad 240 m gCourse left every ribbon the same
+  // strength over its whole height, which is what made them read as drips).
+  // Warp magnitude: 0.00006 t-units = ~0.26 m of arc per m of descent at
+  // r 700 (~15 deg slant). The first cut used 0.0009 = ~4 m/m (~76 deg) and
+  // the ribbons rendered as near-horizontal streaks (s105 crop 2).
+  float fw = t2 + y2 * 0.00006;
+  // Ribbon cells ~21 m az (fw*1.5 x fu 140 -> 210 columns, ~19 px at 700 m)
+  // x 120/190 m long — elongated down-slope, the shape a couloir actually
+  // holds in projection.
+  float frib = vnRingL(fw * 1.5, y2 / 120.0, 140.0, 1.0, 9.7)
+             * vnRingL(fw * 1.5 + 0.23, y2 / 190.0, 140.0, 1.0, 33.1);
+  float fCourse = vnRingL(fw * 1.4 + 0.4, y2 / 70.0, 40.0, 1.0, 717.7);
+  float faceCouloir = smoothstep(0.26, 0.38, frib)
+                    * smoothstep(0.22, 0.50, fCourse)
+                    * (1.0 - far * 0.18);
+  float couloirTot = max(couloir, faceCouloir * giantBand);
   // s64 WIND-SCOUR: irregular patches where the cap thins to bare rock
   // (steep-biased, hard thresholded). Without any rock through the snow the
   // cap is one continuous white blanket — the "pasted cardboard" read.
@@ -1777,7 +1830,7 @@ void main() {
   // only cold-blue shade so the bands read as DEEP shadow, which is what
   // makes the stripe system carve instead of stain.
   vec3 snowShadow = cap * uAmbCol * (0.40 + 0.28 * n.y) * vec3(0.42, 0.50, 0.70);
-  snowCol = mix(snowCol, snowShadow, snowK * couloir * 0.95);
+  snowCol = mix(snowCol, snowShadow, snowK * couloirTot * 0.95);
   // s80 BROAD GULLY SHADE (front-lit giants, s80c crop): with the sun behind
   // the camera, face-direction contrast vanishes on BOTH flanks and the cap
   // read reverts to satin — front-lit real peaks are carried by their gully
@@ -1807,7 +1860,25 @@ void main() {
   // crop; term-level probes: no_snow AND no_rockthrough clean the face,
   // no_couloir doesn't). Real distant snow shows couloirs, not rock
   // breaks — melt the breaks with distance; near snow keeps them.
-  rockThrough *= 1.0 - smoothstep(250.0, 450.0, dist);
+  // s105: melt completes at 300 m (was 250-450). The near giant's cap sits
+  // at 300-450 m from every street camera, where the old ramp kept 50-0% of
+  // the rib/scour product live — and the s105 term census (killfield=rockthr
+  // cleans the face; mask = snowK*rockThrough IS the banding) proved that
+  // residual is exactly the wavy horizontal terrace bands across the caps.
+  // The s70 few-px aliasing rationale held at 450+, but the field terraces
+  // long before it aliases. Intentional rock structure lives in the
+  // faceCouloir-core addition below.
+  rockThrough *= 1.0 - smoothstep(200.0, 300.0, dist);
+  // s105 FACE ROCK-THROUGH: the m_snowk census shows snowK = 1 across the
+  // whole cap above the hem — one continuous blanket, the pasted-cardboard
+  // half of the satin verdict. The s70 distance melt kills the breaks by
+  // 450 m, exactly where the giants sit from every street camera; but at
+  // that range the breaks are ~14-20 px wide (rib cells 27 m az), far above
+  // the s70 few-px aliasing that motivated the melt. Open the ribs as dark
+  // gneiss crossings on the giant band, melting out only past ~700 m
+  // (aerial keeps the accepted smooth caps).
+  rockThrough = max(rockThrough, smoothstep(0.55, 0.85, faceCouloir) * giantBand
+                  * (1.0 - smoothstep(450.0, 700.0, dist)));
   snowCol = mix(snowCol, snowRock, snowK * rockThrough);
   col = mix(col, snowCol, snowK);
   // s82 ROCK GULLY SHADE (the gameplay-camera half of the "smooth-pale body"
@@ -1842,9 +1913,15 @@ void main() {
   // an ambient-only cold shade on bare rock, giant-band gated. Strength
   // keyed to survive 70-85% haze (the s84 lesson: only near-1.0 pre-haze
   // contrast reads at street-to-giant range).
-  float rockRib = min(smoothstep(0.32, 0.46, rib) * mix(1.0, 2.2, giantBand), 1.0)
+  // s105: the rock side rides the SAME warped ribbon field as the snow side
+  // (one carved system, not two disjoint stripe families); threshold lowered
+  // so the body gets wide ravines, not slivers; strength up from the s84
+  // 0.35 floor — with the band re-ramp the near giant's body sits at
+  // giantBand ~1 and the old floor left it the flattest surface in the frame
+  // (s105 base crop: smooth slate gradient, no interior).
+  float rockRib = min(smoothstep(0.26, 0.40, frib) * mix(1.0, 2.2, giantBand), 1.0)
                 * (1.0 - snowK) * (1.0 - far * 0.15);
-  col = mix(col, col * vec3(0.50, 0.57, 0.78), rockRib * mix(0.35, 0.85, giantBand) * azFade);
+  col = mix(col, col * vec3(0.50, 0.57, 0.78), rockRib * mix(0.50, 0.95, giantBand) * azFade);
   // s21 edge view: lit faces saturated to pure white (lit rock > 1.5 raw)
   // and the whole giant band read as one cream sheet. Soft highlight knee
   // after the snow mix — midtone contrast survives, the tops roll into the
@@ -2348,6 +2425,20 @@ export function buildRidgeField(scene) {
     mat.fragmentShader = mat.fragmentShader.replace(
       anchors[normQ],
       '  gl_FragColor = vec4(alb, 1.0); return;\n' + anchors[normQ]);
+  } else if (['colA', 'colB', 'colC', 'colD'].includes(normQ)) {
+    // s105 COLOUR BISECT: return col at successive stages of the lighting
+    // pipeline (A: raw alb*lighting, B: after snow override, C: after rock
+    // gully/rib shade, D: after the highlight knee) to locate a banding
+    // artifact's painting stage.
+    const anchors = {
+      colA: '  vec3 cap = vec3(0.957, 0.965, 0.973);',
+      colB: '  // s82 ROCK GULLY SHADE (the gameplay-camera half',
+      colC: '  // s21 edge view: lit faces saturated to pure white',
+      colD: '  // Broad 2D terrain patches (kept, faded by nothing',
+    };
+    mat.fragmentShader = mat.fragmentShader.replace(
+      anchors[normQ],
+      '  gl_FragColor = vec4(col, 1.0); return;\n' + anchors[normQ]);
   } else if (normQ === 'litflat' || normQ === 'litflatns') {
     // s96 LIGHTING BISECT: flatten albedo to a constant right before the col
     // line — anything striped in this render is painted by the LIGHTING
@@ -2386,7 +2477,7 @@ export function buildRidgeField(scene) {
   // gully shade, surviving flute-corrugation normals through wrapS). One
   // kill at a time; no effect without the flag.
   const killSnow = {
-    couloir: ['snowCol = mix(snowCol, snowShadow, snowK * couloir * 0.95);',
+    couloir: ['snowCol = mix(snowCol, snowShadow, snowK * couloirTot * 0.95);',
               'snowCol = mix(snowCol, snowShadow, 0.0);'],
     gully: ['snowCol = mix(snowCol, snowShadow, snowK * gullyShade * 0.80);',
             'snowCol = mix(snowCol, snowShadow, 0.0);'],
@@ -2430,6 +2521,20 @@ export function buildRidgeField(scene) {
             'vec3 n = normalize(mix(vNorm, vec3(0.0, 1.0, 0.0), 0.7));'],
     vnorm30: ['vec3 n = normalize(vNorm);',
               'vec3 n = normalize(mix(vNorm, vec3(0.0, 1.0, 0.0), 0.3));'],
+    // s105 couloir-chain isolation: which factor zeroes the couloir field at
+    // the street mountain camera? Each kill forces one gate fully open.
+    ribgate: ['float couloir = smoothstep(0.32, 0.46, rib)',
+              'float couloir = 0.75'],
+    vflutegate: ['* mix(smoothstep(0.08, 0.28, vFlute), smoothstep(0.03, 0.08, vFlute), giantBand);',
+                 '* 1.0;'],
+    gcourse: ['couloir *= mix(1.0, (0.30 + 0.70 * smoothstep(0.30, 0.62, gCourse))\n                        * mix(0.55, 1.20, gDepth), giantBand);',
+              '/*s105: gcourse forced open*/'],
+    noonmute: ['float noonFlat = giantBand * smoothstep(0.55, 0.85, uSunDir.y) * (1.0 - faceOwn);',
+               'float noonFlat = 0.0;'],
+    rockthr: ['snowCol = mix(snowCol, snowRock, snowK * rockThrough);',
+              '/*s105: rockThrough killed*/'],
+    rockthr_mask: ['snowCol = mix(snowCol, snowRock, snowK * rockThrough);',
+                   'gl_FragColor = vec4(vec3(snowK * rockThrough), 1.0); return;\n  col = mix(col, snowCol, snowK);'],
   }[killField];
   if (killSnow) {
     mat.fragmentShader = mat.fragmentShader.replace(killSnow[0], killSnow[1]);
