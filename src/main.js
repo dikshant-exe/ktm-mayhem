@@ -41,7 +41,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Filmic tone mapping — without it the strong sun+hemi clip pale facades to white
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.28;
+renderer.toneMappingExposure = 1.12;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 app.appendChild(renderer.domElement);
 
@@ -68,7 +68,7 @@ const hemi = new THREE.HemisphereLight(0xbfd8ef, 0x9a8464, 1.0);
 // drops the blob delta ~+40 to -2, texel there is plain road). The fill
 // exists for DIFFUSE only; from high up its reflection vector points over
 // street-level cameras and the sheen dies. Same quadrant/tone.
-const fill = new THREE.DirectionalLight(0xe8dccb, 0.45);
+const fill = new THREE.DirectionalLight(0xe8dccb, 0.28);
 fill.position.set(-50, 85, -30);
 scene.add(fill);
 scene.add(hemi);

@@ -16,9 +16,11 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null },
-    saturation: { value: 1.16 },
+    // s103: with the noon light stack halved the frame lost the ACES shoulder
+    // that was (wrongly) doing the "look" — saturation/contrast carry it now.
+    saturation: { value: 1.26 },
     warmth: { value: 1.15 },
-    contrast: { value: 1.07 },
+    contrast: { value: 1.12 },
     vignette: { value: 0.38 },
   },
   vertexShader: /* glsl */`

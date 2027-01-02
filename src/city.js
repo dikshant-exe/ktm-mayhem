@@ -59,7 +59,7 @@ function makeFacadeTexture({ wall, brick, trim, frame = null }) {
   // tileable across the seam); patch rects stay off the tile edges.
   const patch = (cx, cy, rx, ry, dark) => {
     const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(rx, ry));
-    g.addColorStop(0, dark ? 'rgba(28,26,30,0.13)' : 'rgba(255,250,238,0.10)');
+    g.addColorStop(0, dark ? 'rgba(28,26,30,0.20)' : 'rgba(255,248,232,0.14)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.save();
@@ -82,7 +82,7 @@ function makeFacadeTexture({ wall, brick, trim, frame = null }) {
   {
     const g = ctx.createLinearGradient(0, H - 34, 0, H);
     g.addColorStop(0, 'rgba(30,28,32,0)');
-    g.addColorStop(1, 'rgba(30,28,32,0.16)');
+    g.addColorStop(1, 'rgba(30,28,32,0.24)');
     ctx.fillStyle = g;
     ctx.fillRect(0, H - 34, W, 34);
   }
@@ -106,15 +106,15 @@ function makeFacadeTexture({ wall, brick, trim, frame = null }) {
       const y = y0 + 30;
       const roll = Math.random();
       if (roll < 0.12) continue; // bricked-up opening
-      const ww = 30, wh = 66;
+      const ww = 34, wh = 72;
       // Sill + drip stain under every opening
-      ctx.fillStyle = shade(wall, 0.72);
+      ctx.fillStyle = shade(wall, 0.62);
       ctx.fillRect(x - 3, y + wh, ww + 6, 5);
       ctx.fillStyle = 'rgba(40,40,50,0.13)';
       ctx.fillRect(x + 2, y + wh + 5, 4, 10 + Math.random() * 26);
       // Opening: dark glass, trim frame, occasional arch top
       const arched = roll > 0.82;
-      ctx.fillStyle = '#202834';
+      ctx.fillStyle = '#0e1218';
       if (arched) {
         ctx.beginPath();
         ctx.moveTo(x, y + wh);
@@ -126,6 +126,47 @@ function makeFacadeTexture({ wall, brick, trim, frame = null }) {
       } else {
         ctx.fillRect(x, y, ww, wh);
       }
+      // s103 GLASS DEPTH: flat #202834 glass rendered as mid-grey paste under
+      // the noon light stack (albedo 0.08 x sun+hemi ~2.9 -> ACES mid). Baked
+      // reflection keeps glass DARK and glassy: a bright sky wedge in the top
+      // corner, a faint band, a warm room hint low on some panes, curtains on
+      // others — so the pane reads as a surface, not a painted rectangle.
+      ctx.save();
+      ctx.beginPath();
+      if (arched) {
+        ctx.moveTo(x, y + wh);
+        ctx.lineTo(x, y + ww / 2);
+        ctx.arc(x + ww / 2, y + ww / 2, ww / 2, Math.PI, 0);
+        ctx.lineTo(x + ww, y + wh);
+        ctx.closePath();
+      } else {
+        ctx.rect(x, y, ww, wh);
+      }
+      ctx.clip();
+      // Sky wedge — brightest at the top corner, dying by mid-pane
+      const gw = ctx.createLinearGradient(x, y, x + ww * 0.7, y + wh * 0.55);
+      gw.addColorStop(0, 'rgba(168,196,214,0.34)');
+      gw.addColorStop(0.45, 'rgba(130,160,180,0.12)');
+      gw.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gw;
+      ctx.fillRect(x, y, ww, wh);
+      // Horizontal mullion-reflection band
+      ctx.fillStyle = 'rgba(200,214,222,0.14)';
+      ctx.fillRect(x, y + 8, ww, 5);
+      // Warm interior hint low on some panes (the room, not the sky)
+      if (Math.random() < 0.3) {
+        ctx.fillStyle = 'rgba(96,74,52,0.30)';
+        ctx.fillRect(x + 2, y + wh * 0.62, ww - 4, wh * 0.34);
+      }
+      // Curtain pulled to one side on ~35% of panes
+      if (Math.random() < 0.35) {
+        const left = Math.random() < 0.5;
+        ctx.fillStyle = 'rgba(206,196,178,0.42)';
+        ctx.fillRect(left ? x : x + ww - ww * 0.34, y, ww * 0.34, wh);
+        ctx.fillStyle = 'rgba(160,150,134,0.25)';
+        for (let f = 1; f < 4; f++) ctx.fillRect(left ? x + f * 4 : x + ww - ww * 0.34 + f * 4, y, 1.5, wh);
+      }
+      ctx.restore();
       // Wooden shutters on some windows
       if (roll > 0.45 && roll < 0.62) {
         ctx.fillStyle = shade(trim, 0.85);
@@ -171,9 +212,9 @@ function makeFacadeTexture({ wall, brick, trim, frame = null }) {
     const y0 = Math.floor(Math.random() * 2) * STORY + 10;
     const len = 30 + Math.random() * 70;
     const w = 3 + Math.random() * 5;
-    ctx.fillStyle = 'rgba(30,30,40,0.08)';
+    ctx.fillStyle = 'rgba(30,30,40,0.13)';
     ctx.fillRect(x - w / 2, y0, w, len);
-    ctx.fillStyle = 'rgba(28,28,36,0.11)';
+    ctx.fillStyle = 'rgba(28,28,36,0.17)';
     ctx.fillRect(x - 1.5, y0, 2 + Math.random() * 2, len * (0.5 + Math.random() * 0.5));
     // drip blob where the run ends
     ctx.fillStyle = 'rgba(26,26,34,0.10)';
@@ -218,14 +259,19 @@ function makeFacadeTexture({ wall, brick, trim, frame = null }) {
 }
 
 const FACADES = [
-  makeFacadeTexture({ wall: '#9c5a4a', brick: '#b56a52', trim: '#d9c8b4' }),      // exposed brick
-  makeFacadeTexture({ wall: '#c9b8a2', trim: '#7a5c48' }),                        // cream plaster
-  makeFacadeTexture({ wall: '#6d8a96', trim: '#d9e2e8' }),                        // slate blue
-  makeFacadeTexture({ wall: '#a89684', brick: '#97826b', trim: '#e8ddd0' }),      // dusty tan brick
-  makeFacadeTexture({ wall: '#c98a6b', trim: '#f0e2cc' }),                        // salmon wash
-  makeFacadeTexture({ wall: '#d8b56a', trim: '#8a5a33' }),                        // ochre plaster
-  makeFacadeTexture({ wall: '#9fb48a', trim: '#e8e0c8' }),                        // pale green wash
-  makeFacadeTexture({ wall: '#b57a5e', brick: '#a56950', trim: '#ecd8bc', frame: '#9a9a94' }), // concrete frame
+  // s103 PALETTE REBAKE: the old pastel walls (cream/pale pink/pale blue,
+  // albedo 0.6-0.75) blew out to near-white under the noon light stack and
+  // the whole city read as painted toys. Rebuilt dusty + saturated (albedo
+  // 0.35-0.55) so they LAND at mid luminance with real hue; trim frames are
+  // wood-tone, not near-white (white frames washed to white stickers).
+  makeFacadeTexture({ wall: '#7a453b', brick: '#8a5046', trim: '#b8a888' }),      // exposed brick
+  makeFacadeTexture({ wall: '#a8905e', trim: '#5a4636' }),                        // mustard plaster
+  makeFacadeTexture({ wall: '#54707a', trim: '#9fb0ac' }),                        // teal wash
+  makeFacadeTexture({ wall: '#8a7860', brick: '#7c6a52', trim: '#c4b494' }),      // tan brick
+  makeFacadeTexture({ wall: '#a5654e', trim: '#c8a880' }),                        // terracotta wash
+  makeFacadeTexture({ wall: '#b08a44', trim: '#6a4a2e' }),                        // ochre plaster
+  makeFacadeTexture({ wall: '#7d8a5e', trim: '#b0a888' }),                        // olive wash
+  makeFacadeTexture({ wall: '#8f8574', brick: '#837866', trim: '#c0b8a8', frame: '#8a8a84' }), // concrete frame
 ];
 
 // Ground-floor shutter strip (shops, garages) — separate low band mesh.
@@ -2332,8 +2378,12 @@ function planLot(mods, stories, rng) {
   return { parts, height: stories * KIT_STORY, bay };
 }
 
-// Facade paint tints (whitewash, cream, dusty pink, pale blue, warm sand)
-const LOT_TINTS = [0xffffff, 0xf4e6cf, 0xecc9bd, 0xcfe0e6, 0xefe3cf];
+// Facade paint tints. s103: the old whitewash/cream/pale-blue family
+// multiplied the pale kit colormap into the same washed pastel that made
+// the whole city read as toys. Thamel washes are dusty and saturated —
+// ochre, terracotta, teal, sand — and the per-lot roll now sits at/just
+// below 1.0 instead of brightening 1.1-1.45.
+const LOT_TINTS = [0xf2e9d8, 0xd8b98a, 0xcf9e86, 0x9fb9be, 0xcbbd96];
 
 export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inner, rng, neonMats = []) {
   const half = inner / 2;
@@ -2523,7 +2573,7 @@ export function buildThamelBlock(cityGroup, obstacles, buildingMats, cx, cz, inn
       const stories = 2 + Math.floor(rng() * 4); // 6-15m tall
       // Painted plaster tints — Thamel facades are rarely bare
       const tint = new THREE.Color(LOT_TINTS[Math.floor(rng() * LOT_TINTS.length)])
-        .multiplyScalar(1.1 + rng() * 0.35);
+        .multiplyScalar(0.85 + rng() * 0.35);
       const { parts, height, bay } = planLot(mods, stories, rng);
       const wPos = (mIdx) => {
         const a = -face + (mIdx + 0.5) * spacing;

@@ -80,7 +80,16 @@ export class DayNight {
     // compressed it further. Sun gain 1.85->2.55, hemi gain 3.3->2.5: shadow
     // floors drop to ~57% of lit (was ~68%) while canyon floors stay lit by
     // hemi + the warm fill. s18lum.mjs surveys the road floor before/after.
-    this.sun.intensity = (0.15 + daylight * 2.55) * (1 - rain * 0.72);
+    // s103 DAYLIGHT REBALANCE: noon total on a lit face was sun 2.7 + hemi 3.0
+    // + fill 0.45 ~= 5.7x albedo — every wall rendered ACES(2.5+) ~= 0.9
+    // "pastel toy" white and even the s103 deeper facade palette could not
+    // survive it. Photographic noon: sun 1.32 / hemi 0.94 / fill 0.28 gives
+    // lit-wall M ~ 2.2 (ACES ~0.72), shaded M ~ 1.2 (ACES ~0.5) — real
+    // lit/shade contrast instead of a uniform wash. Night floor compensated
+    // below (effNight adder 0.55 -> 0.73 keeps night hemi ~1.05, s71's
+    // no-black-void number). Ridge field shader runs its own ~2.1 noon curve,
+    // so city and mountains now agree instead of the city blowing 3x pastel.
+    this.sun.intensity = (0.12 + daylight * 1.20) * (1 - rain * 0.72);
     // Low sun cuts through dust: deep amber at dawn/dusk, near-white at noon.
     // s47: the old lerp topped out at soft peach 0xffb066@57% — street shots
     // at time 0.72 had no gold in them at all. Two-stage: peach, then a
@@ -109,7 +118,7 @@ export class DayNight {
     // facades and the ambient could not carry the street, so "Day" read as
     // night with a navy cast. Real canyon shade lives on sky + facade
     // bounce, so ambient must carry most of the daytime street.
-    this.hemi.intensity = (0.5 + daylight * 2.5) * (1 - rain * 0.55) + rain * 1.6 * daylight + rain * 0.16;
+    this.hemi.intensity = (0.32 + daylight * 0.62) * (1 - rain * 0.55) + rain * 0.7 * daylight + rain * 0.16;
     // s47 GOLDEN HOUR: with the sun low, real streets go WARM and the ambient
     // share drops — the old mix (hemi 1.87 neutral + peachy sun 1.55) averaged
     // into flat gray "overcast dim" light with zero gold in it (s47
@@ -160,7 +169,7 @@ export class DayNight {
     // curve (effNight is 0 through dusk, so the s16 dusk verdict is
     // untouched) and lighten the night tint to moonlit-navy 0x3e4e82.
     // Pools/neon/windows stay far brighter: the moody contrast survives.
-    this.hemi.intensity += this.effNight * 0.55;
+    this.hemi.intensity += this.effNight * 0.73;
     const c = this._c.copy(SKY_NIGHT).lerp(SKY_DAY, skyDaylight);
     // Warm band used to die by |sunHeight|*4, so 0.28 (sun 0.19 up) got NO
     // sunset tint — dawn read as a hazy blue day while windows glowed.
