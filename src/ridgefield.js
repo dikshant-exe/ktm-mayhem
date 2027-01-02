@@ -1954,7 +1954,18 @@ void main() {
   // rays, one band higher. melt keyed on hbK (camera height: 1 street, 0
   // high) — a hair of texture stays so the body isn't dead flat from drones.
   rockRib *= mix(1.0, 0.15, 1.0 - hbK);
-  col = mix(col, col * vec3(0.50, 0.57, 0.78), rockRib * mix(0.50, 0.95, giantBand) * azFade);
+  // s107 CURTAIN FIX (tools/s107_mask census at the street mountain pose):
+  // the s84 0.50 strength floor paints the band BELOW the giants (r < 540,
+  // giantBand 0) — and azFade only survives inside 560 m of the camera, so
+  // from every street camera the floor's entire visible output is regular
+  // light/dark CURTAINS down the 280-560 m foothill front (kill census:
+  // rockrib0 metric 1.27 -> 0.90 and the stripes gone; pat/rockGully/sun
+  // kills move nothing there). The giants themselves sit past azFade's
+  // 560 m wall from street cams, so the floor bought them nothing at street
+  // range; their ravines (s105) live at giantBand ~1, inside 560 m. Re-key
+  // the floor to the giant band: giants byte-similar, foothill front clean
+  // (its ravine system is rockGully's vFlute anchoring, untouched).
+  col = mix(col, col * vec3(0.50, 0.57, 0.78), rockRib * mix(0.0, 0.95, giantBand) * azFade);
   // s21 edge view: lit faces saturated to pure white (lit rock > 1.5 raw)
   // and the whole giant band read as one cream sheet. Soft highlight knee
   // after the snow mix — midtone contrast survives, the tops roll into the
